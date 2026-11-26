@@ -74,7 +74,6 @@
   background-color: var(--shaka-bg-solid);
 
   .shaka-text-container,
-  .shaka-speech-to-text-container,
   .shaka-vr-text-mirror {
     /* In fullscreen mode, the text displayer's font size should be relative to
      * the either window height or width (whichever is smaller), instead of a
@@ -645,7 +644,6 @@
 }
 
 .shaka-text-container,
-.shaka-speech-to-text-container,
 .shaka-vr-text-mirror {
   .absolute-position();
 
@@ -680,7 +678,6 @@
 }
 
 .shaka-controls-container[shown="true"] ~ .shaka-text-container,
-.shaka-controls-container[shown="true"] ~ .shaka-speech-to-text-container,
 .shaka-controls-container[shown="true"] ~ .shaka-vr-text-mirror {
   /* Disable the transition delay when moving the captions up, so that the
    * controls don't appear over the captions. */
