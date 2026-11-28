@@ -2457,6 +2457,72 @@ describe('MediaSourceEngine', () => {
       await a1;
       await a2;
     });
+
+    it('runs subsequent operations if shrinking fires no updateend',
+        async () => {
+          // Pretend the initial duration was 100.
+          mockMediaSource.durationGetter.and.returnValue(100);
+
+          // Chrome, Firefox and Safari don't run the MSE removal algorithm
+          // when the duration is reduced, so no 'updateend' events follow.
+          /** @type {!Promise} */
+          const p1 = mediaSourceEngine.setDuration(50);
+          mediaSourceEngine.appendBuffer(ContentType.AUDIO, buffer, null,
+              fakeStream, /* hasClosedCaptions= */ false);
+          mediaSourceEngine.appendBuffer(ContentType.VIDEO, buffer, null,
+              fakeStream, /* hasClosedCaptions= */ false);
+
+          await p1;
+          expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(50);
+          expect(audioSourceBuffer.appendBuffer).toHaveBeenCalledWith(buffer);
+          expect(videoSourceBuffer.appendBuffer).toHaveBeenCalledWith(buffer);
+          audioSourceBuffer.updateend();
+          videoSourceBuffer.updateend();
+        });
+
+    it('runs subsequent operations if shrinking throws', async () => {
+      // Pretend the initial duration was 100.
+      mockMediaSource.durationGetter.and.returnValue(100);
+      mockMediaSource.durationSetter.and.throwError(new Error());
+
+      /** @type {!Promise} */
+      const p1 = mediaSourceEngine.setDuration(50);
+      mediaSourceEngine.appendBuffer(ContentType.AUDIO, buffer, null,
+          fakeStream, /* hasClosedCaptions= */ false);
+
+      await expectAsync(p1).toBeRejected();
+      await Util.shortDelay();
+      expect(audioSourceBuffer.appendBuffer).toHaveBeenCalledWith(buffer);
+      audioSourceBuffer.updateend();
+    });
+
+    it('waits for updateend if shrinking starts a removal', async () => {
+      // Pretend the initial duration was 100.
+      mockMediaSource.durationGetter.and.returnValue(100);
+
+      // The MSE removal algorithm sets 'updating' before the duration setter
+      // returns, and fires 'updateend' later.
+      mockMediaSource.durationSetter.and.callFake(() => {
+        audioSourceBuffer.updating = true;
+        videoSourceBuffer.updating = true;
+      });
+
+      /** @type {!Promise} */
+      const p1 = mediaSourceEngine.setDuration(50);
+      mediaSourceEngine.appendBuffer(ContentType.AUDIO, buffer, null,
+          fakeStream, /* hasClosedCaptions= */ false);
+
+      await p1;
+      expect(audioSourceBuffer.appendBuffer).not.toHaveBeenCalled();
+
+      audioSourceBuffer.updating = false;
+      audioSourceBuffer.updateend();
+      expect(audioSourceBuffer.appendBuffer).toHaveBeenCalledWith(buffer);
+      audioSourceBuffer.updateend();
+
+      videoSourceBuffer.updating = false;
+      videoSourceBuffer.updateend();
+    });
   });
 
   describe('reload codec switching', () => {

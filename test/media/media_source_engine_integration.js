@@ -455,6 +455,20 @@ describe('MediaSourceEngine', () => {
     expect(mediaSource.duration).toBeCloseTo(60);
   });
 
+  it('keeps appending after the duration is reduced', async () => {
+    const initObject = new Map();
+    initObject.set(ContentType.VIDEO, getFakeStream(metadata.video));
+    await mediaSourceEngine.init(initObject, false);
+    await mediaSourceEngine.setDuration(presentationDuration);
+    await appendInit(ContentType.VIDEO);
+    await append(ContentType.VIDEO, 0);
+    await append(ContentType.VIDEO, 1);
+    await mediaSourceEngine.setDuration(30);
+    expect(mediaSource.duration).toBeCloseTo(30);
+    await append(ContentType.VIDEO, 2);
+    expect(buffered(ContentType.VIDEO, 0)).toBeCloseTo(30);
+  });
+
   it('ends the stream, truncating the duration', async () => {
     const initObject = new Map();
     initObject.set(ContentType.VIDEO, getFakeStream(metadata.video));
