@@ -428,30 +428,41 @@ adManager.addCustomInterstitial({
 
 ##### VAST/VMAP
 
-With Shaka UI, get the player from the video element's controls. The UI
-already configures the ad containers.
+With declarative Shaka UI, wait for `shaka-ui-loaded` before getting the
+player from the video element. The UI configures the ad containers.
 
 ```js
-const video = document.getElementById('video');
-const player = video.ui.getControls().getPlayer();
+document.addEventListener('shaka-ui-loaded', async () => {
+  const video = document.getElementById('video');
+  const player = video.ui.getControls().getPlayer();
+  await requestAd(player);
+});
 ```
 
-With the player-only build, use the player your application has attached to
-the video. To provide ad containers, create the corresponding elements in your
-layout and pass them to the ad manager:
+With the player-only build, set the containers after attaching your application's
+player and before loading the manifest. HLS and DASH interstitials can initialize
+the ad manager's interstitial handler during load, using the current container.
+Call this function with your player, video element and manifest URI:
 
 ```js
-const csContainer = document.getElementById('client-side-ad-container');
-const ssContainer = document.getElementById('server-side-ad-container');
-player.getAdManager().setContainers(csContainer, ssContainer);
+async function initPlayer(player, video, manifestUri) {
+  await player.attach(video);
+  const csContainer = document.getElementById('client-side-ad-container');
+  const ssContainer = document.getElementById('server-side-ad-container');
+  player.getAdManager().setContainers(csContainer, ssContainer);
+  await player.load(manifestUri);
+  await requestAd(player);
+}
 ```
 
-With either setup, request the ad using that player:
+Both examples use this async function to request the ad:
 
 ```js
-const adManager = player.getAdManager();
-const url = 'https://pubads.g.doubleclick.net/gampad/ads?sz=640x480&iu=/124319096/external/single_ad_samples&ciu_szs=300x250&impl=s&gdfp_req=1&env=vp&output=vast&unviewed_position_start=1&cust_params=deployment%3Ddevsite%26sample_ct%3Dlinear&correlator=';
-await adManager.addAdUrlInterstitial(url);
+async function requestAd(player) {
+  const adManager = player.getAdManager();
+  const url = 'https://pubads.g.doubleclick.net/gampad/ads?sz=640x480&iu=/124319096/external/single_ad_samples&ciu_szs=300x250&impl=s&gdfp_req=1&env=vp&output=vast&unviewed_position_start=1&cust_params=deployment%3Ddevsite%26sample_ct%3Dlinear&correlator=';
+  await adManager.addAdUrlInterstitial(url);
+}
 ```
 
 
