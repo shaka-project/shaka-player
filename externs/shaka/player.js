@@ -1729,6 +1729,7 @@ shaka.extern.HlsManifestConfiguration;
  * @typedef {{
  *   fingerprintUri: string,
  *   namespaces: !Array<string>,
+ *   catalogTrackName: string,
  *   authorizationToken: string,
  *   version: shaka.config.MsfVersion,
  *   catalogPreprocessor: function(!msfCatalog.Catalog),
@@ -1744,6 +1745,14 @@ shaka.extern.HlsManifestConfiguration;
  *   via PublishNamespace messages.
  *   <br>
  *   Defaults to <code>[]</code>.
+ * @property {string} catalogTrackName
+ *   Track Name of the catalog the player subscribes to in each namespace.
+ *   <br>
+ *   MSF requires the top-level catalog track to be named
+ *   <code>catalog</code>. Change it only for publishers that put their
+ *   catalog under another name, e.g. <code>catalog_svta</code>.
+ *   <br>
+ *   Defaults to <code>'catalog'</code>.
  * @property {string} authorizationToken
  *   Authorization token used to authenticate the MOQT session or subsequent
  *   requests. When provided, this value is sent using the MOQT
@@ -2231,7 +2240,7 @@ shaka.extern.SpeechToTextConfiguration;
  *   streams is showing unexpected behaviours (stall, audio playing with video
  *   freezes, ...). Use with care.
  *   <br>
- *   Defaults to <code>true</code>.
+ *   Defaults to <code>false</code>.
  * @property {number} inaccurateManifestTolerance
  *   The maximum difference, in seconds, between the times in the manifest and
  *   the times in the segments.  Larger values allow us to compensate for more
@@ -3367,7 +3376,8 @@ shaka.extern.TextDisplayerConfiguration;
  *   label: string,
  *   channelCount: number,
  *   codec: string,
- *   spatialAudio: boolean
+ *   spatialAudio: boolean,
+ *   accessibilityPurpose: string
  * }}
  *
  * @property {string} language
@@ -3395,6 +3405,13 @@ shaka.extern.TextDisplayerConfiguration;
  *   Whether spatial audio is preferred.
  *   <br>
  *   Defaults to <code>false</code>.
+ * @property {string} accessibilityPurpose
+ *   The preferred accessibility purpose for audio tracks, e.g.
+ *   <code>'visually impaired'</code> for audio description.  When empty,
+ *   audio tracks without an accessibility purpose are preferred, and the
+ *   others are only chosen if there is nothing else.
+ *   <br>
+ *   Defaults to <code>''</code>.
  * @exportDoc
  */
 shaka.extern.AudioPreference;
@@ -3405,7 +3422,8 @@ shaka.extern.AudioPreference;
  *   language: string,
  *   role: string,
  *   format: string,
- *   forced: boolean
+ *   forced: boolean,
+ *   accessibilityPurpose: string
  * }}
  *
  * @property {string} language
@@ -3426,6 +3444,13 @@ shaka.extern.AudioPreference;
  *   Whether forced subtitles are preferred.
  *   <br>
  *   Defaults to <code>false</code>.
+ * @property {string} accessibilityPurpose
+ *   The preferred accessibility purpose for text tracks, e.g.
+ *   <code>'hard of hearing'</code>.  When empty, text tracks without an
+ *   accessibility purpose are preferred, and the others are only chosen if
+ *   there is nothing else.
+ *   <br>
+ *   Defaults to <code>''</code>.
  * @exportDoc
  */
 shaka.extern.TextPreference;
