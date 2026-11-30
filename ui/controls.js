@@ -447,6 +447,18 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     /** @private {?shaka.ui.VRManager} */
     this.vr_ = null;
 
+    // The elements of the layout (e.g. the seek bar) read the ad cue points
+    // when they change, so they are updated before the layout is created.
+    this.eventManager_.listen(
+        this.adManager_, shaka.ads.Utils.CUEPOINTS_CHANGED, (e) => {
+          this.adCuePoints_ = (e)['cuepoints'] || [];
+        });
+    this.eventManager_.listen(this.player_, 'unloading', () => {
+      if (!this.ad_) {
+        this.adCuePoints_ = [];
+      }
+    });
+
     // Configure and create the layout of the controls
     this.configure(this.config_);
     this.addEventListeners_();
@@ -527,7 +539,6 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         return;
       }
       const isSwitchingContent = event['isSwitchingContent'] || false;
-      this.adCuePoints_ = [];
       this.lastSelectedTextTrack_ = null;
       if (this.isFullScreenEnabled() && !isSwitchingContent) {
         this.exitFullScreen_();
@@ -2154,11 +2165,6 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
           this.hideAdUI();
           this.onBufferingStateChange_();
           this.updateAudioOnlyPoster_();
-        });
-
-    this.eventManager_.listen(
-        this.adManager_, shaka.ads.Utils.CUEPOINTS_CHANGED, (e) => {
-          this.adCuePoints_ = (e)['cuepoints'] || [];
         });
 
     if (screen.orientation) {

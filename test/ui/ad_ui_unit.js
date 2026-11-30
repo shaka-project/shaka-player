@@ -303,6 +303,36 @@ describe('Ad UI', () => {
     it('ad markers aren\'t displayed if there are no ads', () => {
       expect(adMarkersBar.style.background).toBe('');
     });
+
+    it('ad markers follow the cue points of a UI not configured', async () => {
+      // A UI that is never configured keeps the layout created with the
+      // controls.
+      const otherContainer =
+        /** @type {!HTMLElement} */ (document.createElement('div'));
+      document.body.appendChild(otherContainer);
+      const otherVideo = shaka.test.UiUtils.createVideoElement();
+      otherContainer.appendChild(otherVideo);
+      const player = new shaka.Player();
+      spyOn(player, 'seekRange').and.returnValue({start: 0, end: 100});
+      await player.attach(otherVideo);
+      const ui = new shaka.ui.Overlay(player, otherContainer, otherVideo);
+      const otherAdManager = ui.getControls().getPlayer().getAdManager();
+      const otherAdMarkersBar = UiUtils.getElementByClassName(
+          otherContainer, 'shaka-ad-markers');
+
+      /** @param {!Array<!shaka.extern.AdCuePoint>} cuepoints */
+      const changeCuePoints = (cuepoints) => {
+        otherAdManager.dispatchEvent(new shaka.util.FakeEvent(
+            shaka.ads.Utils.CUEPOINTS_CHANGED,
+            (new Map()).set('cuepoints', cuepoints)));
+      };
+
+      changeCuePoints([{start: 10, end: 20}]);
+      expect(otherAdMarkersBar.style.background).toContain('gradient');
+
+      changeCuePoints([]);
+      expect(otherAdMarkersBar.style.background).toBe('transparent');
+    });
   });
 
   describe('overflow menu', () => {
