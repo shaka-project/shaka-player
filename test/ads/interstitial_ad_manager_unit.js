@@ -2550,6 +2550,8 @@ describe('Interstitial Ad manager', () => {
       let holdSpy;
       /** @type {!jasmine.Spy} */
       let preloadSpy;
+      /** @type {!jasmine.Spy} */
+      let loadSpy;
       /** @type {?Promise<number>} */
       let hold;
 
@@ -2570,7 +2572,7 @@ describe('Interstitial Ad manager', () => {
         const adPlayer = interstitialAdManager.getPlayer();
         preloadSpy = spyOn(adPlayer, 'preload')
             .and.returnValue(Promise.resolve(null));
-        spyOn(adPlayer, 'load').and.returnValue(Promise.resolve());
+        loadSpy = spyOn(adPlayer, 'load').and.returnValue(Promise.resolve());
       });
 
       /**
@@ -2634,6 +2636,36 @@ describe('Interstitial Ad manager', () => {
         expect(adBreakStarted()).toBe(true);
         expect(await hold).toBe(15);
       });
+
+      it('plays a break covering the presentation before a later one',
+          async () => {
+            video.autoplay = true;
+            // A pre-roll signaled from the start of the presentation to its
+            // end, and an ad break that playback also starts in.
+            const eventNode = TXml.parseXmlString([
+              '<Event duration="100000" id="PRE" presentationTime="0">',
+              '<ReplacePresentation uri="https://ads/pre.mpd"',
+              ' clip="false" maxDuration="10" executeOnce="true"/>',
+              '</Event>',
+            ].join(''));
+            goog.asserts.assert(eventNode, 'Should have a event node!');
+            await addRegion({
+              startTime: 0,
+              endTime: 100000,
+              id: 'PRE',
+              schemeIdUri: 'urn:mpeg:dash:event:alternativeMPD:replace:2025',
+              eventNode,
+              value: '',
+              timescale: 1,
+            });
+            await addBreak(10);
+            startStreaming();
+            await shaka.test.Util.shortDelay();
+
+            expect(adBreakStarted()).toBe(true);
+            expect(loadSpy).toHaveBeenCalledTimes(1);
+            expect(loadSpy.calls.argsFor(0)[0]).toContain('pre.mpd');
+          });
 
       it('waits for the start position to be known', async () => {
         video.autoplay = true;
