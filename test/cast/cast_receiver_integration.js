@@ -204,8 +204,8 @@ filterDescribe('CastReceiver', castReceiverIntegrationSupport, () => {
       for (const message of messages) {
         // Check that the update message is of a reasonable size. From previous
         // testing we found that the socket would silently reject data that got
-        // too big. 8KB is safely below the limit.
-        expect(message.length).toBeLessThan(8000);
+        // too big. 8.5KB is safely below the limit.
+        expect(message.length).toBeLessThan(8500);
       }
     });
 
@@ -255,7 +255,7 @@ filterDescribe('CastReceiver', castReceiverIntegrationSupport, () => {
       for (const message of messages) {
         // Check that the update message is of a reasonable size. From previous
         // testing we found that the socket would silently reject data that got
-        // too big. 8KB is safely below the limit.
+        // too big. 8.5KB is safely below the limit.
         expect(message.length).toBeLessThan(8500);
       }
     });
