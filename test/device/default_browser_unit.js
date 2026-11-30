@@ -20,6 +20,7 @@ describe('DefaultBrowser', () => {
   const originalUserAgent = navigator.userAgent;
   const originalVendor = navigator.vendor;
   const originalUserAgentData = navigator.userAgentData;
+  const originalPlatform = navigator.platform;
 
   beforeEach(() => {
     // The device type falls back to the real navigator.userAgentData when the
@@ -33,6 +34,37 @@ describe('DefaultBrowser', () => {
     Util.setUserAgent(originalUserAgent);
     Util.setVendor(originalVendor);
     Util.setUserAgentData(originalUserAgentData);
+    Util.setPlatform(originalPlatform);
+  });
+
+  describe('isApplePlatform', () => {
+    it('is true for Chrome on a Mac', () => {
+      Util.setUserAgent(chrome);
+      Util.setVendor('Google Inc.');
+      Util.setUserAgentData({platform: 'macOS'});
+      expect(new shaka.device.DefaultBrowser().isApplePlatform()).toBe(true);
+    });
+
+    it('is true for Firefox on a Mac', () => {
+      Util.setUserAgent(firefox);
+      Util.setVendor('');
+      Util.setPlatform('MacIntel');
+      expect(new shaka.device.DefaultBrowser().isApplePlatform()).toBe(true);
+    });
+
+    it('is false for Chrome on Windows', () => {
+      Util.setUserAgent(legacyEdge);
+      Util.setVendor('Google Inc.');
+      Util.setUserAgentData({platform: 'Windows'});
+      expect(new shaka.device.DefaultBrowser().isApplePlatform()).toBe(false);
+    });
+
+    it('is false for Firefox on Linux', () => {
+      Util.setUserAgent(firefox);
+      Util.setVendor('');
+      Util.setPlatform('Linux x86_64');
+      expect(new shaka.device.DefaultBrowser().isApplePlatform()).toBe(false);
+    });
   });
 
   // The 0.001 nudge that MediaSourceEngine applies to negative timestamp
