@@ -2197,7 +2197,7 @@ shaka.extern.SpeechToTextConfiguration;
  *   streams is showing unexpected behaviours (stall, audio playing with video
  *   freezes, ...). Use with care.
  *   <br>
- *   Defaults to <code>true</code>.
+ *   Defaults to <code>false</code>.
  * @property {number} inaccurateManifestTolerance
  *   The maximum difference, in seconds, between the times in the manifest and
  *   the times in the segments.  Larger values allow us to compensate for more
