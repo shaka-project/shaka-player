@@ -557,22 +557,15 @@ shaka.ui.LanguageUtils = class {
 
     // If Intl.DisplayNames is supported we prefer it, because the list of
     // languages is up to date.
-    if (preferIntlDisplayNames && window.Intl && 'DisplayNames' in Intl) {
-      try {
-        const locales = [...localization.getCurrentLocales()];
-        if (!locales.length) {
-          locales.push(locale);
-        }
-        const languageNames = new Intl.DisplayNames(locales,
-            {type: 'language', languageDisplay: 'standard', fallback: 'none'});
-        const languageName = languageNames.of(canonicalLocale);
-        // With fallback disabled, a missing name is returned as undefined.
-        if (languageName &&
-            languageName.toLowerCase() != canonicalLocale.toLowerCase()) {
-          return languageName.charAt(0).toUpperCase() + languageName.slice(1);
-        }
-      } catch (e) {
-        // Ignore errors and try the fallback
+    if (preferIntlDisplayNames) {
+      const locales = [...localization.getCurrentLocales()];
+      if (!locales.length) {
+        locales.push(locale);
+      }
+      const languageName = shaka.util.LanguageUtils.getIntlDisplayName(
+          canonicalLocale, locales);
+      if (languageName) {
+        return languageName;
       }
     }
 
