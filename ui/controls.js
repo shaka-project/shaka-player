@@ -2541,7 +2541,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
    */
   onControlsKeyDown_(event) {
     // A menu with the focus already used the key.  See onMenuKeyDown_().
-    if (event.ctrlKey || event.metaKey || event.defaultPrevented) {
+    if (event.defaultPrevented) {
       return;
     }
 
@@ -2592,65 +2592,56 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       this.onMouseMove_(event);
     }
 
-    const keyboardSeekDistance = this.config_.keyboardSeekDistance;
-    const keyboardLargeSeekDistance = this.config_.keyboardLargeSeekDistance;
-
-    if (this.isPlayingVR() && this.onVrKeyDown_(event)) {
+    const shortcut = this.getShortcut_(event);
+    if (shortcut && shortcut.startsWith('vr_')) {
+      this.onVrKeyDown_(event, shortcut);
       return;
     }
 
-    switch (event.key.toLowerCase()) {
-      case this.config_.shortcuts.small_rewind.toLowerCase():
-        // Move the seek time backward for a few sec, unless another slider is
-        // focused.  That one will be adjusted automatically instead.
-        if (this.seekBar_ && keyboardSeekDistance > 0 && !isOtherRange) {
-          event.preventDefault();
-          this.updateTimeAndSeekRange_();
-          this.seek_(this.getDisplayTime() - keyboardSeekDistance);
-        }
-        break;
-      case this.config_.shortcuts.small_fast_forward.toLowerCase():
-        // Move the seek time forward for a few sec, unless another slider is
-        // focused.  That one will be adjusted automatically instead.
-        if (this.seekBar_ && keyboardSeekDistance > 0 && !isOtherRange) {
-          event.preventDefault();
-          this.updateTimeAndSeekRange_();
-          this.seek_(this.getDisplayTime() + keyboardSeekDistance);
-        }
-        break;
-      case this.config_.shortcuts.large_rewind.toLowerCase():
-        // PageDown is like ArrowLeft, but has a larger jump distance, and does
-        // nothing to volume.
-        if (this.seekBar_ && keyboardLargeSeekDistance > 0) {
-          event.preventDefault();
-          this.updateTimeAndSeekRange_();
-          this.seek_(this.getDisplayTime() - keyboardLargeSeekDistance);
-        }
-        break;
-      case this.config_.shortcuts.large_fast_forward.toLowerCase():
-        // PageDown is like ArrowRight, but has a larger jump distance, and does
-        // nothing to volume.
-        if (this.seekBar_ && keyboardLargeSeekDistance > 0) {
-          event.preventDefault();
-          this.updateTimeAndSeekRange_();
-          this.seek_(this.getDisplayTime() + keyboardLargeSeekDistance);
-        }
-        break;
+    // Keep the browser and system shortcuts, such as Ctrl+1 to switch tabs.
+    if (!shortcut && (event.ctrlKey || event.metaKey)) {
+      return;
+    }
+
+    // The distance and the direction of each seek.  A distance of 0 or less
+    // turns the shortcut off.
+    /** @type {!Object<string, !Array<number>>} */
+    const seeks = {
+      'small_rewind': [this.config_.keyboardSeekDistance, -1],
+      'small_fast_forward': [this.config_.keyboardSeekDistance, 1],
+      'seek_backward': [this.config_.seekButtonDistance, -1],
+      'seek_forward': [this.config_.seekButtonDistance, 1],
+      'large_rewind': [this.config_.keyboardLargeSeekDistance, -1],
+      'large_fast_forward': [this.config_.keyboardLargeSeekDistance, 1],
+    };
+    const seek = shortcut && seeks[shortcut];
+    if (seek) {
+      // Another focused slider, such as the volume bar, uses the arrow keys
+      // itself.
+      if (this.seekBar_ && seek[0] > 0 &&
+          !(isOtherRange && shortcut.startsWith('small_'))) {
+        event.preventDefault();
+        this.seekIncrement(seek[0] * seek[1]);
+      }
+      return;
+    }
+
+    switch (shortcut) {
       // Jump to the beginning of the video's seek range.
-      case this.config_.shortcuts.home.toLowerCase():
+      case 'home':
         if (this.seekBar_) {
           event.preventDefault();
           this.seek_(this.player_.seekRange().start);
         }
         break;
       // Jump to the end of the video's seek range.
-      case this.config_.shortcuts.end.toLowerCase():
+      case 'end':
         if (this.seekBar_) {
           event.preventDefault();
           this.seek_(this.player_.seekRange().end);
         }
         break;
-      case this.config_.shortcuts.captions.toLowerCase(): {
+      case 'captions': {
         if (!this.lastSelectedTextTrack_) {
           break;
         }
@@ -2663,124 +2654,267 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         }
         break;
       }
-      case this.config_.shortcuts.fullscreen.toLowerCase():
+      case 'fullscreen':
         if (this.isFullScreenSupported()) {
           this.toggleFullScreen();
         }
         break;
-      case this.config_.shortcuts.mute.toLowerCase():
+      case 'mute':
         if (this.ad_ && this.ad_.isLinear()) {
           this.ad_.setMuted(!this.ad_.isMuted());
         } else {
           this.localVideo_.muted = !this.localVideo_.muted;
         }
         break;
-      case this.config_.shortcuts.picture_in_picture.toLowerCase():
+      case 'picture_in_picture':
         if (this.isPiPAllowed()) {
           this.togglePiP();
         }
         break;
-      case this.config_.shortcuts.increase_video_speed.toLowerCase(): {
-        const index =
-            this.config_.playbackRates.indexOf(this.player_.getPlaybackRate());
-        if (index > -1 && (index + 1) < this.config_.playbackRates.length) {
-          this.player_.trickPlay(this.config_.playbackRates[index + 1],
-              /* useTrickPlayTrack= */ false);
+      case 'increase_video_speed':
+      case 'decrease_video_speed': {
+        const rates = this.config_.playbackRates;
+        const index = rates.indexOf(this.player_.getPlaybackRate());
+        const rate = rates[
+            index + (shortcut == 'increase_video_speed' ? 1 : -1)];
+        if (index > -1 && rate != null) {
+          this.player_.trickPlay(rate, /* useTrickPlayTrack= */ false);
         }
         break;
       }
-      case this.config_.shortcuts.decrease_video_speed.toLowerCase(): {
-        const index =
-            this.config_.playbackRates.indexOf(this.player_.getPlaybackRate());
-        if (index > -1 && (index - 1) >= 0) {
-          this.player_.trickPlay(this.config_.playbackRates[index - 1],
-              /* useTrickPlayTrack= */ false);
-        }
+      case 'play':
+        this.onPlayKeyDown_(event, isControlsFocused && !isSeekBar);
         break;
-      }
-      case ' ':
-      // older browsers might return spacebar instead of a space character
-      case 'spacebar':
-      case this.config_.shortcuts.play.toLowerCase(): {
-        // A focused control handles the space key itself, except for the seek
-        // bar, which does nothing with it.
-        const key = event.key.toLowerCase();
-        const isSpace = key == ' ' || key == 'spacebar';
-        if (!isSpace || isSeekBar || !isControlsFocused) {
-          event.preventDefault();
-          this.playPausePresentation();
-        }
-        break;
-      }
-      case this.config_.shortcuts.take_screenshot.toLowerCase():
+      case 'take_screenshot':
         this.takeScreenshot();
         break;
-      case this.config_.shortcuts.last_frame.toLowerCase():
+      case 'last_frame':
         // Return to previous frame
         this.frameByFrame_(-1);
         break;
-      case this.config_.shortcuts.next_frame.toLowerCase():
+      case 'next_frame':
         // Advance to next frame
         this.frameByFrame_(1);
         break;
-      case '0':
-      case '1':
-      case '2':
-      case '3':
-      case '4':
-      case '5':
-      case '6':
-      case '7':
-      case '8':
-      case '9': {
-        // Jump to percentage in the video
-        if (!this.ad_) {
-          const seekRange = this.player_.seekRange();
-          const length = seekRange.end - seekRange.start;
-          if (length > 0) {
-            event.preventDefault();
-            const percentage = parseInt(event.key, 10) / 10;
-            this.seek_(seekRange.start + (length * percentage));
-          }
+      case 'previous_video':
+      case 'next_video': {
+        const index = this.queueManager_.getCurrentItemIndex();
+        const target = index + (shortcut == 'next_video' ? 1 : -1);
+        if (index >= 0 && target >= 0 &&
+            target < this.queueManager_.getItems().length) {
+          event.preventDefault();
+          this.queueManager_.playItem(target);
+        }
+        break;
+      }
+      case 'previous_chapter':
+      case 'next_chapter': {
+        if (!this.seekBar_ || this.ad_) {
+          break;
+        }
+        this.updateTimeAndSeekRange_();
+        const start = this.getChapterStart_(shortcut == 'next_chapter');
+        if (start != null) {
+          event.preventDefault();
+          this.seek_(start);
+        }
+        break;
+      }
+      case 'increase_captions_size':
+      case 'decrease_captions_size': {
+        // The style can be changed before the text is shown, as in the menus.
+        if (!this.config_.captionsStyles ||
+            !this.player_.getTextTracks().length) {
+          break;
+        }
+        const increase = shortcut == 'increase_captions_size';
+        const current =
+            this.player_.getConfiguration().textDisplayer.fontScaleFactor;
+        // The current size may be one that the list does not have.  The
+        // nearest size in the direction of the change comes first.
+        const size = this.config_.captionsFontScaleFactors
+            .filter((size) => increase ? size > current : size < current)
+            .sort((a, b) => increase ? a - b : b - a)[0];
+        if (size) {
+          event.preventDefault();
+          this.player_.configure('textDisplayer.fontScaleFactor', size);
         }
         break;
       }
     }
+
+    if (shortcut) {
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    // older browsers might return spacebar instead of a space character
+    if (key == ' ' || key == 'spacebar') {
+      this.onPlayKeyDown_(event, isControlsFocused && !isSeekBar);
+    } else if (/^[0-9]$/.test(key) && !this.ad_) {
+      // Jump to percentage in the video
+      const seekRange = this.player_.seekRange();
+      const length = seekRange.end - seekRange.start;
+      if (length > 0) {
+        event.preventDefault();
+        this.seek_(seekRange.start + length * Number(key) / 10);
+      }
+    }
+  }
+
+  /**
+   * Plays or pauses with the keyboard.
+   *
+   * @param {!KeyboardEvent} event
+   * @param {boolean} isButtonFocused Whether a control that handles the space
+   *   key itself has the focus.  The seek bar does nothing with it.
+   * @private
+   */
+  onPlayKeyDown_(event, isButtonFocused) {
+    const key = event.key.toLowerCase();
+    if (isButtonFocused && (key == ' ' || key == 'spacebar')) {
+      return;
+    }
+    event.preventDefault();
+    this.playPausePresentation();
+  }
+
+  /**
+   * Finds the shortcut of a key press.
+   *
+   * @param {!KeyboardEvent} event
+   * @return {?string} The name of the shortcut in the configuration.
+   * @private
+   */
+  getShortcut_(event) {
+    const key = event.key.toLowerCase();
+    const isPlayingVR = this.isPlayingVR();
+    // The numeric keypad zooms the VR view, so that the other plus and minus
+    // keys still change the size of the subtitles.
+    // KeyboardEvent.DOM_KEY_LOCATION_NUMPAD, which Closure does not inline.
+    const isNumpad = event.location == 3;
+    if (isPlayingVR && isNumpad) {
+      if (key == '+') {
+        return 'vr_zoom_in';
+      } else if (key == '-') {
+        return 'vr_zoom_out';
+      }
+    }
+    // Windows reports AltGr as both Ctrl and Alt.
+    const isAltGraph = !!event.getModifierState &&
+        event.getModifierState('AltGraph');
+    // Some keyboard layouts type characters, such as '[', with Alt.
+    const isCharacter = key.length == 1;
+    const ctrl = event.ctrlKey && !isAltGraph;
+    const alt = event.altKey && !isAltGraph && !isCharacter;
+    const shortcuts = this.config_.shortcuts;
+    let exact = null;
+    let withoutShift = null;
+    for (const name of Object.keys(shortcuts)) {
+      const isVR = name.startsWith('vr_');
+      const parsed = shaka.ui.Controls.parseShortcut_(shortcuts[name]);
+      if ((isVR && !isPlayingVR) || parsed.key != key || parsed.ctrl != ctrl ||
+          parsed.alt != alt || parsed.meta != event.metaKey) {
+        continue;
+      }
+      // The VR keys come first while they are in use.
+      if (parsed.shift == event.shiftKey) {
+        if (isVR) {
+          return name;
+        }
+        exact = exact || name;
+      } else if (!parsed.shift) {
+        // Shift may be needed to type the key itself, such as '>'.
+        withoutShift = isVR ? name : withoutShift || name;
+      }
+    }
+    return exact || withoutShift;
+  }
+
+  /**
+   * Splits a shortcut, such as 'Shift+N', into its modifiers and its key.
+   *
+   * @param {string} shortcut
+   * @return {{key: string, ctrl: boolean, alt: boolean, shift: boolean,
+   *           meta: boolean}}
+   * @private
+   */
+  static parseShortcut_(shortcut) {
+    const parts = shortcut.toLowerCase().split('+');
+    let key = parts.pop();
+    // The key itself may be a plus sign, as in '+' or 'Shift++'.
+    if (key == '' && parts.length) {
+      parts.pop();
+      key = '+';
+    }
+    const has = (name) => parts.includes(name);
+    // Apple keyboards name Alt and Meta Option and Command.
+    return {
+      key,
+      ctrl: has('ctrl') || has('control'),
+      alt: has('alt') || has('option'),
+      shift: has('shift'),
+      meta: has('meta') || has('cmd') || has('command'),
+    };
+  }
+
+  /**
+   * Finds the start of the chapter before or after the current one.
+   *
+   * @param {boolean} next
+   * @return {?number}
+   * @private
+   */
+  getChapterStart_(next) {
+    const starts = this.getChapters().map((chapter) => chapter.startTime)
+        .sort((a, b) => a - b);
+    if (!starts.length) {
+      return null;
+    }
+    // A seek may land a little before the start of a chapter.
+    const time = this.getDisplayTime() + 0.25;
+    let current = -1;
+    while (current + 1 < starts.length && starts[current + 1] <= time) {
+      current++;
+    }
+    if (next) {
+      return current + 1 < starts.length ? starts[current + 1] : null;
+    }
+    if (current < 0) {
+      return null;
+    }
+    // The first chapter has none before it, so go back to its start.
+    return starts[Math.max(current - 1, 0)];
   }
 
   /**
    * Turns and zooms the view of VR content with the keyboard.
    *
    * @param {!KeyboardEvent} event
-   * @return {boolean} True if the key was used.
+   * @param {string} shortcut
    * @private
    */
-  onVrKeyDown_(event) {
-    const shortcuts = this.config_.shortcuts;
-    const key = event.key.toLowerCase();
+  onVrKeyDown_(event, shortcut) {
     /** @type {!Object<string, !Array<number>>} */
     const directions = {
-      [shortcuts.vr_look_left.toLowerCase()]: [-1, 0],
-      [shortcuts.vr_look_right.toLowerCase()]: [1, 0],
-      [shortcuts.vr_look_up.toLowerCase()]: [0, 1],
-      [shortcuts.vr_look_down.toLowerCase()]: [0, -1],
+      'vr_look_left': [-1, 0],
+      'vr_look_right': [1, 0],
+      'vr_look_up': [0, 1],
+      'vr_look_down': [0, -1],
     };
-    const direction = directions[key];
+    const direction = directions[shortcut];
     if (direction) {
       // The view keeps turning until the key is released, so the repeated
       // events of a held key change nothing.
       if (!event.repeat) {
-        this.vr_.startLooking(key, direction[0], direction[1]);
+        this.vr_.startLooking(event.key, direction[0], direction[1]);
       }
-    } else if (key == shortcuts.vr_zoom_in.toLowerCase()) {
+    } else if (shortcut == 'vr_zoom_in') {
       this.vr_.zoomStep(1);
-    } else if (key == shortcuts.vr_zoom_out.toLowerCase()) {
+    } else if (shortcut == 'vr_zoom_out') {
       this.vr_.zoomStep(-1);
-    } else {
-      return false;
     }
     event.preventDefault();
-    return true;
   }
 
   /**

@@ -311,6 +311,12 @@ shaka.ui.Overlay = class {
       mediaSessionActions.push('enterpictureinpicture');
     }
 
+    // Jump between chapters with Option on Apple devices, where
+    // Ctrl with an arrow switches desktops, and with Ctrl elsewhere, where Alt
+    // with an arrow goes back and forward in the history.
+    const device = shaka.device.DeviceFactory.getDevice();
+    const chapterModifier = device.isApplePlatform() ? 'Option+' : 'Ctrl+';
+
     const config = {
       controlPanelElements,
       topControlPanelElements: [
@@ -438,6 +444,8 @@ shaka.ui.Overlay = class {
       shortcuts: {
         small_rewind: 'ArrowLeft',
         small_fast_forward: 'ArrowRight',
+        seek_backward: 'j',
+        seek_forward: 'l',
         large_rewind: 'PageDown',
         large_fast_forward: 'PageUp',
         home: 'Home',
@@ -452,12 +460,18 @@ shaka.ui.Overlay = class {
         take_screenshot: 'u',
         last_frame: ',',
         next_frame: '.',
+        previous_video: 'Shift+P',
+        next_video: 'Shift+N',
+        previous_chapter: chapterModifier + 'ArrowLeft',
+        next_chapter: chapterModifier + 'ArrowRight',
+        increase_captions_size: '+',
+        decrease_captions_size: '-',
         vr_look_left: 'a',
         vr_look_right: 'd',
         vr_look_up: 'w',
         vr_look_down: 's',
-        vr_zoom_in: '+',
-        vr_zoom_out: '-',
+        vr_zoom_in: ']',
+        vr_zoom_out: '[',
       },
       menuOpenUntilUserClosesIt: true,
       allowTogglePresentationTime: true,
@@ -550,7 +564,6 @@ shaka.ui.Overlay = class {
       // screen.
       config.enableVrPad = false;
       config.enableTooltips = false;
-      const device = shaka.device.DeviceFactory.getDevice();
       config.enableFullscreenOnRotation = device.getBrowserEngine() !==
           shaka.device.IDevice.BrowserEngine.WEBKIT;
       config.forceLandscapeOnFullscreen = true;
@@ -617,7 +630,6 @@ shaka.ui.Overlay = class {
       config.showBufferingSpinner = false;
     }
 
-    const device = shaka.device.DeviceFactory.getDevice();
     if (device.getDeviceType() == shaka.device.IDevice.DeviceType.APPLE_VR) {
       config.enableVrDeviceMotion = false;
     }

@@ -303,24 +303,50 @@ describe('UI', () => {
      * the code under test throws instead of running the shortcut.  Force the
      * property in that case, which is all the code under test reads.
      *
+     * The same goes for the modifiers and the location in |init|.
+     *
      * @param {string} key
+     * @param {!Object<string, (boolean|number)>=} init
      * @return {!KeyboardEvent}
      */
-    function createKeydownEvent(key) {
-      const event = new KeyboardEvent('keydown', {
+    function createKeydownEvent(key, init = {}) {
+      const event = new KeyboardEvent('keydown', Object.assign({
         key: key,
         bubbles: true,
         cancelable: true,
-      });
+      }, init));
 
-      if (event.key != key) {
-        Object.defineProperty(event, 'key', {
-          get: () => key,
-          configurable: true,
-        });
+      const expected = Object.assign({key}, init);
+      for (const name in expected) {
+        if (event[name] != expected[name]) {
+          Object.defineProperty(event, name, {
+            get: () => expected[name],
+            configurable: true,
+          });
+        }
       }
 
       return event;
+    }
+
+    /**
+     * Creates a keydown event for a shortcut such as 'Ctrl+ArrowRight'.
+     *
+     * @param {string} shortcut
+     * @return {!KeyboardEvent}
+     */
+    function createShortcutEvent(shortcut) {
+      const parts = shortcut.split('+');
+      const key = parts.pop();
+      /** @type {!Object<string, boolean>} */
+      const init = {};
+      /** @type {!Object<string, string>} */
+      const aliases = {option: 'alt', cmd: 'meta'};
+      for (const modifier of parts) {
+        const name = modifier.toLowerCase();
+        init[(aliases[name] || name) + 'Key'] = true;
+      }
+      return createKeydownEvent(key, init);
     }
 
     afterEach(() => {
@@ -3582,8 +3608,22 @@ describe('UI', () => {
         container1.dispatchEvent(repeatEvent);
         expect(lookSpy).toHaveBeenCalledTimes(1);
 
-        container1.dispatchEvent(createKeydownEvent('+'));
+        container1.dispatchEvent(createKeydownEvent(']'));
         expect(zoomSpy).toHaveBeenCalledOnceWith(1);
+
+        // The numeric keypad zooms as well.
+        const numpad = KeyboardEvent.DOM_KEY_LOCATION_NUMPAD;
+        container1.dispatchEvent(createKeydownEvent('-', {location: numpad}));
+        expect(zoomSpy).toHaveBeenCalledWith(-1);
+
+        // Some layouts type '[' with Alt, such as Spanish on a Mac.
+        container1.dispatchEvent(createKeydownEvent('[', {altKey: true}));
+        expect(zoomSpy).toHaveBeenCalledTimes(3);
+        expect(zoomSpy).toHaveBeenCalledWith(-1);
+
+        // The other minus key is left to the subtitles.
+        container1.dispatchEvent(createKeydownEvent('-'));
+        expect(zoomSpy).toHaveBeenCalledTimes(3);
 
         // Other shortcuts still work.
         container1.dispatchEvent(createKeydownEvent('ArrowRight'));
@@ -3595,6 +3635,150 @@ describe('UI', () => {
         container1.dispatchEvent(flatEvent);
         expect(lookSpy).toHaveBeenCalledTimes(1);
         expect(flatEvent.defaultPrevented).toBe(false);
+      });
+
+      it('seeks by the seek button distance with j and l', () => {
+        focusForKeyboardTest(container1);
+
+        container1.dispatchEvent(createKeydownEvent('j'));
+        expect(video1.currentTime).toBe(40);
+
+        controls1.seekTo(50, false);
+        ui1.configure({seekButtonDistance: 15});
+        const event = createKeydownEvent('l');
+        container1.dispatchEvent(event);
+        expect(video1.currentTime).toBe(65);
+        expect(event.defaultPrevented).toBe(true);
+      });
+
+      it('plays the previous and next items with Shift+P and Shift+N', () => {
+        focusForKeyboardTest(container1);
+        const queueManager = controls1.getQueueManager();
+        spyOn(queueManager, 'getItems').and.returnValue(
+            /** @type {!Array<shaka.extern.QueueItem>} */ ([{}, {}, {}]));
+        const index = spyOn(queueManager, 'getCurrentItemIndex')
+            .and.returnValue(1);
+        const playItem = spyOn(queueManager, 'playItem')
+            .and.returnValue(Promise.resolve());
+        const pip = spyOn(controls1, 'togglePiP')
+            .and.returnValue(Promise.resolve());
+        spyOn(controls1, 'isPiPAllowed').and.returnValue(true);
+
+        container1.dispatchEvent(createKeydownEvent('N', {shiftKey: true}));
+        expect(playItem).toHaveBeenCalledOnceWith(2);
+
+        container1.dispatchEvent(createKeydownEvent('P', {shiftKey: true}));
+        expect(playItem).toHaveBeenCalledWith(0);
+        expect(pip).not.toHaveBeenCalled();
+
+        // Without Shift, the keys keep their own shortcuts.
+        container1.dispatchEvent(createKeydownEvent('n'));
+        container1.dispatchEvent(createKeydownEvent('p'));
+        expect(playItem).toHaveBeenCalledTimes(2);
+        expect(pip).toHaveBeenCalledTimes(1);
+
+        // There is nothing after the last item.
+        index.and.returnValue(2);
+        container1.dispatchEvent(createKeydownEvent('N', {shiftKey: true}));
+        expect(playItem).toHaveBeenCalledTimes(2);
+      });
+
+      it('goes to the previous and next chapters', () => {
+        focusForKeyboardTest(container1);
+        /** @type {!Array<shaka.extern.Chapter>} */
+        const chapters = [0, 30, 60].map((startTime) => ({
+          id: String(startTime),
+          title: String(startTime),
+          startTime,
+          endTime: startTime + 30,
+          images: [],
+        }));
+        spyOn(controls1, 'getChapters').and.returnValue(chapters);
+        const shortcuts = controls1.getConfig().shortcuts;
+
+        const next = createShortcutEvent(shortcuts.next_chapter);
+        container1.dispatchEvent(next);
+        expect(video1.currentTime).toBe(60);
+        expect(next.defaultPrevented).toBe(true);
+
+        // The last chapter has none after it.
+        container1.dispatchEvent(createShortcutEvent(shortcuts.next_chapter));
+        expect(video1.currentTime).toBe(60);
+
+        container1.dispatchEvent(
+            createShortcutEvent(shortcuts.previous_chapter));
+        expect(video1.currentTime).toBe(30);
+        container1.dispatchEvent(
+            createShortcutEvent(shortcuts.previous_chapter));
+        expect(video1.currentTime).toBe(0);
+        container1.dispatchEvent(
+            createShortcutEvent(shortcuts.previous_chapter));
+        expect(video1.currentTime).toBe(0);
+
+        // The arrow keys alone still make small seeks.
+        container1.dispatchEvent(createKeydownEvent('ArrowRight'));
+        expect(video1.currentTime).toBe(5);
+
+        // Both the Apple and the generic names of the modifiers work.
+        ui1.configure('shortcuts.next_chapter', 'Option+ArrowRight');
+        ui1.configure('shortcuts.previous_chapter', 'Ctrl+ArrowLeft');
+        container1.dispatchEvent(
+            createKeydownEvent('ArrowRight', {altKey: true}));
+        expect(video1.currentTime).toBe(30);
+        container1.dispatchEvent(
+            createKeydownEvent('ArrowLeft', {ctrlKey: true}));
+        expect(video1.currentTime).toBe(0);
+
+        ui1.configure('shortcuts.next_chapter', 'Cmd+ArrowRight');
+        container1.dispatchEvent(
+            createKeydownEvent('ArrowRight', {metaKey: true}));
+        expect(video1.currentTime).toBe(30);
+      });
+
+      it('leaves other modified keys to the browser', () => {
+        focusForKeyboardTest(container1);
+        const event = createKeydownEvent('ArrowRight', {metaKey: true});
+        container1.dispatchEvent(event);
+        expect(video1.currentTime).toBe(50);
+        expect(event.defaultPrevented).toBe(false);
+      });
+
+      it('changes the size of the subtitles with + and -', () => {
+        focusForKeyboardTest(container1);
+        const textTrack = /** @type {shaka.extern.TextTrack} */ ({});
+        const getTextTracks =
+            spyOn(player1, 'getTextTracks').and.returnValue([textTrack]);
+        const getSize = () =>
+          player1.getConfiguration().textDisplayer.fontScaleFactor;
+        expect(getSize()).toBe(1);
+
+        // Shift is needed to type '+' on some layouts.
+        container1.dispatchEvent(createKeydownEvent('+', {shiftKey: true}));
+        expect(getSize()).toBe(1.25);
+
+        container1.dispatchEvent(createKeydownEvent('-'));
+        container1.dispatchEvent(createKeydownEvent('-'));
+        expect(getSize()).toBe(0.75);
+
+        // A size out of the list goes to the nearest one.
+        player1.configure('textDisplayer.fontScaleFactor', 1.1);
+        container1.dispatchEvent(createKeydownEvent('+'));
+        expect(getSize()).toBe(1.25);
+
+        // There is nothing beyond the largest size.
+        player1.configure('textDisplayer.fontScaleFactor', 2);
+        const event = createKeydownEvent('+');
+        container1.dispatchEvent(event);
+        expect(getSize()).toBe(2);
+        expect(event.defaultPrevented).toBe(false);
+
+        // Without the subtitle styles, the keys do nothing.  The menus that
+        // the configuration rebuilds cannot list the fake track.
+        getTextTracks.and.returnValue([]);
+        ui1.configure({captionsStyles: false});
+        getTextTracks.and.returnValue([textTrack]);
+        container1.dispatchEvent(createKeydownEvent('-'));
+        expect(getSize()).toBe(2);
       });
 
       it('handles shortcuts while a button has the focus', () => {

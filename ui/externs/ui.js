@@ -113,6 +113,8 @@ shaka.extern.UIQualityMarks;
  * @typedef {{
  *   small_rewind: string,
  *   small_fast_forward: string,
+ *   seek_backward: string,
+ *   seek_forward: string,
  *   large_rewind: string,
  *   large_fast_forward: string,
  *   home: string,
@@ -127,6 +129,12 @@ shaka.extern.UIQualityMarks;
  *   take_screenshot: string,
  *   last_frame: string,
  *   next_frame: string,
+ *   previous_video: string,
+ *   next_video: string,
+ *   previous_chapter: string,
+ *   next_chapter: string,
+ *   increase_captions_size: string,
+ *   decrease_captions_size: string,
  *   vr_look_left: string,
  *   vr_look_right: string,
  *   vr_look_up: string,
@@ -134,6 +142,19 @@ shaka.extern.UIQualityMarks;
  *   vr_zoom_in: string,
  *   vr_zoom_out: string,
  * }}
+ *
+ * Each shortcut is the value of <code>KeyboardEvent.key</code> for its key,
+ * compared without case.  Modifiers come before the key, joined with a
+ * <code>+</code>, such as <code>'Shift+N'</code> or
+ * <code>'Ctrl+ArrowRight'</code>.  The modifiers are <code>Ctrl</code>,
+ * <code>Alt</code>, <code>Shift</code> and <code>Meta</code>, also written
+ * <code>Option</code> and <code>Cmd</code> as on Apple keyboards.
+ * <br>
+ * A shortcut works only with the modifiers it names, except for
+ * <code>Shift</code>, which may also be held for a shortcut without it unless
+ * another shortcut uses it with the same key.  <code>Alt</code> is not needed
+ * for a character that the keyboard layout types with it, such as
+ * <code>'['</code> on some layouts.
  *
  * @property {string} small_rewind
  *   Shortcut for small rewind.
@@ -143,6 +164,14 @@ shaka.extern.UIQualityMarks;
  *   Shortcut for small fast forward.
  *   <br>
  *   Defaults to 'ArrowRight'.
+ * @property {string} seek_backward
+ *   Shortcut to seek backward by <code>seekButtonDistance</code> seconds.
+ *   <br>
+ *   Defaults to 'j'.
+ * @property {string} seek_forward
+ *   Shortcut to seek forward by <code>seekButtonDistance</code> seconds.
+ *   <br>
+ *   Defaults to 'l'.
  * @property {string} large_rewind
  *   Shortcut for large rewind.
  *   <br>
@@ -195,6 +224,34 @@ shaka.extern.UIQualityMarks;
  *   Shortcut for advance to next frame.
  *   <br>
  *   Defaults to '.'.
+ * @property {string} previous_video
+ *   Shortcut to play the previous item of the queue.
+ *   <br>
+ *   Defaults to 'Shift+P'.
+ * @property {string} next_video
+ *   Shortcut to play the next item of the queue.
+ *   <br>
+ *   Defaults to 'Shift+N'.
+ * @property {string} previous_chapter
+ *   Shortcut to go to the start of the previous chapter.
+ *   <br>
+ *   Defaults to 'Option+ArrowLeft' on Apple devices and to
+ *   'Ctrl+ArrowLeft' elsewhere.
+ * @property {string} next_chapter
+ *   Shortcut to go to the start of the next chapter.
+ *   <br>
+ *   Defaults to 'Option+ArrowRight' on Apple devices and to
+ *   'Ctrl+ArrowRight' elsewhere.
+ * @property {string} increase_captions_size
+ *   Shortcut to choose the next larger size of
+ *   <code>captionsFontScaleFactors</code> for the subtitles.
+ *   <br>
+ *   Defaults to '+'.
+ * @property {string} decrease_captions_size
+ *   Shortcut to choose the next smaller size of
+ *   <code>captionsFontScaleFactors</code> for the subtitles.
+ *   <br>
+ *   Defaults to '-'.
  * @property {string} vr_look_left
  *   Shortcut to look to the left while VR content is displayed.  Holding it
  *   keeps turning the view.
@@ -216,13 +273,15 @@ shaka.extern.UIQualityMarks;
  *   <br>
  *   Defaults to 's'.
  * @property {string} vr_zoom_in
- *   Shortcut to zoom in the view while VR content is displayed.
+ *   Shortcut to zoom in the view while VR content is displayed.  The
+ *   <code>+</code> key of the numeric keypad zooms in as well.
  *   <br>
- *   Defaults to '+'.
+ *   Defaults to ']'.
  * @property {string} vr_zoom_out
- *   Shortcut to zoom out the view while VR content is displayed.
+ *   Shortcut to zoom out the view while VR content is displayed.  The
+ *   <code>-</code> key of the numeric keypad zooms out as well.
  *   <br>
- *   Defaults to '-'.
+ *   Defaults to '['.
  * @exportDoc
  */
 shaka.extern.UIShortcuts;
@@ -638,8 +697,9 @@ shaka.extern.UITrackLabelCallback;
  *   Defaults to <code>10</code>.
  * @property {number} seekButtonDistance
  *   The time interval, in seconds, to seek when the user presses the
- *   <code>seek_backward</code> or <code>seek_forward</code> buttons. If less
- *   than or equal to 0, the buttons are hidden.
+ *   <code>seek_backward</code> or <code>seek_forward</code> buttons or
+ *   shortcuts. If less than or equal to 0, the buttons are hidden and the
+ *   shortcuts do nothing.
  *   <br>
  *   Defaults to <code>10</code>.
  * @property {number} refreshTickInSeconds

@@ -1425,6 +1425,8 @@ shakaDemo.Config = class {
     this.addSection_('UI: Shortcuts', docLink)
         .addUITextInput_('Small Rewind', 'shortcuts.small_rewind')
         .addUITextInput_('Small Fast Forward', 'shortcuts.small_fast_forward')
+        .addUITextInput_('Seek Backward', 'shortcuts.seek_backward')
+        .addUITextInput_('Seek Forward', 'shortcuts.seek_forward')
         .addUITextInput_('Large Rewind', 'shortcuts.large_rewind')
         .addUITextInput_('Large Fast Forward', 'shortcuts.large_fast_forward')
         .addUITextInput_('Home', 'shortcuts.home')
@@ -1441,6 +1443,14 @@ shakaDemo.Config = class {
         .addUITextInput_('Take Screenshot', 'shortcuts.take_screenshot')
         .addUITextInput_('Last Frame', 'shortcuts.last_frame')
         .addUITextInput_('Next Frame', 'shortcuts.next_frame')
+        .addUITextInput_('Previous Video', 'shortcuts.previous_video')
+        .addUITextInput_('Next Video', 'shortcuts.next_video')
+        .addUITextInput_('Previous Chapter', 'shortcuts.previous_chapter')
+        .addUITextInput_('Next Chapter', 'shortcuts.next_chapter')
+        .addUITextInput_('Increase Captions Size',
+            'shortcuts.increase_captions_size')
+        .addUITextInput_('Decrease Captions Size',
+            'shortcuts.decrease_captions_size')
         .addUITextInput_('VR Look Left', 'shortcuts.vr_look_left')
         .addUITextInput_('VR Look Right', 'shortcuts.vr_look_right')
         .addUITextInput_('VR Look Up', 'shortcuts.vr_look_up')
