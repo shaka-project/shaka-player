@@ -4339,6 +4339,20 @@ describe('StreamingEngine', () => {
       expect(mediaSourceEngine.setSelectedClosedCaptionId)
           .toHaveBeenCalledTimes(1);
     });
+
+    it('stops embedded captions when text is unloaded', async () => {
+      streamingEngine.switchTextStream(embeddedTextStream);
+      streamingEngine.start().catch(fail);
+      playing = true;
+
+      await Util.fakeEventLoop(1, (time) => Util.invokeSpy(onTick));
+      expect(mediaSourceEngine.clearSelectedClosedCaptionId)
+          .not.toHaveBeenCalled();
+
+      streamingEngine.unloadTextStream();
+      expect(mediaSourceEngine.clearSelectedClosedCaptionId)
+          .toHaveBeenCalledTimes(1);
+    });
   });
 
   it('calls createSegmentIndex on demand', async () => {
