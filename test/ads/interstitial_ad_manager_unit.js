@@ -2554,6 +2554,8 @@ describe('Interstitial Ad manager', () => {
       let loadSpy;
       /** @type {?Promise<number>} */
       let hold;
+      /** @type {!Promise} */
+      let loadCalled;
 
       beforeEach(() => {
         paused = true;
@@ -2572,8 +2574,23 @@ describe('Interstitial Ad manager', () => {
         const adPlayer = interstitialAdManager.getPlayer();
         preloadSpy = spyOn(adPlayer, 'preload')
             .and.returnValue(Promise.resolve(null));
-        loadSpy = spyOn(adPlayer, 'load').and.returnValue(Promise.resolve());
+        const loaded = Promise.withResolvers();
+        loadCalled = loaded.promise;
+        loadSpy = spyOn(adPlayer, 'load').and.callFake(() => {
+          loaded.resolve();
+          return Promise.resolve();
+        });
       });
+
+      /**
+       * The ad player is attached before load() is called, which can take
+       * much longer than a short delay on slow devices such as Chromecast.
+       *
+       * @return {!Promise}
+       */
+      function waitForLoad() {
+        return Promise.race([loadCalled, shaka.test.Util.delay(5)]);
+      }
 
       /**
        * Adds a 20 s Replace event at the given time.
@@ -2660,7 +2677,7 @@ describe('Interstitial Ad manager', () => {
             });
             await addBreak(10);
             startStreaming();
-            await shaka.test.Util.shortDelay();
+            await waitForLoad();
 
             expect(adBreakStarted()).toBe(true);
             expect(loadSpy).toHaveBeenCalledTimes(1);
