@@ -114,6 +114,9 @@ describe('LCEVC Integration', () => {
       if (!dualScalableTrack) {
         throw new Error('Dual scalable track not found but should exist.');
       }
+      // Otherwise ABR can switch back to the base-only variant when its
+      // bandwidth estimate is low, and no LCEVC data would be decoded.
+      player.configure('abr.enabled', false);
       player.selectVariantTrack(dualScalableTrack, /* clearBuffer= */ true);
     }
 
