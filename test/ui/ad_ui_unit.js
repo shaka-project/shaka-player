@@ -331,8 +331,10 @@ describe('Ad UI', () => {
       expect(otherAdMarkersBar.style.background).toContain('gradient');
 
       changeCuePoints([]);
-      // WebKit serializes a transparent background as 'none'.
-      expect(otherAdMarkersBar.style.background).not.toContain('gradient');
+      // Most browsers serialize a transparent background as 'transparent',
+      // but WebKit serializes it as 'none'.
+      expect(otherAdMarkersBar.style.background)
+          .toMatch(/^(transparent|none)$/);
     });
   });
 
