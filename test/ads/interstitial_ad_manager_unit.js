@@ -2694,7 +2694,10 @@ describe('Interstitial Ad manager', () => {
               loads[loadSpy.calls.count() - 1]?.resolve();
               return Promise.resolve();
             });
-            /** @param {number} i */
+            /**
+             * @param {number} i
+             * @return {!Promise}
+             */
             const waitForLoadAt = (i) => {
               return Promise.race([
                 loads[i].promise,
