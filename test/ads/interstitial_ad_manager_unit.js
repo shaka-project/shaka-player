@@ -2684,6 +2684,60 @@ describe('Interstitial Ad manager', () => {
             expect(loadSpy.calls.argsFor(0)[0]).toContain('pre.mpd');
           });
 
+      it('joins a later break where the content is after a covering one',
+          async () => {
+            video.autoplay = true;
+            let now = 1000000;
+            spyOn(Date, 'now').and.callFake(() => now);
+            const loads = [Promise.withResolvers(), Promise.withResolvers()];
+            loadSpy.and.callFake(() => {
+              loads[loadSpy.calls.count() - 1]?.resolve();
+              return Promise.resolve();
+            });
+            /** @param {number} i */
+            const waitForLoadAt = (i) => {
+              return Promise.race([
+                loads[i].promise,
+                shaka.test.Util.delay(5),
+              ]);
+            };
+            const eventNode = TXml.parseXmlString([
+              '<Event duration="100000" id="PRE" presentationTime="0">',
+              '<ReplacePresentation uri="https://ads/pre.mpd"',
+              ' clip="false" maxDuration="10" executeOnce="true"/>',
+              '</Event>',
+            ].join(''));
+            goog.asserts.assert(eventNode, 'Should have a event node!');
+            await addRegion({
+              startTime: 0,
+              endTime: 100000,
+              id: 'PRE',
+              schemeIdUri: 'urn:mpeg:dash:event:alternativeMPD:replace:2025',
+              eventNode,
+              value: '',
+              timescale: 1,
+            });
+            // Playback starts at 15, 5 s into this one.
+            await addBreak(10);
+            startStreaming();
+            await waitForLoadAt(0);
+
+            expect(loadSpy.calls.argsFor(0)[0]).toContain('pre.mpd');
+
+            // The pre-roll plays for 10 s, so the content is now at 25, 15 s
+            // into the later break, and only its last 5 s are played.
+            now += 10000;
+            interstitialAdManager.getPlayer().dispatchEvent(
+                new shaka.util.FakeEvent('complete'));
+            await waitForLoadAt(1);
+
+            expect(loadSpy).toHaveBeenCalledTimes(2);
+            expect(loadSpy.calls.argsFor(1)[0]).toContain('test.mpd');
+            expect(loadSpy.calls.argsFor(1)[1]).toBe(null);
+            expect(interstitialAdManager.getPlayer().getConfiguration()
+                .playRangeEnd).toBe(5);
+          });
+
       it('waits for the start position to be known', async () => {
         video.autoplay = true;
         seekRange = {start: 0, end: 0};
