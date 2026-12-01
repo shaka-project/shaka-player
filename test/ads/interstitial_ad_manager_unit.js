@@ -2622,6 +2622,19 @@ describe('Interstitial Ad manager', () => {
         expect(await hold).toBe(15);
       });
 
+      it('plays the ad break before the content after a reload', async () => {
+        video.autoplay = true;
+        // Unloading the previous content.
+        interstitialAdManager.stop();
+        await addBreak(10);
+        startStreaming();
+        await shaka.test.Util.shortDelay();
+
+        expect(holdSpy).toHaveBeenCalledTimes(1);
+        expect(adBreakStarted()).toBe(true);
+        expect(await hold).toBe(15);
+      });
+
       it('waits for the start position to be known', async () => {
         video.autoplay = true;
         seekRange = {start: 0, end: 0};
