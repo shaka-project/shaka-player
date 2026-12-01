@@ -986,12 +986,6 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
       }
     });
 
-    if (!window.PointerEvent) {
-      // Only old devices without a pointing device, such as Tizen 3 TVs,
-      // lack Pointer Events.
-      return;
-    }
-
     // The browser must not pan or zoom the page while the view is dragged
     // or pinched.  Scrollable menus inside the container keep scrolling.
     this.container_.classList.add('shaka-vr-gestures');

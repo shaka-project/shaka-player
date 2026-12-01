@@ -60,6 +60,7 @@ goog.require('shaka.polyfill.Orientation');
 goog.require('shaka.polyfill.PatchedMediaKeysApple');
 goog.require('shaka.polyfill.PatchedMediaKeysWebkit');
 goog.require('shaka.polyfill.PiPWebkit');
+goog.require('shaka.polyfill.PointerEvents');
 goog.require('shaka.polyfill.RandomUUID');
 goog.require('shaka.polyfill.Symbol');
 goog.require('shaka.polyfill.TypedArray');
