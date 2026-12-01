@@ -739,4 +739,61 @@ describe('SimpleAbrManager', () => {
           variants[3])).toBe(false);
     });
   });
+
+  // https://github.com/shaka-project/shaka-player/issues/11101
+  describe('when navigator.connection changes between reads', () => {
+    let reads = 0;
+    /** @type {?ObjectPropertyDescriptor|undefined} */
+    let originalDescriptor;
+
+    beforeEach(() => {
+      reads = 0;
+      const connection = {
+        downlink: 10,
+        saveData: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      // Usually undefined, since the real getter is on Navigator.prototype.
+      originalDescriptor =
+          Object.getOwnPropertyDescriptor(navigator, 'connection');
+      // Every other read returns null, so a value checked by one read is gone
+      // on the next one.
+      Object.defineProperty(navigator, 'connection', {
+        configurable: true,
+        get: () => (reads++ % 2 == 0 ? connection : null),
+      });
+    });
+
+    afterEach(() => {
+      if (originalDescriptor) {
+        Object.defineProperty(navigator, 'connection', originalDescriptor);
+      } else {
+        // Remove the override so the getter on Navigator.prototype is used
+        // again.
+        delete navigator['connection'];
+      }
+    });
+
+    it('creates the default configuration', () => {
+      expect(() => shaka.util.PlayerConfiguration.createDefault())
+          .not.toThrow();
+      expect(reads).toBeGreaterThan(0);
+    });
+
+    it('creates the AbrManager', () => {
+      const manager = new shaka.abr.SimpleAbrManager();
+      manager.stop();
+      expect(reads).toBeGreaterThan(0);
+    });
+
+    it('gets the bandwidth estimate', () => {
+      config.useNetworkInformation = true;
+      config.preferNetworkInformationBandwidth = true;
+      abrManager.configure(config);
+      for (let i = 0; i < 4; i++) {
+        expect(abrManager.getBandwidthEstimate()).toBeGreaterThan(0);
+      }
+    });
+  });
 });
