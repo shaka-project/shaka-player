@@ -208,4 +208,146 @@ describe('PublicInterstitial', () => {
       }));
     });
   });
+
+  describe('fromAdBreak', () => {
+    const cornerOverlay = {
+      type: 'cornerOverlay',
+      layout: {
+        assets: [{
+          type: 'image/png',
+          uri: 'corner.png',
+          viewport: '0 50 50 0',
+        }],
+      },
+    };
+
+    it('plays the ads of a break one after the other', () => {
+      const interstitials = PublicInterstitial.fromAdBreak({
+        id: 'break',
+        startTime: 10,
+        resumeOffset: 0,
+        once: true,
+        ads: [
+          {
+            uri: 'first.mp4',
+            skipOffset: 5,
+            tracking: [{type: 'impression', urls: ['impression']}],
+          },
+          {
+            id: 'second',
+            uri: 'second.mp4',
+            mimeType: 'video/mp4',
+          },
+        ],
+      });
+
+      expect(interstitials).toEqual([
+        shaka.ads.Utils.createInterstitial({
+          id: 'break_0',
+          groupId: 'break',
+          startTime: 10,
+          uri: 'first.mp4',
+          isSkippable: true,
+          skipOffset: 5,
+          resumeOffset: 0,
+          once: true,
+          resolutionTimeOffset: undefined,
+          tracking: [{type: 'impression', urls: ['impression']}],
+        }),
+        shaka.ads.Utils.createInterstitial({
+          id: 'second',
+          groupId: 'break',
+          startTime: 10,
+          uri: 'second.mp4',
+          mimeType: 'video/mp4',
+          resumeOffset: 0,
+          once: true,
+          resolutionTimeOffset: undefined,
+        }),
+      ]);
+      expect(interstitials.every(shaka.ads.Utils.isLinear)).toBe(true);
+    });
+
+    it('plays a break at 0 as a pre-roll, at Infinity as a post-roll', () => {
+      const pre = PublicInterstitial.fromAdBreak({
+        startTime: 0,
+        ads: [{uri: 'ad.mp4'}],
+      })[0];
+      const post = PublicInterstitial.fromAdBreak({
+        startTime: Infinity,
+        ads: [{uri: 'ad.mp4'}],
+      })[0];
+
+      expect(pre.pre).toBe(true);
+      expect(pre.post).toBe(false);
+      expect(post.pre).toBe(false);
+      expect(post.post).toBe(true);
+    });
+
+    it('presents an ad with layouts with the content', () => {
+      const interstitial = PublicInterstitial.fromAdBreak({
+        startTime: 10,
+        ads: [{
+          uri: 'linear.mp4',
+          mimeType: 'video/mp4',
+          duration: 12,
+          layouts: [cornerOverlay],
+        }],
+      })[0];
+
+      expect(shaka.ads.Utils.isLinear(interstitial)).toBe(false);
+      expect(interstitial).toEqual(jasmine.objectContaining({
+        uri: null,
+        endTime: 22,
+        playoutLimit: 12,
+        resumeOffset: 12,
+      }));
+      // Its layout, then its media as its linear default.
+      expect(interstitial.layouts.length).toBe(2);
+      expect(interstitial.layouts[0]).toEqual(jasmine.objectContaining({
+        linear: false,
+        area: LayoutRenderer.Area.PICTURE,
+      }));
+      expect(interstitial.layouts[0].assets[0]).toEqual(
+          jasmine.objectContaining({
+            uri: 'corner.png',
+            mimeType: 'image/png',
+            viewport: {top: 0, right: 50, bottom: 50, left: 0},
+          }));
+      expect(interstitial.layouts[1]).toEqual(jasmine.objectContaining({
+        linear: true,
+      }));
+      expect(interstitial.layouts[1].assets[0]).toEqual(
+          jasmine.objectContaining({
+            uri: 'linear.mp4',
+            mimeType: 'video/mp4',
+          }));
+
+      const options =
+          shaka.ads.PresentationSelector.fromInterstitial(interstitial);
+      expect(options.map((o) => o.interstitial.uri))
+          .toEqual(['corner.png', 'linear.mp4']);
+      // Without an ad container to draw the image in, the linear default is
+      // played instead, even on a single media element.
+      const select = (concurrentVideo, concurrentImage) =>
+        shaka.ads.PresentationSelector.select(options, {
+          concurrentVideo,
+          concurrentImage,
+        }).interstitial.uri;
+      expect(select(1, true)).toBe('corner.png');
+      expect(select(2, false)).toBe('linear.mp4');
+    });
+
+    it('has no linear default without media', () => {
+      const interstitial = PublicInterstitial.fromAdBreak({
+        startTime: 10,
+        ads: [{
+          duration: 12,
+          layouts: [cornerOverlay],
+        }],
+      })[0];
+
+      expect(interstitial.layouts.length).toBe(1);
+    });
+  });
 });
