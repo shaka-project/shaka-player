@@ -796,15 +796,23 @@ describe('VRManager', () => {
       expect(mirror.textContent).toBe('Hello');
     });
 
-    it('shifts the text of each eye by half of the disparity', () => {
+    it('shifts the text of each eye by half of the disparity', async () => {
+      const textContainer = addTextContainer();
       createVRManager();
       vrManager.toggleStereoscopicMode();
-      expect(container.style.getPropertyValue('--shaka-vr-text-shift'))
-          .toBe('0.5%');
+      const mirror = getMirror();
+      expect(textContainer.style.transform).toBe('translateX(0.5%)');
+      expect(mirror.style.transform).toBe('translateX(-0.5%)');
 
       vrManager.configure(vrConfig('equirectangular', true, 'mono', 0.04));
-      expect(container.style.getPropertyValue('--shaka-vr-text-shift'))
-          .toBe('2%');
+      expect(textContainer.style.transform).toBe('translateX(2%)');
+      expect(mirror.style.transform).toBe('translateX(-2%)');
+
+      // The copy of the text keeps the shift of the right eye.
+      textContainer.firstChild.textContent = 'World';
+      await waitForMutations();
+      expect(getMirror()).toBe(mirror);
+      expect(mirror.style.transform).toBe('translateX(-2%)');
     });
 
     it('stops copying the text when the stereoscopic mode ends', async () => {
@@ -817,8 +825,7 @@ describe('VRManager', () => {
       expect(getMirror()).toBe(null);
       expect(container.classList.contains('shaka-vr-stereo-text'))
           .toBe(false);
-      expect(container.style.getPropertyValue('--shaka-vr-text-shift'))
-          .toBe('');
+      expect(textContainer.style.transform).toBe('');
 
       // Changes of the text are no longer copied.
       textContainer.firstChild.textContent = 'World';
