@@ -3062,7 +3062,9 @@ describe('UI', () => {
       let fullscreenSpy;
 
       beforeEach(async () => {
+        // Cast leaves the fullscreen button out by default.
         const ui = await UiUtils.createUIThroughAPI(videoContainer, video, {
+          controlPanelElements: ['fullscreen'],
           singleClickForPlayAndPause: false,
           doubleClickForFullscreen: true,
         });
@@ -3144,9 +3146,12 @@ describe('UI', () => {
 
       beforeEach(async () => {
         jasmine.clock().install();
+        // A single tap only plays or pauses with singleClickForPlayAndPause,
+        // which mobile and Cast turn off by default.
         const ui = await UiUtils.createUIThroughAPI(videoContainer, video, {
           seekOnTaps: true,
           tapSeekDistance: 10,
+          singleClickForPlayAndPause: true,
         });
         controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
         controlsContainer = controls.getControlsContainer();
