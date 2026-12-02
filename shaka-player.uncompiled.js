@@ -18,6 +18,7 @@ goog.require('shaka.cast.CastReceiver');
 goog.require('shaka.dash.DashParser');
 goog.require('shaka.device.AllDevices');
 goog.require('shaka.drm.FairPlay');
+goog.require('shaka.drm.SessionLocator');
 goog.require('shaka.hls.HlsParser');
 goog.require('shaka.log');
 goog.require('shaka.media.InitSegmentReference');
