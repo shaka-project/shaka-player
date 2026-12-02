@@ -548,10 +548,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: 'clickThrough',
         tracking: [],
         adCreativeSignaling: jasmine.objectContaining({
@@ -610,10 +607,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -669,10 +663,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -724,10 +715,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -779,10 +767,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -834,10 +819,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -889,10 +871,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -944,10 +923,7 @@ describe('Interstitial Ad manager', () => {
         post: true,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -999,10 +975,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: true,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -1065,10 +1038,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -2033,10 +2003,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -2612,10 +2579,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -2656,10 +2620,7 @@ describe('Interstitial Ad manager', () => {
           post: false,
           timelineRange: false,
           loop: false,
-          overlay: null,
-          displayOnBackground: false,
-          currentVideo: null,
-          background: null,
+          layouts: [],
           clickThroughUrl: null,
           tracking: [],
         },
@@ -2681,10 +2642,7 @@ describe('Interstitial Ad manager', () => {
           post: false,
           timelineRange: false,
           loop: false,
-          overlay: null,
-          displayOnBackground: false,
-          currentVideo: null,
-          background: null,
+          layouts: [],
           clickThroughUrl: null,
           tracking: [],
         },
@@ -2734,10 +2692,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -2779,10 +2734,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -2883,10 +2835,7 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({
           impression: ['impression_url', 'impression_url2'],
@@ -2988,9 +2937,25 @@ describe('Interstitial Ad manager', () => {
             y: 80,
           },
         },
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [{
+          linear: false,
+          area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+          primary: {
+            viewport: null,
+            zDepth: 0,
+          },
+          assets: [{
+            uri: 'test.png',
+            mimeType: 'image/png',
+            viewport: null,
+            width: 535,
+            height: 80,
+            zDepth: 1,
+            fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
+            volume: null,
+          }],
+          background: null,
+        }],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({
           impression: ['impression_url'],
@@ -3559,23 +3524,30 @@ describe('Interstitial Ad manager', () => {
       post: false,
       timelineRange: false,
       loop: false,
-      overlay: {
-        viewport: {
-          x: 1920,
-          y: 1080,
+      layouts: [{
+        linear: false,
+        area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+        primary: {
+          viewport: null,
+          zDepth: 0,
         },
-        topLeft: {
-          x: 960,
-          y: 0,
-        },
-        size: {
-          x: 960,
-          y: 540,
-        },
-      },
-      displayOnBackground: false,
-      currentVideo: null,
-      background: null,
+        assets: [{
+          uri: 'test.mp4',
+          mimeType: null,
+          viewport: {
+            top: 0,
+            right: 0,
+            bottom: 50,
+            left: 50,
+          },
+          width: 0,
+          height: 0,
+          zDepth: 1,
+          fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
+          volume: null,
+        }],
+        background: null,
+      }],
       clickThroughUrl: null,
       tracking: [],
     };
@@ -3654,23 +3626,30 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: {
-          viewport: {
-            x: 1920,
-            y: 1080,
+        layouts: [{
+          linear: false,
+          area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+          primary: {
+            viewport: null,
+            zDepth: 0,
           },
-          topLeft: {
-            x: 0,
-            y: 0,
-          },
-          size: {
-            x: 1920,
-            y: 1080,
-          },
-        },
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+          assets: [{
+            uri: 'test.html',
+            mimeType: 'text/html',
+            viewport: {
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+            },
+            width: 0,
+            height: 0,
+            zDepth: 1,
+            fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
+            volume: null,
+          }],
+          background: null,
+        }],
         clickThroughUrl: clickThroughUrl,
         tracking: [],
       };
@@ -3731,6 +3710,313 @@ describe('Interstitial Ad manager', () => {
     });
   });
 
+  describe('SVTA concurrent presentations', () => {
+    /** @type {number} */
+    let currentTime;
+
+    beforeEach(() => {
+      // Playback is in the window of the slot.
+      currentTime = 1;
+      Object.defineProperty(video, 'currentTime', {
+        get: () => currentTime,
+        configurable: true,
+      });
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+    });
+
+    /**
+     * @param {!Array<!Object>} layoutOptions
+     * @param {!Object=} fields
+     */
+    async function addConcurrentSlot(layoutOptions, fields = {}) {
+      const envelope = {
+        version: 2,
+        type: 'pod',
+        features: {concurrentPresentation: true},
+        payload: [{
+          duration: 12,
+          slots: [Object.assign({
+            start: 0,
+            duration: 12,
+            identifiers: [{
+              scheme: 'test',
+              value: 'creative',
+            }],
+            layoutOptions,
+          }, fields)],
+        }],
+      };
+      const eventNode = TXml.parseXmlString(
+          '<Event>' + JSON.stringify(envelope) + '</Event>', 'Event');
+      goog.asserts.assert(eventNode, 'Should have an event node!');
+      const result = shaka.ads.SvtaInterstitialParser.parseRegion({
+        schemeIdUri: 'urn:svta:advertising-wg:ad-creative-signaling',
+        value: '',
+        startTime: 0,
+        endTime: 12,
+        id: 'CONCURRENT',
+        timescale: 1,
+        eventNode,
+      });
+      await interstitialAdManager.addInterstitials(result.interstitials);
+    }
+
+    /** @return {?shaka.ads.Interstitial} */
+    function startedInterstitial() {
+      const call = onEventSpy.calls.allArgs().find((args) =>
+        args[0].type == shaka.ads.Utils.AD_STARTED);
+      return call ? call[0]['interstitial'] : null;
+    }
+
+    // Escaped, since the envelope is the text of an XML Event.
+    const bannerUri = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const banner = {
+      type: 'lowerThirdOverlay',
+      layout: {
+        assets: [{
+          type: 'image/svg+xml',
+          uri: bannerUri,
+          viewport: '70 0 0 0',
+        }],
+      },
+    };
+
+    it('presents the option of the slot that fits', async () => {
+      const twoBars = {
+        type: 'squeezebackLShape',
+        layout: {
+          assets: [
+            {
+              type: 'application/dash+xml',
+              uri: 'test:v.mpd',
+            },
+            {
+              type: 'application/dash+xml',
+              uri: 'test:h.mpd',
+            },
+          ],
+        },
+      };
+      await addConcurrentSlot([twoBars, banner]);
+      expect(interstitialAdManager.getInterstitials().length).toBe(1);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      const element = adContainer.querySelector('img');
+      expect(element).not.toBeNull();
+      const interstitial = startedInterstitial();
+      expect(interstitial).not.toBeNull();
+      expect(interstitial.uri).toBe(bannerUri);
+      // The signaling of the slot is given as it was signaled.
+      expect(interstitial.adCreativeSignaling.layoutOptions.length).toBe(2);
+    });
+
+    it('measures an image on the playback of the primary content',
+        async () => {
+          const tracker = new shaka.ads.SvtaInterstitialTracker();
+          interstitialAdManager.release();
+          interstitialAdManager = new shaka.ads.InterstitialAdManager(
+              adContainer, player, shaka.test.Util.spyFunc(onEventSpy),
+              undefined, (...args) => tracker.create(...args));
+          interstitialAdManager.configure(
+              shaka.util.PlayerConfiguration.createDefault().ads);
+          Object.defineProperty(video, 'readyState', {
+            get: () => 4,
+            configurable: true,
+          });
+          await addConcurrentSlot([banner], {
+            tracking: [
+              {
+                type: 'impression',
+                urls: ['test:impression'],
+              },
+              {
+                type: 'progress',
+                offset: 6,
+                urls: ['test:six'],
+              },
+              {
+                type: 'complete',
+                urls: ['test:complete'],
+              },
+            ],
+          });
+          const RequestType = shaka.net.NetworkingEngine.RequestType;
+
+          video.dispatchEvent(new Event('timeupdate'));
+          await shaka.test.Util.shortDelay();
+          expect(adContainer.querySelector('img')).not.toBeNull();
+          // The asset has no media of its own, so it is measured on the
+          // playback of the primary content.
+          video.dispatchEvent(new Event('timeupdate'));
+          networkingEngine.expectRequest('test:impression', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:six', RequestType.ADS);
+
+          currentTime = 7;
+          video.dispatchEvent(new Event('timeupdate'));
+          networkingEngine.expectRequest('test:six', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:complete', RequestType.ADS);
+
+          currentTime = 12.1;
+          video.dispatchEvent(new Event('timeupdate'));
+          // The presentation checks the end of its window on a timer.
+          await shaka.test.Util.delay(0.1);
+          networkingEngine.expectRequest('test:complete', RequestType.ADS);
+          expect(adContainer.querySelector('img')).toBeNull();
+          tracker.release();
+        });
+
+    it('follows the pauses and the volume of the primary content',
+        async () => {
+          const tracker = new shaka.ads.SvtaInterstitialTracker();
+          interstitialAdManager.release();
+          interstitialAdManager = new shaka.ads.InterstitialAdManager(
+              adContainer, player, shaka.test.Util.spyFunc(onEventSpy),
+              undefined, (...args) => tracker.create(...args));
+          interstitialAdManager.configure(
+              shaka.util.PlayerConfiguration.createDefault().ads);
+          Object.defineProperty(video, 'readyState', {
+            get: () => 4,
+            configurable: true,
+          });
+          // The primary content starts unmuted, at full volume.
+          video.muted = false;
+          video.volume = 1;
+          await shaka.test.Util.shortDelay();
+          await addConcurrentSlot([banner], {
+            tracking: [
+              {
+                type: 'pause',
+                urls: ['test:pause'],
+              },
+              {
+                type: 'resume',
+                urls: ['test:resume'],
+              },
+              {
+                type: 'mute',
+                urls: ['test:mute'],
+              },
+              {
+                type: 'unmute',
+                urls: ['test:unmute'],
+              },
+            ],
+          });
+          const RequestType = shaka.net.NetworkingEngine.RequestType;
+
+          video.dispatchEvent(new Event('timeupdate'));
+          await shaka.test.Util.shortDelay();
+          video.dispatchEvent(new Event('timeupdate'));
+          expect(adContainer.querySelector('img')).not.toBeNull();
+
+          // An image has no playback of its own: it is paused, resumed,
+          // muted and unmuted with the primary content.
+          video.dispatchEvent(new Event('pause'));
+          networkingEngine.expectRequest('test:pause', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:resume', RequestType.ADS);
+          video.dispatchEvent(new Event('play'));
+          networkingEngine.expectRequest('test:resume', RequestType.ADS);
+
+          // The browser reports each change in a volumechange event of its
+          // own.
+          const changeVolume = async (change) => {
+            const changed = new Promise((resolve) => {
+              video.addEventListener('volumechange', resolve, {once: true});
+            });
+            change();
+            await changed;
+          };
+          // A change of volume is neither a mute nor an unmute.
+          await changeVolume(() => {
+            video.volume = 0.5;
+          });
+          networkingEngine.expectNoRequest('test:mute', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:unmute', RequestType.ADS);
+
+          await changeVolume(() => {
+            video.muted = true;
+          });
+          networkingEngine.expectRequest('test:mute', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:unmute', RequestType.ADS);
+
+          await changeVolume(() => {
+            video.muted = false;
+          });
+          networkingEngine.expectRequest('test:unmute', RequestType.ADS);
+          tracker.release();
+        });
+
+    it('presents every image of an option', async () => {
+      const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" id="background"/>');
+      await addConcurrentSlot([{
+        type: 'squeezebackDoubleBox',
+        layout: {
+          primaryContent: {
+            viewport: '25 50 25 0',
+            zDepth: 1,
+          },
+          assets: [
+            {
+              type: 'image/svg+xml',
+              uri: bannerUri,
+              viewport: '25 0 25 50',
+              zDepth: 2,
+            },
+            {
+              type: 'image/svg+xml',
+              uri: backgroundUri,
+              viewport: '0 0 0 0',
+              zDepth: 0,
+            },
+          ],
+        },
+      }]);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      // In the order they are stacked: the background below the primary
+      // content, and the box over it.
+      const images = Array.from(adContainer.querySelectorAll('img'));
+      expect(images.map((image) => image.src))
+          .toEqual([backgroundUri, bannerUri]);
+      expect(images[0].style.zIndex).toBe('-1');
+      expect(images[1].style.zIndex).toBe('');
+    });
+
+    it('skips a slot without an option that fits or media', async () => {
+      const twoBars = {
+        type: 'squeezebackLShape',
+        layout: {
+          assets: [
+            {
+              type: 'application/dash+xml',
+              uri: 'test:v.mpd',
+            },
+            {
+              type: 'application/dash+xml',
+              uri: 'test:h.mpd',
+            },
+          ],
+        },
+      };
+      await addConcurrentSlot([twoBars]);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      expect(adContainer.querySelector('img')).toBeNull();
+      expect(startedInterstitial()).toBeNull();
+    });
+  });
+
   describe('image preload', () => {
     // A 1x1 PNG image.
     const imageUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' +
@@ -3771,26 +4057,27 @@ describe('Interstitial Ad manager', () => {
      * @return {shaka.ads.Interstitial}
      */
     function overlay(fields) {
-      return shaka.ads.Utils.createInterstitial(Object.assign({
-        id: 'overlay',
-        startTime: 0,
-        endTime: 10,
-        canJump: false,
-        overlay: {
-          viewport: {
-            x: 1920,
-            y: 1080,
-          },
-          topLeft: {
-            x: 0,
-            y: 0,
-          },
-          size: {
-            x: 960,
-            y: 540,
-          },
-        },
-      }, fields));
+      return shaka.ads.PublicInterstitial.toInternal(
+          /** @type {shaka.extern.AdInterstitial} */ (Object.assign({
+            id: 'overlay',
+            startTime: 0,
+            endTime: 10,
+            canJump: false,
+            overlay: {
+              viewport: {
+                x: 1920,
+                y: 1080,
+              },
+              topLeft: {
+                x: 0,
+                y: 0,
+              },
+              size: {
+                x: 960,
+                y: 540,
+              },
+            },
+          }, fields)));
     }
 
     it('preloads the image and the background of an interstitial',

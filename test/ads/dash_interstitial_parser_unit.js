@@ -98,10 +98,7 @@ describe('DashInterstitialParser', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
@@ -135,10 +132,7 @@ describe('DashInterstitialParser', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
         tracking: [],
       };
