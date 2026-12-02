@@ -5,6 +5,23 @@
  */
 
 describe('Interstitial Ad manager', () => {
+  /**
+   * The tracking events of each type, one for each of its URLs, in any
+   * order.
+   *
+   * @param {!Object<string, !Array<string>>} tracking
+   * @return {?}
+   */
+  function trackingEvents(tracking) {
+    const events = [];
+    for (const type of Object.keys(tracking)) {
+      for (const url of tracking[type]) {
+        events.push({type, urls: [url]});
+      }
+    }
+    return jasmine.arrayWithExactContents(events);
+  }
+
   const TXml = shaka.util.TXml;
 
   /** @type {!shaka.test.FakeNetworkingEngine} */
@@ -536,7 +553,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: 'clickThrough',
-        tracking: null,
+        tracking: [],
         adCreativeSignaling: jasmine.objectContaining({
           type: 'linear', duration: 8,
         }),
@@ -598,7 +615,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -657,7 +674,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -712,7 +729,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -767,7 +784,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -822,7 +839,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -877,7 +894,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -932,7 +949,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -987,7 +1004,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -1053,7 +1070,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -2021,7 +2038,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -2600,7 +2617,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -2644,7 +2661,7 @@ describe('Interstitial Ad manager', () => {
           currentVideo: null,
           background: null,
           clickThroughUrl: null,
-          tracking: null,
+          tracking: [],
         },
         {
           id: null,
@@ -2669,7 +2686,7 @@ describe('Interstitial Ad manager', () => {
           currentVideo: null,
           background: null,
           clickThroughUrl: null,
-          tracking: null,
+          tracking: [],
         },
       ];
       await interstitialAdManager.addInterstitials(interstitials);
@@ -2722,7 +2739,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       const interstitials = [interstitial, interstitial];
       await interstitialAdManager.addInterstitials(interstitials);
@@ -2767,7 +2784,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -2871,7 +2888,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url', 'impression_url2'],
           clickTracking: ['click_tracking'],
           start: ['start_url', 'start_url2'],
@@ -2885,7 +2902,7 @@ describe('Interstitial Ad manager', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -2975,7 +2992,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url'],
           clickTracking: ['click_tracking'],
           start: ['start_url'],
@@ -2989,7 +3006,7 @@ describe('Interstitial Ad manager', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -3560,7 +3577,7 @@ describe('Interstitial Ad manager', () => {
       currentVideo: null,
       background: null,
       clickThroughUrl: null,
-      tracking: null,
+      tracking: [],
     };
     await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -3655,7 +3672,7 @@ describe('Interstitial Ad manager', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: clickThroughUrl,
-        tracking: null,
+        tracking: [],
       };
     }
 
@@ -3751,7 +3768,7 @@ describe('Interstitial Ad manager', () => {
 
     /**
      * @param {!Object} fields
-     * @return {shaka.extern.AdInterstitial}
+     * @return {shaka.ads.Interstitial}
      */
     function overlay(fields) {
       return shaka.ads.Utils.createInterstitial(Object.assign({

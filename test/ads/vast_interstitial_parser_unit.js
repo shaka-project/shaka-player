@@ -5,6 +5,23 @@
  */
 
 describe('VastInterstitialParser', () => {
+  /**
+   * The tracking events of each type, one for each of its URLs, in any
+   * order.
+   *
+   * @param {!Object<string, !Array<string>>} tracking
+   * @return {?}
+   */
+  function trackingEvents(tracking) {
+    const events = [];
+    for (const type of Object.keys(tracking)) {
+      for (const url of tracking[type]) {
+        events.push({type, urls: [url]});
+      }
+    }
+    return jasmine.arrayWithExactContents(events);
+  }
+
   const TXml = shaka.util.TXml;
   const VastInterstitialParser = shaka.ads.VastInterstitialParser;
 
@@ -94,7 +111,7 @@ describe('VastInterstitialParser', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url', 'impression_url2'],
           clickTracking: ['click_tracking'],
           start: ['start_url', 'start_url2'],
@@ -108,9 +125,51 @@ describe('VastInterstitialParser', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
+    });
+
+    it('parses every tracking event, with the offset of progress', async () => {
+      const vast = [
+        '<VAST version="4.0">',
+        '<Ad id="1">',
+        '<InLine>',
+        '<Creatives>',
+        '<Creative>',
+        '<Linear>',
+        '<Duration>00:00:20.000</Duration>',
+        '<TrackingEvents>',
+        '<Tracking event="creativeView">creative_view_url</Tracking>',
+        '<Tracking event="loaded">loaded_url</Tracking>',
+        '<Tracking event="progress" offset="00:00:05">five_url</Tracking>',
+        '<Tracking event="progress" offset="25%">quarter_url</Tracking>',
+        '<Tracking event="progress">no_offset_url</Tracking>',
+        '<Tracking event="progress" offset="bad">bad_offset_url</Tracking>',
+        '<Tracking>no_event_url</Tracking>',
+        '</TrackingEvents>',
+        '<MediaFiles>',
+        '<MediaFile delivery="progressive" type="video/mp4">',
+        '<![CDATA[test.mp4]]>',
+        '</MediaFile>',
+        '</MediaFiles>',
+        '</Linear>',
+        '</Creative>',
+        '</Creatives>',
+        '</InLine>',
+        '</Ad>',
+        '</VAST>',
+      ].join('');
+      const interstitials = await VastInterstitialParser
+          .parseVastToInterstitials(parseVast(vast), null);
+
+      expect(interstitials.length).toBe(1);
+      expect(interstitials[0].tracking).toEqual([
+        {type: 'creativeView', urls: ['creative_view_url']},
+        {type: 'loaded', urls: ['loaded_url']},
+        {type: 'progress', offset: 5, urls: ['five_url']},
+        {type: 'progress', offset: 5, urls: ['quarter_url']},
+      ]);
     });
 
     it('uses currentTime as the start time for a mid-roll', async () => {
@@ -213,7 +272,7 @@ describe('VastInterstitialParser', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url'],
           clickTracking: ['click_tracking'],
           start: ['start_url'],
@@ -227,7 +286,7 @@ describe('VastInterstitialParser', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });

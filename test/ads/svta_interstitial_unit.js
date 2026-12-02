@@ -97,7 +97,8 @@ describe('SVTA interstitial playback', () => {
     expect(started.ad instanceof shaka.ads.InterstitialAd).toBe(true);
     // The event carries the interstitial that describes the ad, with its
     // signaling.
-    expect(started.interstitial).toBe(ads[0]);
+    expect(started.interstitial).toEqual(
+        shaka.ads.Utils.toCustomInterstitial(ads[0]));
     expect(started.interstitial.adCreativeSignaling).toBeTruthy();
     expect(started.ad.getDuration()).toBe(10);
     expect(started.ad.getRemainingTime()).toBe(5);
