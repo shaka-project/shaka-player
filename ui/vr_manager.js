@@ -172,6 +172,12 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     this.stereoTextObserver_ = null;
 
     /**
+     * The text container of the left eye, shifted towards the right eye.
+     * @private {?HTMLElement}
+     */
+    this.stereoTextSource_ = null;
+
+    /**
      * The copy of the text container for the right eye.
      * @private {?HTMLElement}
      */
@@ -410,11 +416,41 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
         this.mirrorStereoText_();
       });
       this.mirrorStereoText_();
+    } else {
+      this.shiftStereoText_();
     }
+  }
+
+  /**
+   * Shifts the text of each eye towards the other eye.  The shift is set on
+   * each element, since CSS variables are not supported before Chrome 49
+   * (Tizen 3).
+   *
+   * @private
+   */
+  shiftStereoText_() {
     // Half of the disparity goes to each eye, relative to the width of its
     // view, which is the width of the text container.
     const shift = this.config_.vrStereoTextDisparity * 100 / 2;
-    videoContainer.style.setProperty('--shaka-vr-text-shift', shift + '%');
+    const setShift = (element, value) => {
+      const transform = 'translateX(' + value + '%)';
+      if (element && element.style.transform != transform) {
+        element.style.transform = transform;
+      }
+    };
+    setShift(this.stereoTextSource_, shift);
+    setShift(this.stereoTextMirror_, -shift);
+  }
+
+  /**
+   * @param {?HTMLElement} source
+   * @private
+   */
+  setStereoTextSource_(source) {
+    if (this.stereoTextSource_ && this.stereoTextSource_ != source) {
+      this.stereoTextSource_.style.removeProperty('transform');
+    }
+    this.stereoTextSource_ = source;
   }
 
   /**
@@ -442,6 +478,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
         break;
       }
     }
+    this.setStereoTextSource_(source);
     if (!source) {
       this.stereoTextMirror_?.remove();
       return;
@@ -468,6 +505,8 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     if (source.nextSibling != mirror) {
       videoContainer.insertBefore(mirror, source.nextSibling);
     }
+    // Before watching the source, which gets a shift too.
+    this.shiftStereoText_();
     observer.observe(source, {
       attributes: true,
       characterData: true,
@@ -484,9 +523,9 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     this.stereoTextObserver_ = null;
     this.stereoTextMirror_?.remove();
     this.stereoTextMirror_ = null;
+    this.setStereoTextSource_(null);
     if (this.stereoTextContainer_) {
       this.stereoTextContainer_.classList.remove('shaka-vr-stereo-text');
-      this.stereoTextContainer_.style.removeProperty('--shaka-vr-text-shift');
       this.stereoTextContainer_ = null;
     }
   }
