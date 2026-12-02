@@ -1,5 +1,6 @@
 # Polyfills used to emulate missing browsers features.
 
++../../lib/polyfill/element_closest.js
 +../../lib/polyfill/eme_encryption_scheme.js
 +../../lib/polyfill/encryption_scheme_media_key_system_access.js
 +../../lib/polyfill/encryption_scheme_utils.js
