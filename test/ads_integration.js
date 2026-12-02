@@ -178,8 +178,67 @@ describe('Ads', () => {
     });
 
     describe('with a video overlay', () => {
-      const overlayUri =
-          '/base/test/test/assets/hls-interstitial/overlay.m3u8';
+      const contentUri =
+          '/base/test/test/assets/hls-interstitial/content.m3u8';
+
+      /**
+       * Adds an overlay on the right half, with the content squeezed into the
+       * top left quarter, behind it.
+       */
+      function addOverlay() {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        adManager.addCustomInterstitial({
+          id: 'OVERLAY',
+          groupId: null,
+          startTime: 2,
+          endTime: 8,
+          uri: '/base/test/test/assets/hls-interstitial/ad.m3u8',
+          mimeType: 'application/vnd.apple.mpegurl',
+          isSkippable: false,
+          skipOffset: null,
+          skipFor: null,
+          canJump: true,
+          resumeOffset: null,
+          playoutLimit: null,
+          once: false,
+          pre: false,
+          post: false,
+          timelineRange: true,
+          loop: false,
+          overlay: {
+            viewport: {
+              x: 1920,
+              y: 1080,
+            },
+            topLeft: {
+              x: 960,
+              y: 0,
+            },
+            size: {
+              x: 960,
+              y: 1080,
+            },
+          },
+          displayOnBackground: true,
+          currentVideo: {
+            viewport: {
+              x: 1920,
+              y: 1080,
+            },
+            topLeft: {
+              x: 0,
+              y: 0,
+            },
+            size: {
+              x: 960,
+              y: 540,
+            },
+          },
+          background: null,
+          clickThroughUrl: null,
+          tracking: null,
+        });
+      }
 
       it('presents it over the content, which keeps playing', async () => {
         if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
@@ -188,7 +247,8 @@ describe('Ads', () => {
         player.configure('ads.supportsMultipleMediaElements', true);
         adManager.setContainers(adContainer, adContainer);
 
-        await player.load(overlayUri);
+        await player.load(contentUri);
+        addOverlay();
         video.play();
 
         await waiter.timeoutAfter(10)
@@ -229,7 +289,8 @@ describe('Ads', () => {
         eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
             Util.spyFunc(onStarted));
 
-        await player.load(overlayUri);
+        await player.load(contentUri);
+        addOverlay();
         video.play();
 
         // Play past the whole window of the overlay.
