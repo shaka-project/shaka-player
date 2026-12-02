@@ -16,7 +16,7 @@ describe('InterstitialAd', () => {
    * @param {boolean} skippable
    * @param {?number} skipOffset
    * @param {?number=} skipFor
-   * @return {shaka.extern.AdInterstitial}
+   * @return {shaka.ads.Interstitial}
    */
   function makeInterstitial(skippable, skipOffset, skipFor = null) {
     return {
@@ -47,7 +47,7 @@ describe('InterstitialAd', () => {
   }
 
   /**
-   * @param {shaka.extern.AdInterstitial} interstitial
+   * @param {shaka.ads.Interstitial} interstitial
    * @return {!shaka.ads.InterstitialAd}
    */
   function makeAd(interstitial) {

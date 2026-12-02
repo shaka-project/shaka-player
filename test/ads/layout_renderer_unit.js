@@ -27,7 +27,7 @@ describe('LayoutRenderer', () => {
 
   /**
    * @param {!Object} fields
-   * @return {shaka.extern.AdInterstitial}
+   * @return {shaka.ads.Interstitial}
    */
   function interstitial(fields) {
     return shaka.ads.Utils.createInterstitial(fields);

@@ -8,7 +8,7 @@
 describe('InterstitialAdSession', () => {
   /** @type {!shaka.test.FakeVideo} */
   let video;
-  /** @type {!shaka.extern.AdInterstitial} */
+  /** @type {!shaka.ads.Interstitial} */
   let interstitial;
   /** @type {!shaka.ads.InterstitialAdSession} */
   let session;

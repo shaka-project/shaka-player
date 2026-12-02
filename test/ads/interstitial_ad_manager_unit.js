@@ -574,7 +574,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -633,7 +633,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -688,7 +688,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -743,7 +743,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -798,7 +798,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -853,7 +853,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -908,7 +908,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -963,7 +963,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -1029,7 +1029,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST_shaka_asset_0',
         groupId: 'TEST',
@@ -1997,7 +1997,7 @@ describe('Interstitial Ad manager', () => {
       // DashInterstitialParser's own unit tests.
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'PREROLL',
         groupId: null,
@@ -2576,7 +2576,7 @@ describe('Interstitial Ad manager', () => {
 
   describe('custom', () => {
     it('basic interstitial support', async () => {
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2619,7 +2619,7 @@ describe('Interstitial Ad manager', () => {
     });
 
     it('supports multiple interstitials', async () => {
-      /** @type {!Array<!shaka.extern.AdInterstitial>} */
+      /** @type {!Array<!shaka.ads.Interstitial>} */
       const interstitials = [
         {
           id: null,
@@ -2698,7 +2698,7 @@ describe('Interstitial Ad manager', () => {
     });
 
     it('ignore duplicate interstitial', async () => {
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2743,7 +2743,7 @@ describe('Interstitial Ad manager', () => {
 
     it('ignore invalid interstitial', async () => {
       // It is not valid because it does not have an interstitial URL
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2847,7 +2847,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -2938,7 +2938,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -3523,7 +3523,7 @@ describe('Interstitial Ad manager', () => {
   });
 
   it('don\'t dispatch cue points changed if it is an overlay', async () => {
-    /** @type {!shaka.extern.AdInterstitial} */
+    /** @type {!shaka.ads.Interstitial} */
     const interstitial = {
       id: null,
       groupId: null,
@@ -3616,7 +3616,7 @@ describe('Interstitial Ad manager', () => {
 
     /**
      * @param {string} clickThroughUrl
-     * @return {!shaka.extern.AdInterstitial}
+     * @return {!shaka.ads.Interstitial}
      */
     function overlayInterstitial(clickThroughUrl) {
       return {

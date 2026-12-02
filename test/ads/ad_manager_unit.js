@@ -175,6 +175,24 @@ describe('Ad manager', () => {
     });
   });
 
+  it('translates the interstitials added by the application', () => {
+    const custom = /** @type {shaka.extern.AdInterstitial} */ ({
+      id: 'custom',
+      startTime: 10,
+      uri: 'ad.mp4',
+    });
+    const interstitial = shaka.ads.Utils.fromCustomInterstitial(custom);
+    expect(interstitial).not.toBe(custom);
+    expect(interstitial).toEqual(shaka.ads.Utils.createInterstitial({
+      id: 'custom',
+      startTime: 10,
+      uri: 'ad.mp4',
+    }));
+    // The application keeps its own object.
+    interstitial.podSize = 2;
+    expect(custom.podSize).toBeUndefined();
+  });
+
   it('routes native HLS creative metadata to the SVTA parser', async () => {
     Object.assign(mockVideo, {style: document.createElement('video').style});
     const parse = spyOn(shaka.ads.SvtaInterstitialParser, 'parseMetadata')

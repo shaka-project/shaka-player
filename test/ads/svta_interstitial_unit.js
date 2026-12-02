@@ -69,7 +69,7 @@ describe('SVTA interstitial playback', () => {
 
   /**
    * @param {*} data
-   * @return {!Array<shaka.extern.AdInterstitial>}
+   * @return {!Array<shaka.ads.Interstitial>}
    */
   function parseSlots(data) {
     return shaka.ads.SvtaInterstitialParser.parseInterstitials(data, 100, 'id')

@@ -70,7 +70,7 @@ describe('VastInterstitialParser', () => {
           .parseVastToInterstitials(parseVast(linearVast), null);
 
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -176,7 +176,7 @@ describe('VastInterstitialParser', () => {
           .parseVastToInterstitials(parseVast(vast), null);
 
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -235,7 +235,7 @@ describe('VastInterstitialParser', () => {
     describe('non-linear resource selection', () => {
       /**
        * @param {string} resources
-       * @return {!Promise<!Array<shaka.extern.AdInterstitial>>}
+       * @return {!Promise<!Array<shaka.ads.Interstitial>>}
        */
       function parseResources(resources) {
         const vast = '<VAST><Ad><InLine><Creatives><Creative><NonLinearAds>' +
