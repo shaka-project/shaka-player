@@ -20,13 +20,21 @@ describe('TransmuxerWorker', () => {
   /** @type {?} */
   let originalPostMessage;
 
+  /** @type {!MessageChannel} */
+  let channel;
+
   beforeEach(() => {
     posted = [];
     // The worker replies via self.postMessage(). In a browser (not a real
     // Worker) self === window and window.postMessage has a different
-    // signature, so capture the calls instead of dispatching them.
+    // signature, so capture the calls instead of dispatching them. They still
+    // go through a MessageChannel so that transferred buffers are really
+    // detached, as they are in a worker.
+    channel = new MessageChannel();
     originalPostMessage = self.postMessage;
     self.postMessage = (message, transfer) => {
+      channel.port1.postMessage(
+          message, /** @type {!Array<!Transferable>} */(transfer || []));
       posted.push({message: message, transfer: transfer});
     };
     worker = new shaka.transmuxer.TransmuxerWorker();
@@ -34,6 +42,8 @@ describe('TransmuxerWorker', () => {
 
   afterEach(() => {
     self.postMessage = originalPostMessage;
+    channel.port1.close();
+    channel.port2.close();
   });
 
   /**
@@ -117,6 +127,36 @@ describe('TransmuxerWorker', () => {
     expect(posted.length).toBe(1);
     expect(posted[0].message['cmd']).toBe('transmuxed');
     expect(posted[0].message['reqId']).toBe(0);
+  });
+
+  // Regression test for issue #11100: the transmuxer caches each stream's init
+  // segment and returns it again when ABR switches back to that stream. The
+  // worker must not transfer it, or the cached buffer is detached and the next
+  // reply for that stream fails.
+  it('sends the init segment again when a stream is revisited', async () => {
+    const data = await Util.fetch(
+        '/base/test/test/assets/hls-raw-aac/fileSequence0.aac');
+
+    init(1, 'audio/aac');
+    const streamIds = [1, 2, 1];
+    for (let i = 0; i < streamIds.length; i++) {
+      // Each request transfers its data, so send a fresh copy every time.
+      const copy = shaka.util.BufferUtils.toArrayBuffer(
+          shaka.util.Uint8ArrayUtils.concat(data));
+      const msg = transmuxMessage(1, copy, 'audio');
+      msg['reqId'] = i;
+      msg['streamProps']['id'] = streamIds[i];
+      // eslint-disable-next-line no-await-in-loop
+      await transmux(msg);
+    }
+
+    expect(posted.length).toBe(3);
+    for (let i = 0; i < posted.length; i++) {
+      const message = posted[i].message;
+      expect(message['cmd']).toBe('transmuxed');
+      expect(message['reqId']).toBe(i);
+      expect(message['output']['init'].byteLength).toBeGreaterThan(0);
+    }
   });
 
   describe('plugin selection', () => {
