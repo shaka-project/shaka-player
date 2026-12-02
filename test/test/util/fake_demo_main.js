@@ -171,6 +171,7 @@ shaka.test.FakeDemoMain = class {
       showUIOnPaused: true,
       customTrackLabel: (defaultLabel, track, type) => '',
       showBufferingSpinner: true,
+      showUpNext: true,
     };
     this.selectedAsset = null;
 

@@ -77,6 +77,10 @@
     "description": "Label for a button used to indicate that the video is currently buffering/loading data.",
     "message": "Buffering"
   },
+  "CANCEL": {
+    "description": "Label for a button that cancels playing the next item of the playlist when the countdown before it ends.",
+    "message": "Cancel"
+  },
   "CAPTIONS": {
     "description": "Label for a button used to navigate to a submenu to choose captions/subtitles in the video player.",
     "message": "Captions"
@@ -281,6 +285,10 @@
     "description": "Label for a button used to navigate to a submenu to choose the playback speed in the video player.",
     "message": "Playback speed"
   },
+  "PLAY_NOW": {
+    "description": "Label for a button that plays the next item of the playlist right away, without waiting for the countdown before it to end.",
+    "message": "Play now"
+  },
   "POSITION": {
     "description": "Label for a button used to navigate to a submenu to choose the subtitle position, when it is already inside the subtitle style submenu.",
     "message": "Position"
@@ -462,6 +470,10 @@
   "UNRECOGNIZED_LANGUAGE": {
     "description": "Label for a button used to select an audio language whose language code we do not recognize.  This will be followed by the language code in parentheses.  For example, \"Unrecognized (sjn)\".",
     "message": "Unrecognized"
+  },
+  "UP_NEXT": {
+    "description": "Text shown above the next item of the playlist while a countdown runs before it plays. [SECONDS] is replaced by the number of seconds left.",
+    "message": "Up next in [SECONDS]"
   },
   "VIDEO_MAIN": {
     "description": "Label used to identify that it is the main video.",

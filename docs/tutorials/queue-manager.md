@@ -138,6 +138,19 @@ other than the next one.  Repeating the current item (`RepeatMode.SINGLE`, or
 `RepeatMode.ALL` with a single item) is never delayed.  It defaults to `0`,
 which advances immediately.
 
+The UI shows this countdown out of the box, with the title and poster from the
+item's `metadata` and buttons to cancel it or to play the item right away.  To
+give the user time to cancel, it sets `autoPlayNextDelay` to 10 seconds while
+it is `0`.  To change the length of the countdown, set any other value, which
+the UI keeps:
+
+```js
+player.configure('queue.autoPlayNextDelay', 5);
+```
+
+Set the UI option `showUpNext` to `false` to advance immediately, or to show
+your own countdown instead.
+
 
 #### Preloading Adjacent Items
 

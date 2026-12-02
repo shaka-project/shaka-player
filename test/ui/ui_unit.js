@@ -1390,6 +1390,250 @@ describe('UI', () => {
       });
     });
 
+    describe('up next', () => {
+      /** @type {shaka.extern.IQueueManager} */
+      let queueManager;
+      /** @type {!HTMLElement} */
+      let upNext;
+      /** @type {!shaka.ui.Overlay} */
+      let ui;
+
+      /**
+       * @param {?shaka.extern.QueueItemMetadata} metadata
+       * @return {shaka.extern.QueueItem}
+       */
+      function queueItem(metadata) {
+        return {
+          manifestUri: 'fake:0',
+          preloadManager: null,
+          startTime: null,
+          mimeType: null,
+          config: null,
+          extraText: null,
+          extraThumbnail: null,
+          extraChapter: null,
+          metadata,
+        };
+      }
+
+      /**
+       * Fires what the queue fires when the current item ends.
+       *
+       * @param {number} itemIndex
+       * @param {number} delay
+       */
+      function schedule(itemIndex, delay) {
+        queueManager.dispatchEvent(new shaka.util.FakeEvent(
+            'autoplaynextscheduled',
+            new Map().set('itemIndex', itemIndex).set('delay', delay)));
+      }
+
+      /**
+       * @param {string} className
+       * @return {!HTMLElement}
+       */
+      function getPart(className) {
+        return UiUtils.getElementByClassName(upNext, className);
+      }
+
+      /**
+       * The heading in the language of the browser.
+       *
+       * @param {number} seconds
+       * @return {string}
+       */
+      function upNextIn(seconds) {
+        return ui.getControls().getLocalization()
+            .resolve(shaka.ui.Locales.Ids.UP_NEXT)
+            .replace('[SECONDS]', String(seconds));
+      }
+
+      /** @return {boolean} */
+      function isShown() {
+        return !upNext.classList.contains('shaka-hidden');
+      }
+
+      beforeEach(async () => {
+        ui = await UiUtils.createUIThroughAPI(videoContainer, video);
+        player = ui.getControls().getLocalPlayer();
+        queueManager = player.getQueueManager();
+        upNext = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-up-next');
+      });
+
+      afterEach(() => {
+        jasmine.clock().uninstall();
+      });
+
+      it('is hidden until the queue schedules the next item', () => {
+        expect(isShown()).toBe(false);
+
+        queueManager.insertItems([
+          queueItem(null),
+          queueItem({title: 'Second', poster: 'fake.png'}),
+        ]);
+        schedule(1, 5);
+
+        expect(isShown()).toBe(true);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(5));
+        expect(getPart('shaka-up-next-title').textContent).toBe('Second');
+        expect(getPart('shaka-up-next-position').textContent).toBe('2 / 2');
+        const poster = /** @type {!HTMLImageElement} */ (
+          upNext.querySelector('img'));
+        expect(poster.getAttribute('src')).toBe('fake.png');
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(false);
+        expect(upNext.getAttribute('role')).toBe('dialog');
+        expect(upNext.getAttribute('aria-labelledby'))
+            .toBe(getPart('shaka-up-next-heading').id);
+      });
+
+      it('counts down', () => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(1000));
+        queueManager.insertItems([queueItem(null), queueItem({title: 'A'})]);
+        schedule(1, 5);
+
+        jasmine.clock().tick(2000);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(3));
+        expect(getPart('shaka-up-next-progress').style.width).toBe('40%');
+      });
+
+      it('shows the title alone without a poster', () => {
+        queueManager.insertItems([queueItem(null), queueItem({title: 'A'})]);
+        schedule(1, 5);
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(true);
+        expect(getPart('shaka-up-next-title').textContent).toBe('A');
+      });
+
+      it('shows the poster with a generic title without a title', () => {
+        queueManager.insertItems(
+            [queueItem(null), queueItem({poster: 'fake.png'})]);
+        schedule(1, 5);
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(false);
+        expect(getPart('shaka-up-next-title').textContent).toBe(
+            ui.getControls().getLocalization()
+                .resolve(shaka.ui.Locales.Ids.SKIP_NEXT));
+      });
+
+      it('shows the countdown without any metadata', () => {
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        expect(isShown()).toBe(true);
+        expect(getPart('shaka-up-next-title').classList
+            .contains('shaka-hidden')).toBe(true);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(5));
+        expect(getPart('shaka-up-next-position').textContent).toBe('2 / 2');
+      });
+
+      it('drops a poster that fails to load', () => {
+        queueManager.insertItems([
+          queueItem(null),
+          queueItem({title: 'A', poster: 'fake.png'}),
+        ]);
+        schedule(1, 5);
+        upNext.querySelector('img').dispatchEvent(new Event('error'));
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(true);
+        expect(getPart('shaka-up-next-title').textContent).toBe('A');
+      });
+
+      it('cancels the next item', () => {
+        const cancel = spyOn(queueManager, 'cancelAutoPlayNext');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        getPart('shaka-up-next-cancel').click();
+        expect(cancel).toHaveBeenCalledTimes(1);
+
+        const event = new KeyboardEvent('keydown', {bubbles: true});
+        // KeyboardEvent.key is undefined on some platforms, such as Tizen 3.
+        Object.defineProperty(event, 'key', {value: 'Escape'});
+        getPart('shaka-up-next-play').dispatchEvent(event);
+        expect(cancel).toHaveBeenCalledTimes(2);
+      });
+
+      it('plays the next item right away', () => {
+        const playItem = spyOn(queueManager, 'playItem')
+            .and.returnValue(Promise.resolve());
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        getPart('shaka-up-next-play').click();
+        expect(playItem).toHaveBeenCalledWith(1);
+      });
+
+      it('does not play or pause when clicked', () => {
+        const playPause =
+            spyOn(ui.getControls(), 'playPausePresentation');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        upNext.click();
+        expect(playPause).not.toHaveBeenCalled();
+      });
+
+      it('hides when the queue cancels or moves on', () => {
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('autoplaynextcancelled'));
+        expect(isShown()).toBe(false);
+
+        schedule(1, 5);
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('currentitemchanged'));
+        expect(isShown()).toBe(false);
+      });
+
+      it('hides the title and the big buttons while shown', () => {
+        const controlsContainer = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-controls-container');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+        expect(controlsContainer.classList.contains('shaka-up-next-shown'))
+            .toBe(true);
+
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('autoplaynextcancelled'));
+        expect(controlsContainer.classList.contains('shaka-up-next-shown'))
+            .toBe(false);
+      });
+
+      it('is removed with showUpNext set to false', () => {
+        ui.configure('showUpNext', false);
+        expect(videoContainer.getElementsByClassName('shaka-up-next').length)
+            .toBe(0);
+        // The queue advances immediately again.
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
+      });
+
+      it('gives 10 seconds to cancel', () => {
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(10);
+
+        // Also after the queue resets the configuration for an item.
+        player.resetConfiguration();
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(10);
+      });
+
+      it('keeps the delay set by the app', () => {
+        player.configure('queue.autoPlayNextDelay', 3);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(3);
+
+        ui.configure('showUpNext', false);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(3);
+      });
+    });
+
     describe('control panel buttons with submenus', () => {
       /** @type {!HTMLElement} */
       let resolutionMenu;

@@ -1360,7 +1360,8 @@ shakaDemo.Config = class {
             'captionsFontScaleFactors')
         .addUIArrayStringInput_('Captions Style Elements',
             'captionsStyleElements')
-        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner');
+        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner')
+        .addUIBoolInput_('Show up next', 'showUpNext');
   }
 
   /** @private */

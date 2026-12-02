@@ -3663,7 +3663,9 @@ shaka.extern.PlayerConfiguration;
  *   also cancels it.  It does not apply when the current item is repeated.
  *   If the value is 0, the queue advances immediately.
  *   <br>
- *   Defaults to <code>0</code>.
+ *   Defaults to <code>0</code>.  While its <code>showUpNext</code> option is
+ *   enabled, the UI sets it to 10 when it is <code>0</code>, and keeps any
+ *   other value.
  * @exportDoc
  */
 shaka.extern.QueueConfiguration;
