@@ -4868,6 +4868,20 @@ describe('Player', () => {
       player.getManifest().variants.unshift(filteredVariant);
       expect(player.isVideoOnly()).toBe(false);
     });
+
+    it('is not video-only in src= without audio or video tracks', () => {
+      // Safari reports neither track type for some audio-only files.
+      const media = /** @type {?} */(video);
+      media.src = 'test.mp3';
+      media.audioTracks = [];
+      media.videoTracks = [];
+      expect(player.isAudioOnly()).toBe(true);
+      expect(player.isVideoOnly()).toBe(false);
+
+      media.videoTracks = [{}];
+      expect(player.isAudioOnly()).toBe(false);
+      expect(player.isVideoOnly()).toBe(true);
+    });
   });
 
   describe('load', () => {
