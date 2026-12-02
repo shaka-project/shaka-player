@@ -3713,4 +3713,109 @@ describe('Interstitial Ad manager', () => {
           jasmine.objectContaining(eventValue));
     });
   });
+
+  describe('image preload', () => {
+    // A 1x1 PNG image.
+    const imageUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' +
+        'CAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+    /** @type {!Array<string>} */
+    let preloadedUris;
+    /** @type {!jasmine.Spy} */
+    let createElement;
+
+    beforeEach(() => {
+      preloadedUris = [];
+      const ImagePreloadTask = shaka.ads.ImagePreloadTask;
+      spyOn(shaka.ads, 'ImagePreloadTask').and.callFake((uri) => {
+        preloadedUris.push(uri);
+        return new ImagePreloadTask(uri);
+      });
+      createElement = spyOn(document, 'createElement').and.callThrough();
+      // Playback is in the window of the interstitial.
+      Object.defineProperty(video, 'currentTime', {
+        get: () => 1,
+        configurable: true,
+      });
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+    });
+
+    /** @return {!Array<!Element>} The image elements created. */
+    function createdImages() {
+      return createElement.calls.all()
+          .filter((call) => call.args[0] == 'img')
+          .map((call) => call.returnValue);
+    }
+
+    /**
+     * @param {!Object} fields
+     * @return {shaka.extern.AdInterstitial}
+     */
+    function overlay(fields) {
+      return shaka.ads.Utils.createInterstitial(Object.assign({
+        id: 'overlay',
+        startTime: 0,
+        endTime: 10,
+        canJump: false,
+        overlay: {
+          viewport: {
+            x: 1920,
+            y: 1080,
+          },
+          topLeft: {
+            x: 0,
+            y: 0,
+          },
+          size: {
+            x: 960,
+            y: 540,
+          },
+        },
+      }, fields));
+    }
+
+    it('preloads the image and the background of an interstitial',
+        async () => {
+          await interstitialAdManager.addInterstitials([overlay({
+            uri: imageUri,
+            mimeType: 'image/png',
+            background: 'url("' + backgroundUri + '")',
+          })]);
+
+          expect(preloadedUris).toEqual([backgroundUri, imageUri]);
+          // Nothing is added to the document to preload them.
+          expect(document.head.querySelector('link[rel="preload"]'))
+              .toBeNull();
+        });
+
+    it('presents the preloaded image element', async () => {
+      await interstitialAdManager.addInterstitials([overlay({
+        uri: imageUri,
+        mimeType: 'image/png',
+      })]);
+      expect(createdImages().length).toBe(1);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      // The element created to preload the image is the one presented.
+      const image = adContainer.querySelector('img');
+      expect(image).not.toBeNull();
+      expect(createdImages()).toEqual([image]);
+    });
+
+    it('does not preload the media of an interstitial', async () => {
+      await interstitialAdManager.addInterstitials([overlay({
+        uri: 'test:overlay.mp4',
+        mimeType: 'video/mp4',
+      })]);
+
+      expect(preloadedUris).toEqual([]);
+    });
+  });
 });

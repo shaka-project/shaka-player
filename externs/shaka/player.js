@@ -2645,7 +2645,6 @@ shaka.extern.AccessibilityConfiguration;
  *   disableHLSInterstitial: boolean,
  *   disableDASHInterstitial: boolean,
  *   disableSVTA: boolean,
- *   allowPreloadOnDomElements: boolean,
  *   allowStartInMiddleOfInterstitial: boolean,
  *   disableTrackingEvents: boolean,
  *   disableSnapback: boolean,
@@ -2693,10 +2692,6 @@ shaka.extern.AccessibilityConfiguration;
  *   tracking events are not sent.
  *   <br>
  *   Defaults to <code>false</code>.
- * @property {boolean} allowPreloadOnDomElements
- *   If this is true, we will use HTMLLinkElement to preload some resources.
- *   <br>
- *   Defaults to <code>true</code>.
  * @property {boolean} allowStartInMiddleOfInterstitial
  *   If this is true, we will allow start in the middle of an interstitial.
  *   <br>
