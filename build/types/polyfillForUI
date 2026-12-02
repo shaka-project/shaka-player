@@ -4,3 +4,4 @@
 +../../lib/polyfill/fullscreen.js
 +../../lib/polyfill/orientation.js
 +../../lib/polyfill/pip_webkit.js
++../../lib/polyfill/pointer_events.js

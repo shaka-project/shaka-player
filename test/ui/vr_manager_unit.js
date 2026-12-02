@@ -416,12 +416,6 @@ describe('VRManager', () => {
   });
 
   describe('pointer gestures', () => {
-    beforeEach(() => {
-      if (!window.PointerEvent) {
-        pending('Pointer Events are not available');
-      }
-    });
-
     it('pans the view while a pointer is down', () => {
       createVRManager();
       expect(container.classList.contains('shaka-vr-gestures')).toBe(true);

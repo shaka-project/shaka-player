@@ -4649,9 +4649,6 @@ describe('UI', () => {
       });
 
       it('turns the view while an arrow is held', async () => {
-        if (!window.PointerEvent) {
-          pending('Pointer Events are not available');
-        }
         await createUI();
         const up = getPadButton('up');
         dispatchPointer(up, 'pointerdown', 0);
@@ -4667,9 +4664,6 @@ describe('UI', () => {
       });
 
       it('does not turn the view while the controls are hidden', async () => {
-        if (!window.PointerEvent) {
-          pending('Pointer Events are not available');
-        }
         await createUI();
         UiUtils.getElementByClassName(
             videoContainer, 'shaka-controls-container')
