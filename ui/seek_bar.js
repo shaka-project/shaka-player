@@ -160,7 +160,7 @@ shaka.ui.SeekBar = class extends shaka.ui.RangeElement {
     this.lastThumbnailPendingRequest_ = null;
 
     /**
-     * True if the bar is moving due to touchscreen events.
+     * True if a finger is moving the bar.
      *
      * @private {boolean}
      */
@@ -282,7 +282,14 @@ shaka.ui.SeekBar = class extends shaka.ui.RangeElement {
           this.hideThumbnailTimeContainer_();
         });
 
-    this.eventManager.listen(this.bar, 'mousemove', (event) => {
+    // The preview follows a hovering mouse or pen.  A finger does not hover:
+    // while it drags the bar, onChange() shows the preview, and onChangeEnd()
+    // hides it.
+    this.eventManager.listen(this.bar, 'pointermove', (e) => {
+      const event = /** @type {!PointerEvent} */ (e);
+      if (event.pointerType == 'touch') {
+        return;
+      }
       this.hoverClientX_ = event.clientX;
       if (this.controls.anySettingsMenusAreOpen()) {
         this.hideThumbnailTimeContainer_();
@@ -292,7 +299,11 @@ shaka.ui.SeekBar = class extends shaka.ui.RangeElement {
       this.showThumbnailAtValue_(value);
     });
 
-    this.eventManager.listen(this.container, 'mouseleave', () => {
+    this.eventManager.listen(this.container, 'pointerleave', (e) => {
+      // A finger leaves when it is lifted.
+      if (/** @type {!PointerEvent} */ (e).pointerType == 'touch') {
+        return;
+      }
       this.hoverClientX_ = null;
       this.hideThumbnailTimer_.stop();
       this.hideThumbnailTimer_.tickNow();
@@ -389,7 +400,7 @@ shaka.ui.SeekBar = class extends shaka.ui.RangeElement {
    * Called by the base class when user interaction with the input element
    * begins.
    *
-   * @param {boolean=} fromTouchEvent
+   * @param {boolean=} fromTouchEvent True if a finger drives the bar.
    * @override
    */
   onChangeStart(fromTouchEvent = false) {

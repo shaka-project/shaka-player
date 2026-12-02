@@ -50,8 +50,11 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
     /** @private {boolean} */
     this.isChanging_ = false;
 
-    /** @private {boolean} */
-    this.isMouseChanging_ = false;
+    /**
+     * The pointer that is dragging the bar, if any.
+     * @private {?number}
+     */
+    this.pointerId_ = null;
 
     /**
      * True while a keyboard-based change started by changeTo() is waiting for
@@ -105,48 +108,82 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
       this.bar.disabled = true;
     });
 
-    this.eventManager.listen(this.bar, 'mousedown', (e) => {
-      if (!this.bar.disabled && this.controls.isOpaque()) {
-        // Prevent native range update to use getValueFromPosition()
-        // consistently with the hover preview.
-        e.preventDefault();
-        this.bar.focus();
-        // A keyboard interaction may still be waiting to end.  This one takes
-        // over from it, so that its timer does not end this interaction.
-        this.endFakeChangeTimer_.stop();
-        this.isKeyboardChanging_ = false;
-        this.isChanging_ = true;
-        this.isMouseChanging_ = true;
-        this.setBarValueForMouse_(e);
-        this.onChangeStart();
+    // Pointer Events handle the mouse, touch and pen in the same way.  The
+    // pointer is captured by the bar, so a drag keeps moving it after the
+    // pointer leaves it.
+    this.eventManager.listen(this.bar, 'pointerdown', (e) => {
+      const event = /** @type {!PointerEvent} */ (e);
+      if (this.bar.disabled) {
+        return;
+      }
+      // Keep the native range from following the mouse, so that the value
+      // comes from getValueFromPosition(), consistently with the hover
+      // preview.  The bar is focused below instead.  The bar is only left
+      // enabled while the controls are hidden so that it keeps the focus (see
+      // the 'hidingui' handler above).  Don't let the browser move it then
+      // either: the 'input' event that follows would be taken for a keyboard
+      // change and seek.
+      event.preventDefault();
+      if (!this.controls.isOpaque() || event.button != 0 ||
+          this.pointerId_ != null) {
+        return;
+      }
+      this.bar.focus();
+      // A keyboard interaction may still be waiting to end.  This one takes
+      // over from it, so that its timer does not end this interaction.
+      this.endFakeChangeTimer_.stop();
+      this.isKeyboardChanging_ = false;
+      this.isChanging_ = true;
+      this.pointerId_ = event.pointerId;
+      try {
+        this.bar.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // The pointer is no longer active.
+      }
+      this.setBarValueForPointer_(event);
+      this.onChangeStart(event.pointerType == 'touch');
+      // Apply the new value right away.  This makes a single click or tap
+      // seek to that position for controls that act on onChange (e.g. volume
+      // and playback-rate sliders), instead of requiring a drag of the thumb.
+      this.onChange();
+      event.stopPropagation();
+    });
+
+    this.eventManager.listen(this.bar, 'pointermove', (e) => {
+      const event = /** @type {!PointerEvent} */ (e);
+      if (event.pointerId == this.pointerId_) {
+        this.setBarValueForPointer_(event);
         this.onChange();
-        e.stopPropagation();
-      } else if (!this.bar.disabled) {
-        // The bar is only left enabled while the controls are hidden so that
-        // it keeps the focus (see the 'hidingui' handler above).  Don't let
-        // the browser move it either: the 'input' event that follows would be
-        // taken for a keyboard change and seek.
-        e.preventDefault();
       }
     });
 
-    this.eventManager.listen(document, 'mousemove', (e) => {
-      if (this.isMouseChanging_) {
-        this.setBarValueForMouse_(e);
-        this.onChange();
-      }
-    });
-
-    this.eventManager.listen(document, 'mouseup', (e) => {
-      if (this.isMouseChanging_) {
-        this.isMouseChanging_ = false;
-        if (this.isChanging_) {
+    // The browser can also cancel a pointer, for example for a system
+    // gesture, or release its capture.
+    this.eventManager.listenMulti(this.bar,
+        ['pointerup', 'pointercancel', 'lostpointercapture'], (e) => {
+          const event = /** @type {!PointerEvent} */ (e);
+          if (event.pointerId != this.pointerId_) {
+            return;
+          }
+          this.pointerId_ = null;
           this.isChanging_ = false;
-          this.setBarValueForMouse_(e);
+          if (event.type == 'pointerup') {
+            this.setBarValueForPointer_(event);
+            event.stopPropagation();
+          }
           this.onChangeEnd();
+        });
+
+    if (navigator.maxTouchPoints > 0) {
+      // Cancelling the pointerdown does not keep the native range from
+      // following a finger: only cancelling the touchstart does.  It also
+      // keeps the page from scrolling while the bar is dragged.
+      this.eventManager.listen(this.bar, 'touchstart', (e) => {
+        if (!this.bar.disabled) {
+          e.preventDefault();
         }
-      }
-    });
+      }, {passive: false});
+    }
 
     this.eventManager.listen(this.bar, 'input', () => {
       if (this.isChanging_ && !this.isKeyboardChanging_) {
@@ -161,60 +198,13 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
       }
     });
 
-    if (navigator.maxTouchPoints > 0) {
-      this.eventManager.listen(this.bar, 'touchstart', (e) => {
-        if (!this.bar.disabled && this.controls.isOpaque()) {
-          // See the comment in the mousedown handler above.
-          this.endFakeChangeTimer_.stop();
-          this.isKeyboardChanging_ = false;
-          this.isChanging_ = true;
-          this.setBarValueForTouch_(e);
-          this.onChangeStart(/* fromTouchEvent= */ true);
-          // Apply the new value right away, mirroring the mousedown handler.
-          // This makes a single tap seek to the touched position for controls
-          // that act on onChange (e.g. volume and playback-rate sliders),
-          // instead of requiring the user to drag the thumb.
-          this.onChange();
-          e.stopPropagation();
-        }
-      });
-
-      this.eventManager.listen(this.bar, 'touchmove', (e) => {
-        if (this.isChanging_) {
-          this.setBarValueForTouch_(e);
-          this.onChange();
-          e.stopPropagation();
-        }
-      });
-
-      this.eventManager.listenMulti(this.bar, ['touchend', 'touchcancel'],
-          (e) => {
-            if (this.isChanging_) {
-              this.isChanging_ = false;
-              this.setBarValueForTouch_(e);
-              this.onChangeEnd();
-              e.stopPropagation();
-            }
-          });
-    }
-
-    this.eventManager.listen(this.bar, 'mouseup', (e) => {
-      if (this.isChanging_) {
-        this.isChanging_ = false;
-        this.isMouseChanging_ = false;
-        this.setBarValueForMouse_(e);
-        this.onChangeEnd();
-        e.stopPropagation();
-      }
-    });
-
     this.eventManager.listen(this.bar, 'blur', () => {
       if (this.isChanging_) {
         // Otherwise the timer would end a keyboard interaction a second time.
         this.endFakeChangeTimer_.stop();
         this.isKeyboardChanging_ = false;
         this.isChanging_ = false;
-        this.isMouseChanging_ = false;
+        this.pointerId_ = null;
         this.onChangeEnd();
       }
       if (!this.controls.isOpaque()) {
@@ -290,7 +280,7 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
   /**
    * Called when user interaction begins.
    * To be overridden by subclasses.
-   * @param {boolean=} fromTouchEvent
+   * @param {boolean=} fromTouchEvent True if a finger drives the bar.
    * @override
    * @export
    */
@@ -343,13 +333,14 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
   }
 
   /**
-   * Ends an in-progress mouse interaction, if there is one, as if the user had
-   * released the button with the bar where it currently is.  A keyboard-based
-   * change started by changeTo() that is still waiting to end is ended too.
+   * Ends an in-progress pointer interaction, if there is one, as if the user
+   * had released the pointer with the bar where it currently is.  A
+   * keyboard-based change started by changeTo() that is still waiting to end
+   * is ended too.
    *
    * This lets other controls, such as the keyboard ones, take over from a drag
-   * that is still in progress.  The pointer stops driving the bar until the
-   * button is pressed again, and the mouseup that ends the drag is ignored.
+   * that is still in progress.  The pointer stops driving the bar until it is
+   * pressed again, and the release that ends the drag is ignored.
    *
    * @override
    * @export
@@ -363,12 +354,18 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
       return;
     }
 
-    if (!this.isMouseChanging_) {
+    if (this.pointerId_ == null) {
       return;
     }
 
-    this.isMouseChanging_ = false;
+    const pointerId = this.pointerId_;
+    this.pointerId_ = null;
     this.isChanging_ = false;
+    try {
+      this.bar.releasePointerCapture(pointerId);
+    } catch (error) {
+      // The pointer is no longer active.
+    }
     this.onChangeEnd();
   }
 
@@ -433,28 +430,12 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
   }
 
   /**
-   * Synchronize the mouse position with the range value.
-   * @param {Event} event
+   * Synchronize the pointer position with the range value.
+   * @param {!PointerEvent} event
    * @private
    */
-  setBarValueForMouse_(event) {
-    this.bar.value = this.getValueFromPosition(
-        /** @type {MouseEvent} */ (event).clientX);
-  }
-
-  /**
-   * Synchronize the touch position with the range value.
-   * Comes in handy on iOS, where users have to grab the handle in order
-   * to start seeking.
-   * @param {Event} event
-   * @private
-   */
-  setBarValueForTouch_(event) {
-    event.preventDefault();
-
-    const changedTouch = /** @type {TouchEvent} */ (event).changedTouches[0];
-
-    this.bar.value = this.getValueFromPosition(changedTouch.clientX);
+  setBarValueForPointer_(event) {
+    this.bar.value = this.getValueFromPosition(event.clientX);
   }
 
   /**

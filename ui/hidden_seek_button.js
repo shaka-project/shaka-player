@@ -32,20 +32,10 @@ shaka.ui.HiddenSeekButton = class extends shaka.ui.Element {
     this.triggeredTouchValid_ = false;
 
     /**
-     * Keeps track of whether the user has moved enough
-     * to be considered scrolling.
-     * @private {boolean}
+     * The type of the last pointer pressed on the button.
+     * @private {string}
      */
-    this.hasMoved_ = false;
-
-    /**
-     * Touch-start coordinates for detecting scroll distance.
-     * @private {?number}
-     */
-    this.touchStartX_ = null;
-
-    /** @private {?number} */
-    this.touchStartY_ = null;
+    this.pointerType_ = '';
 
     /**
      * Timer used to hide the seek button container. In the timer’s callback,
@@ -79,88 +69,27 @@ shaka.ui.HiddenSeekButton = class extends shaka.ui.Element {
     /** @protected {boolean} */
     this.isRewind = false;
 
-    // ---------------------------------------------------------------
-    //  TOUCH EVENT LISTENERS for SCROLL vs. TAP DETECTION
-    // ---------------------------------------------------------------
-    this.eventManager.listen(this.seekContainer, 'touchstart', (e) => {
-      const event = /** @type {!TouchEvent} */(e);
-      event.stopPropagation();
-      this.onTouchStart_(event);
+    // Only a finger taps the button.  A drag of the finger is not a tap: it
+    // has no click.  A tap on the hidden controls only shows them, and never
+    // reaches the button (see shaka.ui.Controls).
+    this.eventManager.listen(this.seekContainer, 'pointerdown', (e) => {
+      this.pointerType_ = /** @type {!PointerEvent} */ (e).pointerType;
     });
-    this.eventManager.listen(this.seekContainer, 'touchmove', (e) => {
-      const event = /** @type {!TouchEvent} */(e);
-      event.stopPropagation();
-      this.onTouchMove_(event);
-    });
-    this.eventManager.listen(this.seekContainer, 'touchend', (e) => {
-      const event = /** @type {!TouchEvent} */(e);
-      event.stopPropagation();
-      this.onTouchEnd_(event);
-    });
-  }
-
-  /**
-   * Called when the user starts touching the screen.
-   * We record the initial touch coordinates for scroll detection.
-   * @param {!TouchEvent} event
-   * @private
-   */
-  onTouchStart_(event) {
-    // If multiple touches, handle or ignore as needed. Here, we assume
-    // single-touch.
-    if (event.touches.length > 0) {
-      this.touchStartX_ = event.touches[0].clientX;
-      this.touchStartY_ = event.touches[0].clientY;
-    }
-    this.hasMoved_ = false;
-  }
-
-  /**
-   * Called when the user moves the finger on the screen.
-   * If the movement exceeds the scroll threshold, we mark this as scrolling.
-   * @param {!TouchEvent} event
-   * @private
-   */
-  onTouchMove_(event) {
-    if (event.touches.length > 0 &&
-        this.touchStartX_ != null &&
-        this.touchStartY_ != null) {
-      const dx = event.touches[0].clientX - this.touchStartX_;
-      const dy = event.touches[0].clientY - this.touchStartY_;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance > shaka.ui.HiddenSeekButton.SCROLL_THRESHOLD_) {
-        this.hasMoved_ = true;
+    this.eventManager.listen(this.seekContainer, 'click', (e) => {
+      if (this.pointerType_ == 'touch') {
+        this.onTap_(e);
       }
-    }
+    });
   }
 
   /**
-   * Called when the user lifts the finger from the screen.
-   * If we haven't moved beyond the threshold, treat it as a tap.
-   * @param {!TouchEvent} event
+   * @param {!Event} event The click event of the tap.
    * @private
    */
-  onTouchEnd_(event) {
-    // Ignore this event if the controls are transparent.
-    // Double-tapping the hidden seek button when the controls are hidden
-    // should cause the player to go fullscreen, not cause it to
-    // rewind/fast-forward.
-    if (!this.controls.isOpaque()) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.controls.onContainerTouch(event);
-      return;
-    }
-
-    // If user scrolled, don't handle as a tap.
-    if (this.hasMoved_) {
-      return;
-    }
-
+  onTap_(event) {
     // If any settings menus are open, this tap closes them instead of toggling
     // play/seek.
     if (this.controls.anySettingsMenusAreOpen()) {
-      event.preventDefault();
       event.stopPropagation();
       this.controls.hideSettingsMenus();
       return;
@@ -169,7 +98,6 @@ shaka.ui.HiddenSeekButton = class extends shaka.ui.Element {
     // Normal tap logic (single vs double tap).
     if (this.controls.getConfig().tapSeekDistance > 0 &&
         (!this.ad || !this.ad.isLinear())) {
-      event.preventDefault();
       event.stopPropagation();
       this.onSeekButtonClick_();
     }
@@ -237,12 +165,3 @@ shaka.ui.HiddenSeekButton = class extends shaka.ui.Element {
  * @private
  */
 shaka.ui.HiddenSeekButton.DOUBLE_TAP_WINDOW_ = 0.5;
-
-/**
- * Minimum distance (px) the finger must move during touch to consider it a
- * scroll rather than a tap.
- *
- * @const {number}
- * @private
- */
-shaka.ui.HiddenSeekButton.SCROLL_THRESHOLD_ = 10;

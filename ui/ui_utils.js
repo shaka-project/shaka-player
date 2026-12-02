@@ -227,8 +227,18 @@ shaka.ui.Utils = class {
    */
   static addHoverAndFocusListeners(
       eventManager, element, onHoverOrFocus, onLeaveOrBlur) {
-    eventManager.listen(element, 'mouseenter', onHoverOrFocus);
-    eventManager.listen(element, 'mouseleave', onLeaveOrBlur);
+    // A finger does not hover: it enters when it touches and leaves when it
+    // is lifted.
+    eventManager.listen(element, 'pointerenter', (e) => {
+      if (/** @type {!PointerEvent} */ (e).pointerType != 'touch') {
+        onHoverOrFocus();
+      }
+    });
+    eventManager.listen(element, 'pointerleave', (e) => {
+      if (/** @type {!PointerEvent} */ (e).pointerType != 'touch') {
+        onLeaveOrBlur();
+      }
+    });
     eventManager.listen(element, 'focus', onHoverOrFocus);
     eventManager.listen(element, 'blur', onLeaveOrBlur);
   }

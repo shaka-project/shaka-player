@@ -1592,17 +1592,21 @@ describe('UI', () => {
         expect(latestPreviewConfig().fontScaleFactor).toBe(1.25);
 
         const largerOption = getStyleOption(menu, '200%');
-        UiUtils.simulateEvent(largerOption, 'mouseenter');
+        UiUtils.simulatePointerEvent(largerOption, 'pointerenter', 'mouse');
         expect(latestPreviewConfig().fontScaleFactor).toBe(2);
 
-        UiUtils.simulateEvent(largerOption, 'mouseleave');
+        UiUtils.simulatePointerEvent(largerOption, 'pointerleave', 'mouse');
         expect(latestPreviewConfig().fontScaleFactor).toBe(1.25);
 
         const selectedOption = getStyleOption(menu, '150%');
         selectedOption.click();
         expect(latestPreviewConfig().fontScaleFactor).toBe(1.5);
 
-        UiUtils.simulateEvent(selectedOption, 'mouseleave');
+        UiUtils.simulatePointerEvent(selectedOption, 'pointerleave', 'mouse');
+        expect(latestPreviewConfig().fontScaleFactor).toBe(1.5);
+
+        // A finger does not hover.
+        UiUtils.simulatePointerEvent(largerOption, 'pointerenter', 'touch');
         expect(latestPreviewConfig().fontScaleFactor).toBe(1.5);
 
         controls.hideSettingsMenus();
@@ -1794,10 +1798,10 @@ describe('UI', () => {
               const optionLabel = styleMenu.optionLabel ||
                   localization.resolve(LocIds[styleMenu.optionLabelId || '']);
               const option = getStyleOption(menu, optionLabel);
-              UiUtils.simulateEvent(option, 'mouseenter');
+              UiUtils.simulatePointerEvent(option, 'pointerenter', 'mouse');
               expect(previewValue()).toBe(value);
 
-              UiUtils.simulateEvent(option, 'mouseleave');
+              UiUtils.simulatePointerEvent(option, 'pointerleave', 'mouse');
               expect(previewValue()).toBe(defaultValue);
 
               option.click();
@@ -1872,7 +1876,7 @@ describe('UI', () => {
 
         const smallCapitals = getStyleOption(
             menu, localization.resolve(LocIds.SMALL_CAPITALS));
-        UiUtils.simulateEvent(smallCapitals, 'mouseenter');
+        UiUtils.simulatePointerEvent(smallCapitals, 'pointerenter', 'mouse');
         expect(latestPreviewConfig().fontFamily)
             .toBe(shaka.config.FontFamily.SMALL_CAPITALS);
         expect(latestPreviewConfig().fontVariant).toBe('small-caps');
@@ -1963,13 +1967,13 @@ describe('UI', () => {
         button.click();
 
         const largerOption = getStyleOption(menu, '200%');
-        UiUtils.simulateEvent(largerOption, 'mouseenter');
+        UiUtils.simulatePointerEvent(largerOption, 'pointerenter', 'mouse');
         expect(latestPreviewConfig().fontScaleFactor).toBe(2);
 
         player.configure('textDisplayer.fontScaleFactor', 1.5);
         expect(latestPreviewConfig().fontScaleFactor).toBe(2);
 
-        UiUtils.simulateEvent(largerOption, 'mouseleave');
+        UiUtils.simulatePointerEvent(largerOption, 'pointerleave', 'mouse');
         expect(latestPreviewConfig().fontScaleFactor).toBe(1.5);
       });
 
@@ -2997,15 +3001,8 @@ describe('UI', () => {
       let controlsContainer;
       /** @type {!HTMLElement} */
       let contextMenu;
-      /** @type {number} */
-      let originalMaxTouchPoints;
 
       beforeEach(async () => {
-        originalMaxTouchPoints = navigator.maxTouchPoints;
-        // The touch listeners are only wired up on touch-capable devices, so
-        // pretend to be one before the UI is created.
-        Util.setMaxTouchPoints(1);
-
         const config = {
           customContextMenu: true,
           contextMenuElements: [
@@ -3017,8 +3014,8 @@ describe('UI', () => {
 
         const controls = ui.getControls();
         controlsContainer = controls.getControlsContainer();
-        // onContainerTouch ignores touches until the media has a duration and
-        // only acts while the controls are showing (opaque).
+        // A tap does nothing special until the media has a duration, and
+        // only acts on the controls while they are showing (opaque).
         Object.defineProperty(video, 'duration',
             {value: 100, configurable: true});
         controlsContainer.setAttribute('shown', 'true');
@@ -3029,31 +3026,216 @@ describe('UI', () => {
         contextMenu = /** @type {!HTMLElement} */ (contextMenus[0]);
       });
 
-      afterEach(() => {
-        Util.setMaxTouchPoints(originalMaxTouchPoints);
-      });
-
       it('stays open when the long-press is released', () => {
-        // A long-press fires 'contextmenu' while the finger is down, then
-        // 'touchend' when it is released.  The menu must survive the release.
-        UiUtils.simulateEvent(controlsContainer, 'touchstart');
+        // A long-press fires 'contextmenu' while the finger is down.  The
+        // menu must survive the release, and its click if the browser sends
+        // one.
+        UiUtils.pressFinger(controlsContainer);
         UiUtils.simulateEvent(controlsContainer, 'contextmenu');
         expect(contextMenu.classList.contains('shaka-hidden')).toBe(false);
 
-        UiUtils.simulateEvent(controlsContainer, 'touchend');
+        UiUtils.simulateEvent(controlsContainer, 'click');
         expect(contextMenu.classList.contains('shaka-hidden')).toBe(false);
       });
 
       it('closes on a subsequent tap', () => {
-        UiUtils.simulateEvent(controlsContainer, 'touchstart');
+        UiUtils.pressFinger(controlsContainer);
         UiUtils.simulateEvent(controlsContainer, 'contextmenu');
-        UiUtils.simulateEvent(controlsContainer, 'touchend');
+        UiUtils.simulateEvent(controlsContainer, 'click');
         expect(contextMenu.classList.contains('shaka-hidden')).toBe(false);
 
-        // A separate tap (its own touchstart + touchend) closes the menu.
-        UiUtils.simulateEvent(controlsContainer, 'touchstart');
-        UiUtils.simulateEvent(controlsContainer, 'touchend');
+        // A separate tap closes the menu.
+        UiUtils.pressFinger(controlsContainer);
+        UiUtils.simulateEvent(controlsContainer, 'click');
         expect(contextMenu.classList.contains('shaka-hidden')).toBe(true);
+      });
+    });
+
+    describe('taps', () => {
+      /** @type {!shaka.ui.Controls} */
+      let controls;
+      /** @type {!HTMLElement} */
+      let controlsContainer;
+      /** @type {!jasmine.Spy} */
+      let playPauseSpy;
+      /** @type {!jasmine.Spy} */
+      let fullscreenSpy;
+
+      beforeEach(async () => {
+        // Cast leaves the fullscreen button out by default.
+        const ui = await UiUtils.createUIThroughAPI(videoContainer, video, {
+          controlPanelElements: ['fullscreen'],
+          singleClickForPlayAndPause: false,
+          doubleClickForFullscreen: true,
+        });
+        controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
+        controlsContainer = controls.getControlsContainer();
+        Object.defineProperty(video, 'duration',
+            {value: 100, configurable: true});
+        playPauseSpy = spyOn(controls, 'playPausePresentation');
+        fullscreenSpy = spyOn(controls, 'toggleFullScreen');
+        spyOn(controls, 'isFullScreenSupported').and.returnValue(true);
+      });
+
+      /** @param {!HTMLElement} target */
+      function tap(target) {
+        UiUtils.pressFinger(target);
+        UiUtils.simulateEvent(target, 'click');
+      }
+
+      it('only show the hidden controls', () => {
+        controlsContainer.removeAttribute('shown');
+        const button = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-fullscreen-button');
+        const onClick = jasmine.createSpy('click');
+        button.addEventListener('click', Util.spyFunc(onClick));
+
+        UiUtils.pressFinger(button);
+        // The press shows the controls before the click.
+        controlsContainer.setAttribute('shown', 'true');
+        UiUtils.simulateEvent(button, 'click');
+
+        expect(onClick).not.toHaveBeenCalled();
+        expect(fullscreenSpy).not.toHaveBeenCalled();
+        expect(playPauseSpy).not.toHaveBeenCalled();
+      });
+
+      it('press the controls while they are shown', () => {
+        controlsContainer.setAttribute('shown', 'true');
+        const button = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-fullscreen-button');
+        const onClick = jasmine.createSpy('click');
+        button.addEventListener('click', Util.spyFunc(onClick));
+
+        tap(button);
+
+        expect(onClick).toHaveBeenCalledTimes(1);
+      });
+
+      it('toggle fullscreen once with a double tap', () => {
+        controlsContainer.setAttribute('shown', 'true');
+        tap(controlsContainer);
+        tap(controlsContainer);
+        // Browsers also send a double click.
+        UiUtils.simulateEvent(controlsContainer, 'dblclick');
+
+        expect(fullscreenSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('are clicks once a key is pressed', () => {
+        controlsContainer.setAttribute('shown', 'true');
+        UiUtils.pressFinger(controlsContainer);
+        window.dispatchEvent(createKeydownEvent('ArrowDown'));
+        UiUtils.simulateEvent(controlsContainer, 'dblclick');
+
+        expect(fullscreenSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('hidden seek buttons', () => {
+      /** @type {!shaka.ui.Controls} */
+      let controls;
+      /** @type {!HTMLElement} */
+      let controlsContainer;
+      /** @type {!HTMLElement} */
+      let fastForward;
+      /** @type {!jasmine.Spy} */
+      let playPauseSpy;
+      /** @type {!jasmine.Spy} */
+      let seekSpy;
+
+      beforeEach(async () => {
+        jasmine.clock().install();
+        // A single tap only plays or pauses with singleClickForPlayAndPause,
+        // which mobile and Cast turn off by default.
+        const ui = await UiUtils.createUIThroughAPI(videoContainer, video, {
+          seekOnTaps: true,
+          tapSeekDistance: 10,
+          singleClickForPlayAndPause: true,
+        });
+        controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
+        controlsContainer = controls.getControlsContainer();
+        controlsContainer.setAttribute('shown', 'true');
+        Object.defineProperty(video, 'duration',
+            {value: 100, configurable: true});
+        seekSpy = jasmine.createSpy('seek');
+        Object.defineProperty(video, 'currentTime', {
+          get: () => 50,
+          set: Util.spyFunc(seekSpy),
+          configurable: true,
+        });
+        spyOn(controls, 'getDisplayTime').and.returnValue(50);
+        playPauseSpy = spyOn(controls, 'playPausePresentation');
+        fastForward = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-fast-forward-container');
+      });
+
+      afterEach(() => {
+        jasmine.clock().uninstall();
+      });
+
+      /** @return {string} */
+      function seekText() {
+        return fastForward.querySelector('span').textContent;
+      }
+
+      /** @param {!HTMLElement} target */
+      function tap(target) {
+        UiUtils.pressFinger(target);
+        UiUtils.simulateEvent(target, 'click');
+      }
+
+      it('seek on a double tap', () => {
+        tap(fastForward);
+        tap(fastForward);
+        expect(seekText()).toBe('10s');
+
+        jasmine.clock().tick(1000);
+        expect(seekSpy).toHaveBeenCalledOnceWith(60);
+        expect(playPauseSpy).not.toHaveBeenCalled();
+      });
+
+      it('play or pause on a single tap', () => {
+        tap(fastForward);
+        expect(playPauseSpy).not.toHaveBeenCalled();
+
+        jasmine.clock().tick(1000);
+        expect(playPauseSpy).toHaveBeenCalledTimes(1);
+        expect(seekSpy).not.toHaveBeenCalled();
+      });
+
+      it('ignore the mouse', () => {
+        UiUtils.simulatePointerEvent(fastForward, 'pointerdown', 'mouse');
+        UiUtils.simulateEvent(fastForward, 'click');
+        expect(seekText()).toBe('0s');
+        // The click reaches the controls.
+        expect(playPauseSpy).toHaveBeenCalledTimes(1);
+
+        jasmine.clock().tick(1000);
+        expect(playPauseSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('are not tapped while the controls are hidden', () => {
+        controlsContainer.removeAttribute('shown');
+        UiUtils.pressFinger(fastForward);
+        // The press shows the controls before the click.
+        controlsContainer.setAttribute('shown', 'true');
+        UiUtils.simulateEvent(fastForward, 'click');
+        expect(seekText()).toBe('0s');
+
+        jasmine.clock().tick(1000);
+        expect(playPauseSpy).not.toHaveBeenCalled();
+        expect(seekSpy).not.toHaveBeenCalled();
+      });
+
+      it('close the settings menus', () => {
+        spyOn(controls, 'anySettingsMenusAreOpen').and.returnValue(true);
+        const hideMenus = spyOn(controls, 'hideSettingsMenus');
+        tap(fastForward);
+        expect(hideMenus).toHaveBeenCalledTimes(1);
+
+        jasmine.clock().tick(1000);
+        expect(seekSpy).not.toHaveBeenCalled();
       });
     });
 
@@ -3062,14 +3244,8 @@ describe('UI', () => {
       let controlsContainer;
       /** @type {!HTMLElement} */
       let panel;
-      /** @type {number} */
-      let originalMaxTouchPoints;
 
       beforeEach(async () => {
-        originalMaxTouchPoints = navigator.maxTouchPoints;
-        // The touch listeners are only wired up on touch-capable devices, so
-        // pretend to be one before the UI is created.
-        Util.setMaxTouchPoints(1);
         jasmine.clock().install();
 
         // Keep the controls from staying up just because the video is paused.
@@ -3090,7 +3266,6 @@ describe('UI', () => {
 
       afterEach(() => {
         jasmine.clock().uninstall();
-        Util.setMaxTouchPoints(originalMaxTouchPoints);
       });
 
       it('hides the controls again after the drag ends', () => {
@@ -3099,11 +3274,11 @@ describe('UI', () => {
         expect(controlsContainer.getAttribute('shown')).toBe(null);
 
         // The drag shows the controls, then ends on the panel while they are
-        // showing, where the panel stops the touchend.
-        UiUtils.simulateEvent(panel, 'touchstart');
-        UiUtils.simulateEvent(panel, 'touchmove');
+        // showing, where the panel stops the pointerup.
+        UiUtils.simulatePointerEvent(panel, 'pointerdown', 'touch');
+        UiUtils.simulatePointerEvent(panel, 'pointermove', 'touch');
         expect(controlsContainer.getAttribute('shown')).not.toBe(null);
-        UiUtils.simulateEvent(panel, 'touchend');
+        UiUtils.simulatePointerEvent(panel, 'pointerup', 'touch');
 
         jasmine.clock().tick(5000);
         expect(controlsContainer.getAttribute('shown')).toBe(null);
@@ -3111,6 +3286,8 @@ describe('UI', () => {
     });
 
     describe('focus indicator', () => {
+      /** @type {!shaka.ui.Controls} */
+      let controls;
       /** @type {!HTMLElement} */
       let controlsContainer;
       /** @type {!HTMLElement} */
@@ -3126,7 +3303,8 @@ describe('UI', () => {
           showUIOnPaused: false,
           fadeDelay: 0,
         });
-        controlsContainer = ui.getControls().getControlsContainer();
+        controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
+        controlsContainer = controls.getControlsContainer();
         button = /** @type {!HTMLElement} */ (
           videoContainer.querySelector('.shaka-play-button'));
       });
@@ -3138,7 +3316,7 @@ describe('UI', () => {
       /**
        * Focuses |button| after the given user input.
        *
-       * @param {string} input 'keydown' or 'mousedown'.
+       * @param {string} input 'keydown' or 'pointerdown'.
        */
       function focusButtonAfter(input) {
         if (input == 'keydown') {
@@ -3146,7 +3324,7 @@ describe('UI', () => {
           // the focus, and not Tab, which enables the focus ring by itself.
           window.dispatchEvent(createKeydownEvent('ArrowDown'));
         } else {
-          UiUtils.simulateEvent(button, input);
+          UiUtils.simulatePointerEvent(button, input, 'mouse');
         }
         focusForKeyboardTest(button);
         // Not every platform fires focusin when focusForKeyboardTest() had to
@@ -3167,18 +3345,72 @@ describe('UI', () => {
         expect(controlsContainer.getAttribute('shown')).toBe('true');
       });
 
+      it('lets the controls hide once a key moves the focus out', () => {
+        focusButtonAfter('keydown');
+        const outside = document.createElement('button');
+        document.body.appendChild(outside);
+        try {
+          button.dispatchEvent(new FocusEvent('focusout', {
+            bubbles: true,
+            relatedTarget: outside,
+          }));
+
+          expect(isKeyboardNavigation()).toBe(false);
+          jasmine.clock().tick(5000);
+          expect(controlsContainer.getAttribute('shown')).toBe(null);
+        } finally {
+          document.body.removeChild(outside);
+        }
+      });
+
+      it('lets the controls hide once the focus goes to the page', () => {
+        focusButtonAfter('keydown');
+        // For example, a click on the page outside the player.
+        blurForKeyboardTest(button);
+        button.dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+        jasmine.clock().tick(1);
+
+        expect(isKeyboardNavigation()).toBe(false);
+        jasmine.clock().tick(5000);
+        expect(controlsContainer.getAttribute('shown')).toBe(null);
+      });
+
+      it('ignores a Tab that leaves the focus outside the player', () => {
+        const outside = /** @type {!HTMLElement} */ (
+          document.createElement('button'));
+        document.body.appendChild(outside);
+        try {
+          focusForKeyboardTest(outside);
+          window.dispatchEvent(createKeydownEvent('Tab', {shiftKey: true}));
+
+          expect(isKeyboardNavigation()).toBe(false);
+          jasmine.clock().tick(5000);
+          expect(controlsContainer.getAttribute('shown')).toBe(null);
+        } finally {
+          blurForKeyboardTest(outside);
+          document.body.removeChild(outside);
+        }
+      });
+
+      it('keeps the focus indicator when the app shows the controls', () => {
+        focusButtonAfter('keydown');
+        controls.showUI();
+
+        expect(isKeyboardNavigation()).toBe(true);
+      });
+
       it('ignores a focus that follows a click', () => {
         window.dispatchEvent(createKeydownEvent('ArrowDown'));
-        focusButtonAfter('mousedown');
+        focusButtonAfter('pointerdown');
 
         expect(isKeyboardNavigation()).toBe(false);
       });
 
       it('gives the focus back to the player when the controls hide', () => {
-        focusButtonAfter('mousedown');
+        focusButtonAfter('pointerdown');
         const focus = spyOn(videoContainer, 'focus').and.callThrough();
 
-        UiUtils.simulateEvent(videoContainer, 'mousemove');
+        UiUtils.simulatePointerEvent(videoContainer, 'pointermove', 'mouse');
         expect(controlsContainer.getAttribute('shown')).toBe('true');
         expect(focus).not.toHaveBeenCalled();
 
@@ -3190,7 +3422,7 @@ describe('UI', () => {
       it('leaves the focus alone when it is outside the controls', () => {
         const focus = spyOn(videoContainer, 'focus');
 
-        UiUtils.simulateEvent(videoContainer, 'mousemove');
+        UiUtils.simulatePointerEvent(videoContainer, 'pointermove', 'mouse');
         jasmine.clock().tick(5000);
 
         expect(controlsContainer.getAttribute('shown')).toBe(null);
@@ -4139,7 +4371,7 @@ describe('UI', () => {
         playButton.dispatchEvent(createKeydownEvent('Escape'));
         expect(tooltipsDismissed()).toBe(true);
 
-        UiUtils.simulateEvent(muteButton, 'mouseover');
+        UiUtils.simulatePointerEvent(muteButton, 'pointerover', 'mouse');
         expect(tooltipsDismissed()).toBe(false);
       });
 
@@ -4327,16 +4559,15 @@ describe('UI', () => {
         expect(playPauseSpy).not.toHaveBeenCalled();
       });
 
-      it('do nothing at the end of a touch drag of the view', () => {
+      it('do nothing when a tap stops the view', () => {
         Object.defineProperty(video, 'duration', {
           value: 100,
           configurable: true,
         });
         controlsContainer.setAttribute('shown', 'true');
         clickFromGesture.and.returnValue(true);
-        const touchEnd = new Event('touchend', {cancelable: true});
-        controls.onContainerTouch(touchEnd);
-        expect(touchEnd.defaultPrevented).toBe(true);
+        UiUtils.pressFinger(controlsContainer);
+        UiUtils.simulateEvent(controlsContainer, 'click');
         expect(playPauseSpy).not.toHaveBeenCalled();
         expect(fullscreenSpy).not.toHaveBeenCalled();
       });
@@ -4454,8 +4685,9 @@ describe('UI', () => {
         const thumbnailTime = UiUtils.getElementByClassName(
             thumbnailContainer, 'shaka-player-ui-thumbnail-time');
 
-        seekBar.dispatchEvent(new MouseEvent('mousemove', {
+        seekBar.dispatchEvent(new PointerEvent('pointermove', {
           clientX: middleOfBar(),
+          pointerType: 'mouse',
           bubbles: true,
         }));
         expect(thumbnailContainer.style.visibility).toBe('visible');
@@ -4496,8 +4728,9 @@ describe('UI', () => {
         const thumbnailTime = UiUtils.getElementByClassName(
             thumbnailContainer, 'shaka-player-ui-thumbnail-time');
 
-        seekBar.dispatchEvent(new MouseEvent('mousemove', {
+        seekBar.dispatchEvent(new PointerEvent('pointermove', {
           clientX: middleOfBar(),
+          pointerType: 'mouse',
           bubbles: true,
         }));
         expect(getThumbnails).toHaveBeenCalledTimes(1);
@@ -5100,13 +5333,18 @@ describe('UI', () => {
       }
 
       /**
-       * @param {string} type
+       * Sends a mouse 'pointer' + |type| event to the seek bar.
+       *
+       * @param {string} type 'down', 'move' or 'up'
        * @param {number} clientX
-       * @param {!EventTarget=} target
        */
-      function mouseEvent(type, clientX, target) {
-        (target || seekBar).dispatchEvent(new MouseEvent(type, {
+      function pointerEvent(type, clientX) {
+        seekBar.dispatchEvent(new PointerEvent('pointer' + type, {
           clientX,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: type == 'move' ? -1 : 0,
           bubbles: true,
           cancelable: true,
         }));
@@ -5260,20 +5498,20 @@ describe('UI', () => {
 
       it('lets the wheel take over a drag', async () => {
         configureSeekBarWheel(true);
-        mouseEvent('mousedown', positionOfBar(0.25));
+        pointerEvent('down', positionOfBar(0.25));
         const dragTime = parseFloat(seekBar.value);
         scroll(-100);
         expect(video.currentTime).toBe(dragTime + 1);
         expect(controls.isSeeking()).toBe(false);
 
-        mouseEvent('mousemove', positionOfBar(0.75), document);
-        mouseEvent('mouseup', positionOfBar(0.75), document);
+        pointerEvent('move', positionOfBar(0.75));
+        pointerEvent('up', positionOfBar(0.75));
         await Util.delay(0.3);
         expect(video.currentTime).toBe(dragTime + 1);
       });
 
       it('seeks from where the drag left the bar', () => {
-        mouseEvent('mousedown', positionOfBar(0.25));
+        pointerEvent('down', positionOfBar(0.25));
         const dragTime = parseFloat(seekBar.value);
         expect(controls.isSeeking()).toBe(true);
 
@@ -5287,15 +5525,15 @@ describe('UI', () => {
       });
 
       it('is not undone when the drag ends', async () => {
-        mouseEvent('mousedown', positionOfBar(0.25));
+        pointerEvent('down', positionOfBar(0.25));
 
         pressKey('ArrowRight');
         const timeAfterKey = video.currentTime;
 
         // Moving and releasing the mouse somewhere else no longer drives the
         // bar, so the keyboard seek stands.
-        mouseEvent('mousemove', positionOfBar(0.75), document);
-        mouseEvent('mouseup', positionOfBar(0.75), document);
+        pointerEvent('move', positionOfBar(0.75));
+        pointerEvent('up', positionOfBar(0.75));
         await Util.delay(0.3);
 
         expect(video.currentTime).toBe(timeAfterKey);
@@ -5306,7 +5544,7 @@ describe('UI', () => {
         expect(video.paused).toBe(false);
 
         // Scrubbing pauses the video until the drag is over.
-        mouseEvent('mousedown', positionOfBar(0.25));
+        pointerEvent('down', positionOfBar(0.25));
         expect(video.paused).toBe(true);
 
         pressKey(' ');
@@ -5315,13 +5553,13 @@ describe('UI', () => {
         expect(controls.isSeeking()).toBe(false);
         expect(video.paused).toBe(true);
 
-        mouseEvent('mouseup', positionOfBar(0.25), document);
+        pointerEvent('up', positionOfBar(0.25));
         await Util.delay(0.3);
         expect(video.paused).toBe(true);
       });
 
       it('does not end the drag for unrelated shortcuts', () => {
-        mouseEvent('mousedown', positionOfBar(0.25));
+        pointerEvent('down', positionOfBar(0.25));
         const dragTime = parseFloat(seekBar.value);
 
         // The test video element is not created muted on every platform.
@@ -5379,7 +5617,7 @@ describe('UI', () => {
           hideControls(/* opaque= */ false);
           seekBar.disabled = false;
 
-          mouseEvent('mousedown', positionOfBar(0.25));
+          pointerEvent('down', positionOfBar(0.25));
 
           expect(controls.isSeeking()).toBe(false);
         });
