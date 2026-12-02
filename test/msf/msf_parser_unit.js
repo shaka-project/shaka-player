@@ -2097,6 +2097,57 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
         expect(second.endTime).toBeCloseTo(480.5 + 45.045, 6);
       });
 
+      it('carries a concurrent presentation', async () => {
+        givenAStartedParser();
+        await processCatalog([videoTrack(), adCreativeTrack()]);
+
+        const data = {
+          version: 2,
+          type: 'pod',
+          features: {concurrentPresentation: true},
+          payload: [{
+            id: 'break-1',
+            duration: 12,
+            slots: [{
+              id: 'overlay',
+              start: 0,
+              duration: 12,
+              identifiers: [{
+                scheme: 'urn:smpte:ul',
+                value: 'ad1',
+              }],
+              layoutOptions: [{
+                type: 'lowerThirdOverlay',
+                layout: {
+                  assets: [{
+                    type: 'image/png',
+                    uri: 'https://example.com/banner.png',
+                    viewport: '70 0 0 0',
+                    fit: 'scaleDown',
+                  }],
+                },
+              }],
+            }],
+          }],
+        };
+        deliver([{
+          m: 60000,
+          data,
+        }]);
+
+        const result =
+            shaka.ads.SvtaInterstitialParser.parseRegion(regions()[0]);
+        expect(result.interstitials).toEqual([jasmine.objectContaining({
+          id: 'svta_pod_break-1_slot_overlay',
+          groupId: 'svta_pod_break-1',
+          startTime: 60,
+          endTime: 72,
+          playoutLimit: 12,
+          uri: null,
+        })]);
+        expect(shaka.ads.Utils.isLinear(result.interstitials[0])).toBe(false);
+      });
+
       it('names a pod by its index, whatever it carries', async () => {
         givenAStartedParser();
         await processCatalog([videoTrack(), adCreativeTrack()]);
