@@ -578,7 +578,6 @@ KEYID
 QUERYPARAM
 streamingkeydelivery
 TARGETDURATION
-SQUEEZECURRENT
 
 # MSF (Media over QUIC Transport Streaming format)
 cmsf
