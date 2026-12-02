@@ -675,13 +675,14 @@ shaka.extern.UITrackLabelCallback;
  *   <br>
  *   Defaults to <code>60</code>.
  * @property {number} holdToSpeedUpRate
- *   The playback rate to use while the user holds down the space key.  A short
- *   press still plays or pauses the presentation; when the presentation is
- *   playing, the pause happens when the key is released.  The previous rate is
- *   restored when the key is released and, if the presentation was paused
- *   when the key was pressed, it is paused again.  If less than or equal to 0,
- *   holding the key does nothing special and the space key plays or pauses as
- *   soon as it is pressed.
+ *   The playback rate to use while the user holds down the space key, or the
+ *   main mouse button or a finger on the video.  A short press still plays or
+ *   pauses the presentation; for the space key, when the presentation is
+ *   playing, the pause happens when the key is released.  A hold on a paused
+ *   presentation plays it at this rate.  The previous rate is restored on
+ *   release and, if the presentation was paused when the hold started, it is
+ *   paused again.  If less than or equal to 0, holding does nothing special
+ *   and the space key plays or pauses as soon as it is pressed.
  *   <br>
  *   Defaults to <code>2</code>.
  * @property {HTMLElement} fullScreenElement

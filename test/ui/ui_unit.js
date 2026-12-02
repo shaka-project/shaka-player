@@ -3182,6 +3182,7 @@ describe('UI', () => {
       /** @param {!HTMLElement} target */
       function tap(target) {
         UiUtils.pressFinger(target);
+        UiUtils.simulatePointerEvent(target, 'pointerup', 'touch');
         UiUtils.simulateEvent(target, 'click');
       }
 
@@ -3206,6 +3207,7 @@ describe('UI', () => {
 
       it('ignore the mouse', () => {
         UiUtils.simulatePointerEvent(fastForward, 'pointerdown', 'mouse');
+        UiUtils.simulatePointerEvent(fastForward, 'pointerup', 'mouse');
         UiUtils.simulateEvent(fastForward, 'click');
         expect(seekText()).toBe('0s');
         // The click reaches the controls.
@@ -3220,6 +3222,7 @@ describe('UI', () => {
         UiUtils.pressFinger(fastForward);
         // The press shows the controls before the click.
         controlsContainer.setAttribute('shown', 'true');
+        UiUtils.simulatePointerEvent(fastForward, 'pointerup', 'touch');
         UiUtils.simulateEvent(fastForward, 'click');
         expect(seekText()).toBe('0s');
 
@@ -3282,6 +3285,279 @@ describe('UI', () => {
 
         jasmine.clock().tick(5000);
         expect(controlsContainer.getAttribute('shown')).toBe(null);
+      });
+    });
+
+    describe('holding a pointer on the video', () => {
+      /** @type {!shaka.ui.Controls} */
+      let controls;
+      /** @type {!HTMLElement} */
+      let controlsContainer;
+      let paused = false;
+      let rate = 1;
+      /** @type {!jasmine.Spy} */
+      let playSpy;
+      /** @type {!jasmine.Spy} */
+      let pauseSpy;
+      /** @type {!jasmine.Spy} */
+      let trickPlaySpy;
+      /** @type {!jasmine.Spy} */
+      let fullscreenSpy;
+      /** @type {!shaka.ui.Overlay} */
+      let ui;
+
+      beforeEach(async () => {
+        jasmine.clock().install();
+        // Mobile and Cast defaults change what a click does, and Cast delays
+        // hiding the controls.
+        ui = await UiUtils.createUIThroughAPI(videoContainer, video, {
+          singleClickForPlayAndPause: true,
+          doubleClickForFullscreen: true,
+          customContextMenu: false,
+          showUIOnPaused: false,
+          fadeDelay: 0,
+          holdToSpeedUpRate: 2,
+        });
+        controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
+        controlsContainer = controls.getControlsContainer();
+        const player = controls.getPlayer();
+
+        paused = false;
+        rate = 1;
+        Object.defineProperty(video, 'duration',
+            {value: 100, configurable: true});
+        Object.defineProperty(video, 'paused', {
+          get: () => paused,
+          configurable: true,
+        });
+        playSpy = spyOn(video, 'play').and.callFake(() => {
+          paused = false;
+          return Promise.resolve();
+        });
+        pauseSpy = spyOn(video, 'pause').and.callFake(() => {
+          paused = true;
+        });
+        spyOn(player, 'isEnded').and.returnValue(false);
+        spyOn(player, 'getPlaybackRate').and.callFake(() => rate);
+        trickPlaySpy = spyOn(player, 'trickPlay').and.callFake((r) => {
+          rate = r;
+        });
+        spyOn(player, 'cancelTrickPlay').and.callFake(() => {
+          rate = 1;
+        });
+        fullscreenSpy = spyOn(controls, 'toggleFullScreen');
+        spyOn(controls, 'isFullScreenSupported').and.returnValue(true);
+      });
+
+      afterEach(() => {
+        jasmine.clock().uninstall();
+      });
+
+      /**
+       * @param {!EventTarget} target
+       * @param {string} name
+       * @param {string} pointerType
+       * @param {{x: (number|undefined), button: (number|undefined),
+       *          buttons: (number|undefined), id: (number|undefined),
+       *          isPrimary: (boolean|undefined)}=} options
+       */
+      function pointer(target, name, pointerType,
+          {x = 0, button = 0, buttons = 1, id = 0, isPrimary = true} = {}) {
+        target.dispatchEvent(new PointerEvent(name, {
+          'pointerId': id || (pointerType == 'touch' ? 2 : 1),
+          'pointerType': pointerType,
+          'isPrimary': isPrimary,
+          'button': button,
+          'buttons': buttons,
+          'clientX': x,
+          'clientY': 0,
+          'bubbles': true,
+          'cancelable': true,
+        }));
+      }
+
+      /**
+       * Presses a pointer on the video, waits, and releases it.
+       *
+       * @param {string} pointerType
+       * @param {number} ms
+       * @param {number=} clickCount The click count of the click, which is 2
+       *   for the second click of a double click.
+       */
+      function hold(pointerType, ms, clickCount = 1) {
+        pointer(controlsContainer, 'pointerdown', pointerType);
+        jasmine.clock().tick(ms);
+        pointer(controlsContainer, 'pointerup', pointerType, {buttons: 0});
+        controlsContainer.dispatchEvent(new MouseEvent('click', {
+          'bubbles': true,
+          'cancelable': true,
+          'detail': clickCount,
+        }));
+      }
+
+      /** @return {Element} */
+      function getIndicator() {
+        return videoContainer.querySelector('.shaka-speed-up-indicator');
+      }
+
+      it('pauses with a short click of the mouse', () => {
+        hold('mouse', 100);
+        expect(pauseSpy).toHaveBeenCalledTimes(1);
+        expect(trickPlaySpy).not.toHaveBeenCalled();
+      });
+
+      it('speeds up while the mouse is held', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        jasmine.clock().tick(600);
+        expect(rate).toBe(2);
+        expect(getIndicator()).not.toBe(null);
+
+        // The click of the release does not pause.
+        pointer(controlsContainer, 'pointerup', 'mouse', {buttons: 0});
+        UiUtils.simulateEvent(controlsContainer, 'click');
+        expect(rate).toBe(1);
+        expect(getIndicator()).toBe(null);
+        expect(pauseSpy).not.toHaveBeenCalled();
+        expect(playSpy).not.toHaveBeenCalled();
+      });
+
+      it('plays at the speed when paused, and pauses again', () => {
+        paused = true;
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        jasmine.clock().tick(100);
+        expect(playSpy).not.toHaveBeenCalled();
+
+        jasmine.clock().tick(500);
+        expect(playSpy).toHaveBeenCalledTimes(1);
+        expect(rate).toBe(2);
+
+        pointer(controlsContainer, 'pointerup', 'mouse', {buttons: 0});
+        UiUtils.simulateEvent(controlsContainer, 'click');
+        expect(rate).toBe(1);
+        expect(pauseSpy).toHaveBeenCalledTimes(1);
+        expect(playSpy).toHaveBeenCalledTimes(1);
+        expect(paused).toBe(true);
+      });
+
+      it('does not make a double click with the click after it', () => {
+        hold('mouse', 600);
+        hold('mouse', 100, /* clickCount= */ 2);
+        UiUtils.simulateEvent(controlsContainer, 'dblclick');
+        expect(fullscreenSpy).not.toHaveBeenCalled();
+
+        // A real double click still works.
+        hold('mouse', 100);
+        hold('mouse', 100, /* clickCount= */ 2);
+        UiUtils.simulateEvent(controlsContainer, 'dblclick');
+        expect(fullscreenSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not speed up after a drag', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        pointer(controlsContainer, 'pointermove', 'mouse', {x: 20});
+        jasmine.clock().tick(600);
+        expect(trickPlaySpy).not.toHaveBeenCalled();
+      });
+
+      it('keeps the speed when the pointer moves after it', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        jasmine.clock().tick(600);
+        pointer(controlsContainer, 'pointermove', 'mouse', {x: 200});
+        expect(rate).toBe(2);
+      });
+
+      it('ends when the mouse button was released out of sight', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        jasmine.clock().tick(600);
+        pointer(document.body, 'pointermove', 'mouse', {buttons: 0});
+        expect(rate).toBe(1);
+      });
+
+      it('ends when the mouse button is released outside the video', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse');
+        jasmine.clock().tick(600);
+        pointer(document.body, 'pointerup', 'mouse', {buttons: 0});
+        expect(rate).toBe(1);
+      });
+
+      it('ignores the other mouse buttons', () => {
+        pointer(controlsContainer, 'pointerdown', 'mouse', {button: 2});
+        jasmine.clock().tick(600);
+        expect(trickPlaySpy).not.toHaveBeenCalled();
+      });
+
+      it('ignores the controls', () => {
+        const panel = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-controls-button-panel');
+        pointer(panel, 'pointerdown', 'mouse');
+        jasmine.clock().tick(600);
+        expect(trickPlaySpy).not.toHaveBeenCalled();
+      });
+
+      it('does nothing when disabled', () => {
+        ui.configure({holdToSpeedUpRate: 0});
+        hold('mouse', 600);
+        expect(trickPlaySpy).not.toHaveBeenCalled();
+        expect(pauseSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('speeds up while a finger is held, without showing the controls',
+          () => {
+            // Start from hidden controls, as when the video has been playing.
+            jasmine.clock().tick(5000);
+            expect(controlsContainer.getAttribute('shown')).toBe(null);
+
+            UiUtils.pressFinger(controlsContainer);
+            // A finger held still shakes a little.
+            pointer(controlsContainer, 'pointermove', 'touch', {x: 3});
+            jasmine.clock().tick(600);
+            expect(rate).toBe(2);
+
+            pointer(controlsContainer, 'pointerup', 'touch', {buttons: 0});
+            UiUtils.simulateEvent(controlsContainer, 'click');
+            expect(rate).toBe(1);
+            expect(controlsContainer.getAttribute('shown')).toBe(null);
+            expect(pauseSpy).not.toHaveBeenCalled();
+          });
+
+      it('ends when a second finger touches the video', () => {
+        UiUtils.pressFinger(controlsContainer);
+        jasmine.clock().tick(600);
+        expect(rate).toBe(2);
+
+        pointer(controlsContainer, 'pointerdown', 'touch',
+            {id: 3, isPrimary: false});
+        expect(rate).toBe(1);
+      });
+
+      it('ends when the browser cancels the finger', () => {
+        UiUtils.pressFinger(controlsContainer);
+        jasmine.clock().tick(600);
+        pointer(controlsContainer, 'pointercancel', 'touch', {buttons: 0});
+        expect(rate).toBe(1);
+      });
+
+      it('opens no menu when the finger of a hold is lifted', async () => {
+        // Windows fires the 'contextmenu' of a long-press on release.
+        await ui.configure({customContextMenu: true});
+        const contextMenu = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-context-menu');
+        UiUtils.pressFinger(controlsContainer);
+        jasmine.clock().tick(600);
+        pointer(controlsContainer, 'pointerup', 'touch', {buttons: 0});
+        const event = new MouseEvent('contextmenu',
+            {'bubbles': true, 'cancelable': true});
+        controlsContainer.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+        expect(contextMenu.classList.contains('shaka-hidden')).toBe(true);
+      });
+
+      it('keeps the long-press of a finger from opening a menu', () => {
+        UiUtils.pressFinger(controlsContainer);
+        const event = new MouseEvent('contextmenu',
+            {'bubbles': true, 'cancelable': true});
+        controlsContainer.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
       });
     });
 
