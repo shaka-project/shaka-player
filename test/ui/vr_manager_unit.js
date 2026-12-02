@@ -244,6 +244,25 @@ describe('VRManager', () => {
       await shaka.test.Util.shortDelay();
     });
 
+    for (const type of ['click', 'mouseup', 'touchend']) {
+      it('asks again on a ' + type + ' after a refusal', async () => {
+        createVRManager();
+        expect(resolvePermissions.length).toBe(1);
+        resolvePermissions[0]('denied');
+        await shaka.test.Util.shortDelay();
+
+        container.dispatchEvent(new Event(type, {bubbles: true}));
+        expect(resolvePermissions.length).toBe(2);
+        resolvePermissions[1]('granted');
+        await shaka.test.Util.shortDelay();
+
+        dispatchOrientation(0, 0);
+        rotateSpy.calls.reset();
+        dispatchOrientation(2, 3);
+        expect(rotateSpy).toHaveBeenCalledTimes(1);
+      });
+    }
+
     it('listens once when the view is replaced', async () => {
       createVRManager();
       // A different projection replaces the view, which asks again.

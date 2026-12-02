@@ -372,6 +372,9 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       if (!element || (activeElement &&
           activeElement != this.videoContainer_.ownerDocument.body) ||
           shaka.ui.Controls.canTakeFocus_(element)) {
+        if (element && !this.videoContainer_.contains(activeElement)) {
+          this.leaveKeyboardNavigation_();
+        }
         return;
       }
       this.restoreFocus();
@@ -429,18 +432,29 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         this.videoContainer_, {childList: true});
 
     /** @private {?number} */
-    this.lastTouchEventTime_ = null;
-
-    /** @private {?number} */
     this.lastContainerTouchEventTime_ = null;
 
     /**
      * Set while a long-press is opening the custom context menu, so that the
-     * touchend which ends that same long-press does not immediately close the
-     * menu.  Reset on every touchstart and consumed by the next touchend.
+     * tap which ends that same long-press does not immediately close the
+     * menu.  Reset on every pointerdown and consumed by the next tap.
      * @private {boolean}
      */
     this.contextMenuOpenedByTouch_ = false;
+
+    /**
+     * The type of the last pointer pressed on the controls, to tell the clicks
+     * of a finger apart.  Cleared by a key press.
+     * @private {string}
+     */
+    this.lastPointerType_ = '';
+
+    /**
+     * Whether the controls were shown when the last pointer was pressed on
+     * them.  The press itself may show them before its click.
+     * @private {boolean}
+     */
+    this.wasOpaqueOnPointerDown_ = false;
 
     /** @private {!Array<!shaka.extern.IUIElement>} */
     this.elements_ = [];
@@ -786,22 +800,21 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     for (const element of noPropagationElements) {
       const cb = (event) => event.stopPropagation();
       this.eventManager_.listenMulti(element, ['click', 'dblclick'], cb);
-      if (navigator.maxTouchPoints > 0) {
-        const touchCb = (event) => {
-          if (!this.isOpaque()) {
-            return;
-          }
-          // Stopping the event keeps it from reaching onMouseMove_ on the
-          // video container, which is what restarts the hide timer after a
-          // touchmove stopped it.  Restart it here, or a drag that starts on
-          // a panel while the controls are hidden (for example the swipe
-          // that shows the Android status bar in fullscreen) leaves the
-          // controls on screen until the next tap.
-          this.onMouseMove_(event);
-          event.stopPropagation();
-        };
-        this.eventManager_.listen(element, 'touchend', touchCb);
-      }
+      this.eventManager_.listenMulti(element, ['pointerup', 'pointercancel'],
+          (event) => {
+            if (/** @type {!PointerEvent} */ (event).pointerType != 'touch' ||
+                !this.isOpaque()) {
+              return;
+            }
+            // Stopping the event keeps it from reaching onUserInput_ on the
+            // video container, which is what restarts the hide timer after a
+            // move of the finger stopped it.  Restart it here, or a drag that
+            // starts on a panel while the controls are hidden (for example the
+            // swipe that shows the Android status bar in fullscreen) leaves
+            // the controls on screen until the next tap.
+            this.onUserInput_();
+            event.stopPropagation();
+          });
     }
 
     if (this.mediaSession_) {
@@ -1690,25 +1703,55 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     // setEnabledShakaControls:
     this.videoContainer_.setAttribute('shaka-controls', 'true');
 
-    if (navigator.maxTouchPoints > 0) {
+    // Captured, so that a control that stops the propagation of the event
+    // cannot hide it.
+    const hasTouchEvents = 'ontouchstart' in window;
+    this.eventManager_.listen(this.controlsContainer_, 'pointerdown', (e) => {
+      const pointerType = /** @type {!PointerEvent} */ (e).pointerType;
+      this.lastPointerType_ = pointerType;
+      if (pointerType != 'touch' || !hasTouchEvents) {
+        this.wasOpaqueOnPointerDown_ = this.isOpaque();
+      }
+      // A fresh press starts a new gesture; forget any previous long-press
+      // that opened the context menu.
+      this.contextMenuOpenedByTouch_ = false;
+    }, {capture: true, passive: true});
+    if (hasTouchEvents) {
+      // The touchstart is the first event of a touch everywhere.  With the
+      // PointerEvents polyfill (iOS before 13), the pointer events of a tap
+      // only come after its touchend, when the controls may be showing
+      // already.
       this.eventManager_.listen(this.controlsContainer_, 'touchstart', () => {
-        // A fresh touch starts a new gesture; forget any previous long-press
-        // that opened the context menu.
-        this.contextMenuOpenedByTouch_ = false;
-      });
-      this.eventManager_.listen(this.controlsContainer_, 'contextmenu', () => {
-        // A long-press fires 'contextmenu' while the finger is still down.
-        // Remember it so the touchend that ends the press keeps the menu open
-        // (see onContainerTouch).
-        this.contextMenuOpenedByTouch_ = true;
-      });
-      this.eventManager_.listen(this.controlsContainer_, 'touchend', (e) => {
-        this.onContainerTouch(e);
-      });
+        this.wasOpaqueOnPointerDown_ = this.isOpaque();
+      }, {capture: true, passive: true});
     }
+    this.eventManager_.listen(this.controlsContainer_, 'contextmenu', () => {
+      // A long-press fires 'contextmenu' while the finger is still down.
+      // Remember it so the tap that ends the press keeps the menu open (see
+      // onContainerTap_).
+      if (this.lastPointerType_ == 'touch') {
+        this.contextMenuOpenedByTouch_ = true;
+      }
+    });
+
+    // A tap on the hidden controls only shows them: it does not press the
+    // control under the finger, even if the controls are already showing
+    // by the time of the click.
+    this.eventManager_.listen(this.controlsContainer_, 'click', (e) => {
+      if (this.lastPointerType_ == 'touch' && !this.wasOpaqueOnPointerDown_ &&
+          this.video_.duration) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.rememberTapOnHiddenControls_();
+      }
+    }, {capture: true});
 
     this.eventManager_.listen(this.controlsContainer_, 'click', () => {
-      this.onContainerClick();
+      if (this.lastPointerType_ == 'touch') {
+        this.onContainerTap_();
+      } else {
+        this.onContainerClick();
+      }
     });
 
     // Tooltips dismissed with Escape show again once the pointer or the focus
@@ -1717,13 +1760,15 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       this.controlsContainer_.classList.remove('shaka-tooltips-dismissed');
     };
     this.eventManager_.listen(
-        this.controlsContainer_, 'mouseover', showTooltips);
+        this.controlsContainer_, 'pointerover', showTooltips);
     this.eventManager_.listen(
         this.controlsContainer_, 'focusin', showTooltips);
 
     this.eventManager_.listen(this.controlsContainer_, 'dblclick', () => {
-      // Moving the view of VR content is not a double click on the video.
-      if (this.isPlayingVR() && this.vr_.isDoubleClickFromGesture()) {
+      // A double tap is handled by its taps.  Moving the view of VR content is
+      // not a double click on the video.
+      if (this.lastPointerType_ == 'touch' ||
+          (this.isPlayingVR() && this.vr_.isDoubleClickFromGesture())) {
         return;
       }
       if (this.config_.doubleClickForFullscreen &&
@@ -2092,23 +2137,30 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     /** @private {shaka.ui.HoldToSpeedUp} */
     this.holdToSpeedUp_ = new shaka.ui.HoldToSpeedUp(this);
 
-    this.eventManager_.listen(this.videoContainer_, 'mousemove', (e) => {
-      this.onMouseMove_(e);
+    this.eventManager_.listen(this.videoContainer_, 'pointermove', (e) => {
+      const isTouch = /** @type {!PointerEvent} */ (e).pointerType == 'touch';
+      this.onUserInput_(
+          /* mouseMoved= */ !isTouch, /* fingerMoving= */ isTouch);
     });
 
-    if (navigator.maxTouchPoints > 0) {
-      this.eventManager_.listenMulti(
-          this.videoContainer_, ['touchmove', 'touchend'], (e) => {
-            this.onMouseMove_(e);
-          }, {passive: true});
-    }
+    // The end of a touch.  The browser cancels the pointer of a finger that
+    // pans or zooms the page.
+    this.eventManager_.listenMulti(
+        this.videoContainer_, ['pointerup', 'pointercancel'], (e) => {
+          if (/** @type {!PointerEvent} */ (e).pointerType == 'touch') {
+            this.onUserInput_();
+          }
+        });
 
-    this.eventManager_.listen(this.videoContainer_, 'mouseleave', () => {
-      this.onMouseLeave_();
+    this.eventManager_.listen(this.videoContainer_, 'pointerleave', (e) => {
+      // A finger leaves when it is lifted.
+      if (/** @type {!PointerEvent} */ (e).pointerType != 'touch') {
+        this.onMouseLeave_();
+      }
     });
 
-    this.eventManager_.listen(this.videoContainer_, 'wheel', (e) => {
-      this.onMouseMove_(e);
+    this.eventManager_.listen(this.videoContainer_, 'wheel', () => {
+      this.onUserInput_();
     }, {passive: true});
 
     this.eventManager_.listen(this.castProxy_, 'caststatuschanged', () => {
@@ -2119,13 +2171,13 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       this.dispatchEvent(new shaka.util.FakeEvent('vrstatuschanged'));
     });
 
-    // Tab is not the only way to move the focus with the keyboard: TV remotes
-    // and spatial navigation use the arrow keys, and the UI itself moves the
-    // focus in response to keys, e.g. when a menu opens or closes.  Whenever
-    // a control gets the focus because of a key, show the focus ring and keep
-    // the controls visible.  :focus-visible is not used for this: it is not
-    // supported everywhere (e.g. Tizen 3), and a focus() call matches it when
-    // the user has not clicked yet.
+    // Whenever a control gets the focus because of a key, show the focus ring
+    // and keep the controls visible: Tab, the arrow keys of TV remotes and
+    // spatial navigation, or the UI or the app moving the focus in response
+    // to a key, e.g. when a menu opens or closes.  A key that leaves the focus
+    // outside the player does not show them.  :focus-visible is not used for
+    // this: it is not supported everywhere (e.g. Tizen 3), and a focus() call
+    // matches it when the user has not clicked yet.
     this.eventManager_.listen(this.controlsContainer_, 'focusin', () => {
       if (this.lastInputWasKeyboard_ &&
           !this.controlsContainer_.classList.contains(
@@ -2139,11 +2191,12 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     // cannot hide it.
     this.eventManager_.listen(window, 'keydown', () => {
       this.lastInputWasKeyboard_ = true;
+      this.lastPointerType_ = '';
     }, {capture: true, passive: true});
     const onPointerInput = () => {
       this.lastInputWasKeyboard_ = false;
     };
-    this.eventManager_.listen(window, 'mousedown', onPointerInput,
+    this.eventManager_.listen(window, 'pointerdown', onPointerInput,
         {capture: true, passive: true});
     this.eventManager_.listen(window, 'touchstart', onPointerInput,
         {capture: true, passive: true});
@@ -2152,7 +2205,14 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     // the body, and the keyboard controls go with it.  See restoreFocus().
     this.eventManager_.listen(this.videoContainer_, 'focusout', (e) => {
       const event = /** @type {!FocusEvent} */ (e);
-      if (!event.relatedTarget && event.target != this.videoContainer_) {
+      const relatedTarget = /** @type {Node} */ (event.relatedTarget);
+      if (relatedTarget) {
+        // The keyboard moved the focus out of the player, so the controls no
+        // longer have to stay shown for it.
+        if (!this.videoContainer_.contains(relatedTarget)) {
+          this.leaveKeyboardNavigation_();
+        }
+      } else if (event.target != this.videoContainer_) {
         this.lostFocusElement_ = /** @type {Element} */ (event.target);
         this.lostFocusTimer_.tickAfter(/* seconds= */ 0);
       }
@@ -2222,34 +2282,22 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
 
   /**
+   * Shows the controls and the cursor for some user input, and hides them
+   * after some time without any.
    * Hiding the cursor when the mouse stops moving seems to be the only
    * decent UX in fullscreen mode.  Since we can't use pure CSS for that,
    * we use events both in and out of fullscreen mode.
-   * Showing the control bar when a key is pressed, and hiding it after some
-   * time.
-   * @param {!Event} event
+   *
+   * @param {boolean=} mouseMoved True if a mouse or a pen moved.
+   * @param {boolean=} fingerMoving True if a finger is moving: the controls
+   *   stay shown until it is lifted.
    * @private
    */
-  onMouseMove_(event) {
+  onUserInput_(mouseMoved = false, fingerMoving = false) {
     // Disable blue outline for focused elements for mouse navigation.
-    if (event.type == 'mousemove') {
+    if (mouseMoved) {
       this.controlsContainer_.classList.remove('shaka-keyboard-navigation');
       this.computeOpacity();
-    }
-    if (event.type == 'touchstart' || event.type == 'touchmove' ||
-        event.type == 'touchend' || event.type == 'keyup') {
-      this.lastTouchEventTime_ = Date.now();
-    } else if (this.lastTouchEventTime_ + 1000 < Date.now()) {
-      // It has been a while since the last touch event, this is probably a real
-      // mouse moving, so treat it like a mouse.
-      this.lastTouchEventTime_ = null;
-    }
-
-    // When there is a touch, we can get a 'mousemove' event after touch events.
-    // This should be treated as part of the touch, which has already been
-    // handled.
-    if (this.lastTouchEventTime_ && event.type == 'mousemove') {
-      return;
     }
 
     // Use the cursor specified in the CSS file.
@@ -2274,25 +2322,15 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     // Only applies while the cursor is over the video container.
     this.mouseStillTimer_.stop();
 
-    // Only start a timeout on 'touchend' or for 'mousemove' with no touch
-    // events.
-    if (event.type == 'touchend' ||
-        event.type == 'wheel' ||
-        event.type == 'keyup'|| !this.lastTouchEventTime_) {
+    if (!fingerMoving) {
       this.mouseStillTimer_.tickAfter(/* seconds= */ 3);
     }
   }
 
   /** @private */
   onMouseLeave_() {
-    // We sometimes get 'mouseout' events with touches.  Since we can never
-    // leave the video element when touching, ignore.
-    if (this.lastTouchEventTime_) {
-      return;
-    }
-
     // Stop the timer and invoke the callback now to hide the controls.  If we
-    // don't, the opacity style we set in onMouseMove_ will continue to override
+    // don't, the opacity style we set in onUserInput_ will continue to override
     // the opacity in CSS and force the controls to stay visible.
     this.mouseStillTimer_.tickNow();
   }
@@ -2371,6 +2409,20 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   }
 
   /**
+   * Hides the focus ring, and lets the controls hide again, once the focus
+   * has left the player.
+   *
+   * @private
+   */
+  leaveKeyboardNavigation_() {
+    if (this.controlsContainer_.classList.contains(
+        'shaka-keyboard-navigation')) {
+      this.controlsContainer_.classList.remove('shaka-keyboard-navigation');
+      this.computeOpacity();
+    }
+  }
+
+  /**
    * Recompute whether the controls should be shown or hidden.
    */
   computeOpacity() {
@@ -2413,58 +2465,60 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
    * interfering with future operations
    */
   resetLastTouchEventTime() {
-    this.lastTouchEventTime_ = null;
     this.lastContainerTouchEventTime_ = null;
   }
 
   /**
-   * @param {!Event} event
+   * Remembers a tap that showed the hidden controls, so that another tap
+   * right after it makes a double tap.
+   *
+   * @private
    */
-  onContainerTouch(event) {
-    if (!this.video_.duration) {
-      // Can't play yet.  Ignore.
-      return;
-    }
-
+  rememberTapOnHiddenControls_() {
     if (this.isPlayingVR() && this.vr_.isClickFromGesture()) {
       // The finger moved the view of VR content, so it did not tap the video,
       // and the next tap does not make a double tap with it.
       this.resetLastTouchEventTime();
-      if (event.cancelable) {
-        event.preventDefault();
-      }
+      return;
+    }
+    const hadTap = this.lastContainerTouchEventTime_ != null;
+    this.resetLastTouchEventTime();
+    if (!hadTap) {
+      this.lastContainerTouchEventTime_ = Date.now();
+    }
+  }
+
+  /**
+   * Manages a tap on the shown controls.  A drag of the finger is not a tap:
+   * it has no click.
+   *
+   * @private
+   */
+  onContainerTap_() {
+    if (!this.video_.duration) {
+      // Can't play yet, so this is a plain click.
+      this.onContainerClick();
+      return;
+    }
+
+    if (this.isPlayingVR() && this.vr_.isClickFromGesture()) {
+      // The finger stopped the view of VR content, so it did not tap the
+      // video, and the next tap does not make a double tap with it.
+      this.resetLastTouchEventTime();
       return;
     }
 
     if (this.contextMenuOpenedByTouch_ && this.anyContextMenusAreOpen()) {
-      // This touchend ends the long-press that just opened the context menu.
-      // Keep the menu open (matching desktop right-click behavior); a
-      // subsequent tap will close it through the normal path below.
+      // This tap ends the long-press that just opened the context menu.  Keep
+      // the menu open (matching desktop right-click behavior); a subsequent
+      // tap will close it through the normal path below.
       this.contextMenuOpenedByTouch_ = false;
-      if (event.cancelable) {
-        event.preventDefault();
-      }
       return;
     }
 
-    const hasLastContainerTouchEventTime =
-        this.lastContainerTouchEventTime_ != null;
-
-    if (this.isOpaque()) {
-      // The controls are showing.
-      this.onContainerClick(/* fromTouchEvent= */ true);
-    } else {
-      // The controls are hidden, so show them.
-      this.onMouseMove_(event);
-      this.resetLastTouchEventTime();
-    }
-    // Stop this event from becoming a click event.
-    if (event.cancelable) {
-      event.preventDefault();
-    }
-    if (!hasLastContainerTouchEventTime ||
-        this.lastContainerTouchEventTime_ != null) {
-      this.lastTouchEventTime_ = Date.now();
+    const hadTap = this.lastContainerTouchEventTime_ != null;
+    this.onContainerClick(/* fromTouchEvent= */ true);
+    if (!hadTap || this.lastContainerTouchEventTime_ != null) {
       this.lastContainerTouchEventTime_ = Date.now();
     }
   }
@@ -2610,7 +2664,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
     // Show the control panel if it is on focus or any button is pressed.
     if (isControlsFocused) {
-      this.onMouseMove_(event);
+      this.onUserInput_();
     }
 
     const shortcut = this.getShortcut_(event);
@@ -3262,13 +3316,6 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
     const anySettingsMenusAreOpen = this.anySettingsMenusAreOpen();
 
-    if (event.key == 'Tab') {
-      // Enable blue outline for focused elements for keyboard
-      // navigation.
-      this.controlsContainer_.classList.add('shaka-keyboard-navigation');
-      this.computeOpacity();
-    }
-
     // If escape key was pressed, close any open settings menus.
     if (event.key == 'Escape') {
       this.closeSettingsMenusAndRestoreFocus_();
@@ -3451,8 +3498,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
    * @export
    */
   showUI() {
-    const event = new Event('mousemove', {bubbles: false, cancelable: false});
-    this.onMouseMove_(event);
+    this.onUserInput_();
   }
 
   /**
@@ -3465,7 +3511,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     }
     this.hideUITimer_?.stop();
     // Stop the timer and invoke the callback now to hide the controls.  If we
-    // don't, the opacity style we set in onMouseMove_ will continue to override
+    // don't, the opacity style we set in onUserInput_ will continue to override
     // the opacity in CSS and force the controls to stay visible.
     this.mouseStillTimer_.tickNow();
   }

@@ -169,6 +169,38 @@ shaka.test.UiUtils = class {
   }
 
   /**
+   * Simulates a pointer event (e.g. 'pointerdown') on the given element.
+   *
+   * @param {EventTarget} target
+   * @param {string} name
+   * @param {string} pointerType 'mouse', 'pen' or 'touch'
+   */
+  static simulatePointerEvent(target, name, pointerType) {
+    // Like the browser, pointerenter and pointerleave do not bubble.
+    const bubbles = !name.endsWith('enter') && !name.endsWith('leave');
+    target.dispatchEvent(new PointerEvent(name, {
+      'pointerId': pointerType == 'touch' ? 2 : 1,
+      'pointerType': pointerType,
+      'isPrimary': true,
+      'bubbles': bubbles,
+      'cancelable': bubbles,
+    }));
+  }
+
+  /**
+   * Simulates a finger touching the given element: a touch 'pointerdown',
+   * followed by a 'touchstart' where the platform has touch events.
+   *
+   * @param {EventTarget} target
+   */
+  static pressFinger(target) {
+    shaka.test.UiUtils.simulatePointerEvent(target, 'pointerdown', 'touch');
+    if ('ontouchstart' in window) {
+      target.dispatchEvent(new Event('touchstart', {'bubbles': true}));
+    }
+  }
+
+  /**
    * Creates a muted, fixed size video element for testing.
    *
    * @return {!HTMLVideoElement}

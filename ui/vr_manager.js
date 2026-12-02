@@ -856,10 +856,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
       const isCurrentView = () => this.vrWebgl_ == vrWebgl;
       // See: https://dev.to/li/how-to-requestpermission-for-devicemotion-and-deviceorientation-events-in-ios-13-46g2
       if (typeof DeviceMotionEvent.requestPermission == 'function') {
-        const userGestureEvents = ['click', 'mouseup'];
-        if (navigator.maxTouchPoints > 0) {
-          userGestureEvents.push('touchend');
-        }
+        const userGestureEvents = ['click', 'mouseup', 'touchend'];
         const userGestureListener = () => {
           DeviceMotionEvent.requestPermission().then((newPermissionState) => {
             if (newPermissionState !== 'granted' ||
