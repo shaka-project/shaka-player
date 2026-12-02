@@ -36,7 +36,9 @@ describe('InterstitialConcurrentPresentation', () => {
     });
     onEvent = jasmine.createSpy('onEvent');
     onClick = jasmine.createSpy('onClick');
-    onEnd = jasmine.createSpy('onEnd');
+    // As the manager does, the layout is cleared once the presentation ends,
+    // which removes its assets.
+    onEnd = jasmine.createSpy('onEnd').and.callFake(() => renderer?.clear());
     presentation = null;
     renderer = null;
   });
@@ -164,11 +166,10 @@ describe('InterstitialConcurrentPresentation', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('removes its assets silently when released', () => {
+  it('stops silently when released', () => {
     start({startTime: 10, endTime: 20});
     presentation.release();
 
-    expect(container.childNodes.length).toBe(0);
     currentTime = 5;
     video.dispatchEvent(new Event('seeked'));
     jasmine.clock().tick(100);
@@ -198,6 +199,7 @@ describe('InterstitialConcurrentPresentation', () => {
           zDepth: 2,
           fit: LayoutRenderer.Fit.CONTAIN,
           volume: 0,
+          background: null,
         },
         {
           uri: 'about:blank',
@@ -208,9 +210,9 @@ describe('InterstitialConcurrentPresentation', () => {
           zDepth: 0,
           fit: LayoutRenderer.Fit.CONTAIN,
           volume: 0,
+          background: null,
         },
       ],
-      background: null,
     }]);
 
     const elements = /** @type {!Array<!HTMLElement>} */ (

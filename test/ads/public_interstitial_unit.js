@@ -103,8 +103,19 @@ describe('PublicInterstitial', () => {
           zDepth: 0,
           fit: LayoutRenderer.Fit.CONTAIN,
           volume: null,
+          background: null,
+        }, {
+          // The background, just below the asset.
+          uri: null,
+          mimeType: 'text/css',
+          viewport: {top: 0, right: 0, bottom: 0, left: 0},
+          width: 0,
+          height: 0,
+          zDepth: -0.5,
+          fit: LayoutRenderer.Fit.CONTAIN,
+          volume: null,
+          background: 'red',
         }],
-        background: 'red',
       }]);
     });
 
@@ -123,6 +134,7 @@ describe('PublicInterstitial', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       }]);
     });
 
@@ -134,14 +146,22 @@ describe('PublicInterstitial', () => {
       });
 
       expect(shaka.ads.Utils.isLinear(interstitial)).toBe(true);
-      expect(interstitial.layouts[0]).toEqual(jasmine.objectContaining({
+      const layout = interstitial.layouts[0];
+      expect(layout).toEqual(jasmine.objectContaining({
         linear: true,
         primary: {
           viewport: {top: 0, right: 50, bottom: 50, left: 0},
           zDepth: 0,
         },
+      }));
+      // The background is drawn over the primary video, below the media of
+      // the interstitial, which is its media asset.
+      expect(layout.assets[1]).toEqual(jasmine.objectContaining({
+        mimeType: 'text/css',
+        zDepth: 0.5,
         background: 'red',
       }));
+      expect(LayoutRenderer.getMediaAsset(layout)).toBe(layout.assets[0]);
     });
   });
 
