@@ -265,9 +265,11 @@ describe('VastInterstitialParser', () => {
             y: 80,
           },
         },
+        // A banner of 535x80 pixels of a 1920x1080 picture, centered across
+        // the bottom.
         layouts: [{
           linear: false,
-          area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+          area: shaka.ads.LayoutRenderer.Area.PICTURE,
           primary: {
             viewport: null,
             zDepth: 0,
@@ -275,14 +277,30 @@ describe('VastInterstitialParser', () => {
           assets: [{
             uri: 'test.png',
             mimeType: 'image/png',
-            viewport: null,
-            width: 535,
-            height: 80,
+            viewport: {
+              top: 82.59,
+              right: 36.07,
+              bottom: 10,
+              left: 36.07,
+            },
+            width: 0,
+            height: 0,
             zDepth: 1,
-            fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
-            volume: null,
+            fit: shaka.ads.LayoutRenderer.Fit.SCALE_DOWN,
+            volume: 0,
             background: null,
           }],
+        }],
+        layoutOptions: [{
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'test.png',
+              viewport: '82.59 36.07 10 36.07',
+              fit: 'scaleDown',
+            }],
+          },
         }],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({
@@ -302,6 +320,13 @@ describe('VastInterstitialParser', () => {
         }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
+
+      // The application is given the banner as its layout, which is not
+      // played in place of the content.
+      const adBreak = shaka.ads.PublicInterstitial.toAdBreak(interstitials[0]);
+      const ad = adBreak.ads[0];
+      expect(ad.uri).toBeNull();
+      expect(ad.layouts).toEqual(expectedInterstitial.layoutOptions);
     });
 
     describe('non-linear resource selection', () => {

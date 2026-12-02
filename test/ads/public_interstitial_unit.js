@@ -350,4 +350,112 @@ describe('PublicInterstitial', () => {
       expect(interstitial.layouts.length).toBe(1);
     });
   });
+
+  describe('toAdBreak', () => {
+    it('describes an interstitial as a break of a single ad', () => {
+      const tracking = [{type: 'impression', urls: ['impression']}];
+      const adBreak = PublicInterstitial.toAdBreak(
+          shaka.ads.Utils.createInterstitial({
+            id: 'ad',
+            groupId: 'break',
+            startTime: 5,
+            endTime: 15,
+            uri: 'ad.mp4',
+            mimeType: 'video/mp4',
+            isSkippable: true,
+            skipOffset: 3,
+            pre: true,
+            once: true,
+            timelineRange: true,
+            clickThroughUrl: 'click',
+            tracking,
+          }));
+
+      expect(adBreak).toEqual(jasmine.objectContaining({
+        id: 'break',
+        // A pre-roll.
+        startTime: 0,
+        endTime: 15,
+        once: true,
+        canJump: true,
+        timelineRange: true,
+        resumeOffset: null,
+        playoutLimit: null,
+      }));
+      expect(adBreak.ads.length).toBe(1);
+      expect(adBreak.ads[0]).toEqual(jasmine.objectContaining({
+        id: 'ad',
+        uri: 'ad.mp4',
+        mimeType: 'video/mp4',
+        duration: undefined,
+        skipOffset: 3,
+        clickThroughUrl: 'click',
+        tracking,
+        layouts: undefined,
+      }));
+    });
+
+    it('gives back the layouts of an ad break', () => {
+      const layouts = [{
+        type: 'cornerOverlay',
+        layout: {
+          assets: [{
+            type: 'image/png',
+            uri: 'corner.png',
+            viewport: '0 50 50 0',
+          }],
+        },
+      }];
+      const [interstitial] = PublicInterstitial.fromAdBreak({
+        id: 'break',
+        startTime: Infinity,
+        ads: [{
+          uri: 'linear.mp4',
+          mimeType: 'video/mp4',
+          duration: 12,
+          layouts,
+        }],
+      });
+
+      const adBreak = PublicInterstitial.toAdBreak(interstitial);
+      expect(adBreak.startTime).toBe(Infinity);
+      expect(adBreak.ads[0]).toEqual(jasmine.objectContaining({
+        // The linear default.
+        uri: 'linear.mp4',
+        mimeType: 'video/mp4',
+        duration: 12,
+        layouts,
+      }));
+      // Added again, it is the same interstitial.
+      expect(PublicInterstitial.fromAdBreak(adBreak)[0]).toEqual(
+          jasmine.objectContaining({
+            uri: null,
+            layouts: interstitial.layouts,
+            playoutLimit: 12,
+            resumeOffset: 12,
+          }));
+    });
+
+    it('leaves out the layouts of other formats', () => {
+      const adBreak = PublicInterstitial.toAdBreak(toInternal({
+        startTime: 10,
+        uri: 'overlay.png',
+        overlay: position(0, 0, 960, 540),
+      }));
+      expect(adBreak.ads[0].uri).toBe('overlay.png');
+      expect(adBreak.ads[0].layouts).toBeUndefined();
+    });
+
+    it('is added to the data of events with the interstitial', () => {
+      const interstitial = shaka.ads.Utils.createInterstitial({
+        id: 'ad',
+        uri: 'ad.mp4',
+      });
+      const data = PublicInterstitial.describe(
+          (new Map()).set('ad', null), interstitial);
+      expect(data.get('ad')).toBeNull();
+      expect(data.get('adBreak').ads[0].uri).toBe('ad.mp4');
+      expect(data.get('interstitial').uri).toBe('ad.mp4');
+    });
+  });
 });
