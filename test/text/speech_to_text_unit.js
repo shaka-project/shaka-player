@@ -194,7 +194,7 @@ describe('SpeechToText', () => {
     expect(firstCue.region).toEqual(jasmine.objectContaining({
       id: 'shaka-speech-to-text',
       width: 90,
-      height: 3,
+      height: 2,
       heightUnits: shaka.text.CueRegion.units.LINES,
       viewportAnchorX: 5,
       viewportAnchorY: 95,
@@ -212,6 +212,224 @@ describe('SpeechToText', () => {
     speechToText.disable();
     expect(container.textContent).toBe('');
     expect(speechToText.getTextTracks()[0].active).toBe(false);
+  });
+
+  describe('captions', () => {
+    /** @type {!MockSpeechRecognition} */
+    let recognition;
+    /** @type {!shaka.test.FakeTextDisplayer} */
+    let fakeDisplayer;
+    /** @type {string} */
+    let shown;
+    /** @type {!jasmine.Spy} */
+    let start;
+    const realSetTimeout = window.setTimeout;
+
+    /**
+     * Lets the result handlers and the translation finish.
+     * @return {!Promise}
+     */
+    function flush() {
+      return shaka.test.Util.shortDelay(realSetTimeout);
+    }
+
+    /** Ten seconds of continuous speech, without pauses. */
+    async function speakForTenSeconds() {
+      let transcript = '';
+      for (let i = 0; i < 20; i++) {
+        transcript += ' word';
+        recognition.simulateResult(transcript);
+        await flush(); // eslint-disable-line no-await-in-loop
+        jasmine.clock().tick(500);
+      }
+    }
+
+    beforeEach(async () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 0, 1));
+      shown = '';
+      fakeDisplayer = new shaka.test.FakeTextDisplayer();
+      fakeDisplayer.appendSpy.and.callFake((cues) => {
+        shown = cues[0].payload;
+      });
+      fakeDisplayer.removeSpy.and.callFake(() => {
+        shown = '';
+      });
+      speechToText.setTextDisplayer(fakeDisplayer);
+      recognition = mockRecognition();
+      start = spyOn(recognition, 'start').and.callThrough();
+      speechToText.enable(speechToText.getTextTracks()[0]);
+      video.dispatchEvent(new Event('play'));
+      await flush();
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    afterEach(() => {
+      jasmine.clock().uninstall();
+    });
+
+    it('clears the caption in a pause without restarting', async () => {
+      recognition.simulateResult('Good');
+      await flush();
+      jasmine.clock().tick(500);
+      recognition.simulateResult('Good morning');
+      await flush();
+      jasmine.clock().tick(500);
+      expect(shown).toBe('Good morning');
+
+      jasmine.clock().tick(250);
+      expect(shown).toBe('');
+      // A young session isn't restarted.
+      await flush();
+      expect(start).toHaveBeenCalledTimes(1);
+
+      // The next words start a new caption.
+      recognition.simulateResult('Good morning everyone');
+      await flush();
+      expect(shown).toBe('everyone');
+    });
+
+    it('ignores results that repeat the same words', async () => {
+      recognition.simulateResult('Good');
+      await flush();
+      for (let i = 0; i < 4; i++) {
+        jasmine.clock().tick(250);
+        recognition.simulateResult('Good');
+        await flush(); // eslint-disable-line no-await-in-loop
+      }
+      expect(shown).toBe('');
+    });
+
+    it('restarts an old remote session in a pause', async () => {
+      await speakForTenSeconds();
+      expect(start).toHaveBeenCalledTimes(1);
+      jasmine.clock().tick(250);
+      await flush();
+      expect(shown).toBe('');
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+
+    it('never restarts a local session', async () => {
+      const SpeechRecognition = /** @type {?} */ (window.SpeechRecognition);
+      SpeechRecognition.available = () => Promise.resolve('available');
+      SpeechRecognition.install = () => Promise.resolve(true);
+      config.processLocally = true;
+      speechToText.configure(config);
+      speechToText.disable();
+      speechToText.enable(speechToText.getTextTracks()[0]);
+      video.dispatchEvent(new Event('play'));
+      await flush();
+      expect(recognition.processLocally).toBe(true);
+      start.calls.reset();
+
+      await speakForTenSeconds();
+      jasmine.clock().tick(250);
+      await flush();
+      expect(shown).toBe('');
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('starts a new caption after a finalized phrase', async () => {
+      recognition.simulateResults([['Good morning', true]]);
+      await flush();
+      expect(shown).toBe('Good morning');
+      recognition.simulateResults([['Good morning', true], [' how', false]]);
+      await flush();
+      expect(shown).toBe('how');
+    });
+  });
+
+  describe('SpeechCaptionSegmenter', () => {
+    /** @type {!shaka.text.SpeechCaptionSegmenter} */
+    let segmenter;
+
+    beforeEach(() => {
+      segmenter = new shaka.text.SpeechCaptionSegmenter();
+    });
+
+    /**
+     * @param {!Array<!Array<?>>} results
+     * @return {?{text: string, isNew: boolean}}
+     */
+    function update(results) {
+      const list = results.map(([transcript, isFinal]) => {
+        return Object.assign([{transcript}], {isFinal});
+      });
+      return segmenter.update(/** @type {?} */ (list));
+    }
+
+    it('returns null when the words do not change', () => {
+      expect(update([['Hello world', false]]))
+          .toEqual({text: 'Hello world', isNew: true});
+      expect(update([['Hello  world ', false]])).toBeNull();
+      expect(update([['Hello world again', false]]))
+          .toEqual({text: 'Hello world again', isNew: false});
+    });
+
+    it('rolls up captions longer than two lines of 42 columns', () => {
+      const words = [];
+      for (let i = 0; i < 20; i++) {
+        words.push('word' + i);
+      }
+      // The first line fits words 0-6, the second one words 7-12.
+      const say = (count) => update([[words.slice(0, count).join(' '), false]]);
+      expect(say(13))
+          .toEqual({text: words.slice(0, 13).join(' '), isNew: true});
+      // A third line pushes the first one out of the same caption.
+      expect(say(14))
+          .toEqual({text: words.slice(7, 14).join(' '), isNew: false});
+      expect(say(20)).toEqual({text: words.slice(13).join(' '), isNew: false});
+    });
+
+    it('counts CJK characters as two columns', () => {
+      const text = '天'.repeat(50);
+      // 21 characters fill a line.
+      expect(update([[text, false]]))
+          .toEqual({text: '天'.repeat(29), isNew: true});
+      segmenter.endCaption();
+      expect(update([[text + '天'.repeat(42) + ' ok', false]]))
+          .toEqual({text: '天'.repeat(21) + 'ok', isNew: true});
+    });
+
+    it('breaks captions into lines of 42 columns', () => {
+      const word = 'abcdefgh';
+      // Four words take 35 columns, five would take 44.
+      expect(shaka.text.SpeechCaptionSegmenter.format(
+          Array(8).fill(word).join(' ')))
+          .toBe(Array(4).fill(word).join(' ') + '\n' +
+              Array(4).fill(word).join(' '));
+      // Only the last two lines are kept.
+      expect(shaka.text.SpeechCaptionSegmenter.format(
+          Array(9).fill(word).join(' ') + ' end'))
+          .toBe(Array(4).fill(word).join(' ') + '\n' + word + ' end');
+      expect(shaka.text.SpeechCaptionSegmenter.format('Short text'))
+          .toBe('Short text');
+      expect(shaka.text.SpeechCaptionSegmenter.format('天'.repeat(30)))
+          .toBe('天'.repeat(21) + '\n' + '天'.repeat(9));
+    });
+
+    it('joins CJK characters without spaces', () => {
+      const words = shaka.text.SpeechCaptionSegmenter.split('東京 Tokyo です');
+      expect(words).toEqual(['東', '京', 'Tokyo', 'で', 'す']);
+      expect(shaka.text.SpeechCaptionSegmenter.join(words))
+          .toBe('東京Tokyoです');
+    });
+
+    it('starts a new caption after a finalized phrase', () => {
+      expect(update([['Good morning', true]]))
+          .toEqual({text: 'Good morning', isNew: true});
+      expect(update([['Good morning', true], [' how', false]]))
+          .toEqual({text: 'how', isNew: true});
+      expect(update([['Good morning', true], [' how are', false]]))
+          .toEqual({text: 'how are', isNew: false});
+    });
+
+    it('starts a new caption after endCaption()', () => {
+      update([['Good morning', false]]);
+      segmenter.endCaption();
+      expect(update([['Good morning everyone', false]]))
+          .toEqual({text: 'everyone', isNew: true});
+    });
   });
 });
 
@@ -267,10 +485,20 @@ class MockSpeechRecognition {
    * @param {string} transcript
    */
   simulateResult(transcript) {
+    this.simulateResults([[transcript, false]]);
+  }
+
+  /**
+   * @param {!Array<!Array<?>>} results The transcript and whether it is final,
+   *   for every result of the session.
+   */
+  simulateResults(results) {
     const event = new Event('result');
     Object.assign(event, {
       resultIndex: 0,
-      results: [[{transcript, confidence: 0.95}]],
+      results: results.map(([transcript, isFinal]) => {
+        return Object.assign([{transcript, confidence: 0.95}], {isFinal});
+      }),
     });
     this.dispatchEvent(event);
   }
