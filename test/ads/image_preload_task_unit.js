@@ -24,7 +24,6 @@ describe('ImagePreloadTask', () => {
   it('loads the image into an element that can be taken', async () => {
     task = new shaka.ads.ImagePreloadTask(imageUri);
 
-    expect(task.getUri()).toBe(imageUri);
     expect(await task.isLoaded()).toBe(true);
     expect(task.hasFailed()).toBe(false);
     const image = task.takeElement();

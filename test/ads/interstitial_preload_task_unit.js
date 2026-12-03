@@ -90,7 +90,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     const preloadManager = createFakePreloadManager();
     const player = createFakePlayer(Promise.resolve(preloadManager));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     await shaka.test.Util.shortDelay();
 
@@ -108,7 +109,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
 
     const player = createFakePlayer(Promise.reject(error));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     await shaka.test.Util.shortDelay();
 
@@ -119,7 +121,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
   it('ignores non-shaka errors', async () => {
     const player = createFakePlayer(Promise.reject(new Error('boom')));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     await shaka.test.Util.shortDelay();
 
@@ -131,7 +134,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     const preloadManager = createFakePreloadManager();
     const player = createFakePlayer(Promise.resolve(preloadManager));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     await shaka.test.Util.shortDelay();
 
@@ -150,7 +154,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     const preloadManager = createFakePreloadManager();
     const player = createFakePlayer(preloadPromise);
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     task.release();
 
@@ -166,7 +171,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     const preloadManager = createFakePreloadManager();
     const player = createFakePlayer(Promise.resolve(preloadManager));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial);
 
     await shaka.test.Util.shortDelay();
 
@@ -180,11 +186,85 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     const preloadManager = createFakePreloadManager();
     const player = createFakePlayer(Promise.resolve(preloadManager));
 
-    task = new shaka.ads.InterstitialPreloadTask(player, fakeInterstitial2);
+    task = new shaka.ads.InterstitialPreloadTask(
+        () => player, fakeInterstitial2);
 
     await shaka.test.Util.shortDelay();
 
     expect(player.preload).toHaveBeenCalledWith(
         fakeUri, null, undefined);
+  });
+
+  describe('with images', () => {
+    // A 1x1 PNG image.
+    const imageUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' +
+        'CAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const brokenUri = 'data:image/png;base64,AAAA';
+
+    /** @type {!Array<string>} */
+    let preloadedUris;
+
+    /**
+     * @param {!Object} fields
+     * @return {!shaka.extern.AdInterstitial}
+     */
+    function interstitial(fields) {
+      return /** @type {!shaka.extern.AdInterstitial} */ (
+        Object.assign({}, fakeInterstitial, fields));
+    }
+
+    beforeEach(() => {
+      preloadedUris = [];
+      const ImagePreloadTask = shaka.ads.ImagePreloadTask;
+      spyOn(shaka.ads, 'ImagePreloadTask').and.callFake((uri) => {
+        preloadedUris.push(uri);
+        return new ImagePreloadTask(uri);
+      });
+    });
+
+    it('preloads an image instead of media', async () => {
+      const getPlayer = jasmine.createSpy('getPlayer');
+      task = new shaka.ads.InterstitialPreloadTask(
+          shaka.test.Util.spyFunc(getPlayer), interstitial({
+            uri: imageUri,
+            mimeType: 'image/png',
+          }));
+
+      expect(getPlayer).not.toHaveBeenCalled();
+      expect(preloadedUris).toEqual([imageUri]);
+      expect(await task.getPresentedAds()).toBeNull();
+      const image = task.takeImage();
+      expect(image).not.toBeNull();
+      expect(image.src).toBe(imageUri);
+      // The element is taken only once.
+      expect(task.takeImage()).toBeNull();
+    });
+
+    it('does not give an image that failed to load', async () => {
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => createFakePlayer(Promise.resolve(null)),
+          interstitial({
+            uri: brokenUri,
+            mimeType: 'image/png',
+          }));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(task.takeImage()).toBeNull();
+    });
+
+    it('preloads the image of the background with the media', async () => {
+      const player = createFakePlayer(
+          Promise.resolve(createFakePreloadManager()));
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => player, interstitial({
+            background: 'center / cover url("' + imageUri + '")',
+          }));
+      await shaka.test.Util.shortDelay();
+
+      expect(preloadedUris).toEqual([imageUri]);
+      expect(player.preload).toHaveBeenCalled();
+      // The interstitial is not an image.
+      expect(task.takeImage()).toBeNull();
+    });
   });
 });
