@@ -8,7 +8,6 @@
 +../../lib/ads/client_side_ad_manager.js
 +../../lib/ads/dash_interstitial_parser.js
 +../../lib/ads/hls_interstitial_parser.js
-+../../lib/ads/image_preload_task.js
 +../../lib/ads/interstitial_ad.js
 +../../lib/ads/interstitial_ad_manager.js
 +../../lib/ads/interstitial_ad_session.js

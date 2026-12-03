@@ -3721,18 +3721,10 @@ describe('Interstitial Ad manager', () => {
     const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg"/>');
 
-    /** @type {!Array<string>} */
-    let preloadedUris;
     /** @type {!jasmine.Spy} */
     let createElement;
 
     beforeEach(() => {
-      preloadedUris = [];
-      const ImagePreloadTask = shaka.ads.ImagePreloadTask;
-      spyOn(shaka.ads, 'ImagePreloadTask').and.callFake((uri) => {
-        preloadedUris.push(uri);
-        return new ImagePreloadTask(uri);
-      });
       createElement = spyOn(document, 'createElement').and.callThrough();
       // Playback is in the window of the interstitial.
       Object.defineProperty(video, 'currentTime', {
@@ -3750,6 +3742,11 @@ describe('Interstitial Ad manager', () => {
       return createElement.calls.all()
           .filter((call) => call.args[0] == 'img')
           .map((call) => call.returnValue);
+    }
+
+    /** @return {!Array<?string>} The URIs of the image elements created. */
+    function preloadedUris() {
+      return createdImages().map((image) => image.getAttribute('src'));
     }
 
     /**
@@ -3787,7 +3784,7 @@ describe('Interstitial Ad manager', () => {
             background: 'url("' + backgroundUri + '")',
           })]);
 
-          expect(preloadedUris).toEqual([backgroundUri, imageUri]);
+          expect(preloadedUris()).toEqual([backgroundUri, imageUri]);
           // Nothing is added to the document to preload them.
           expect(document.head.querySelector('link[rel="preload"]'))
               .toBeNull();
@@ -3815,7 +3812,7 @@ describe('Interstitial Ad manager', () => {
         mimeType: 'video/mp4',
       })]);
 
-      expect(preloadedUris).toEqual([]);
+      expect(preloadedUris()).toEqual([]);
     });
   });
 });

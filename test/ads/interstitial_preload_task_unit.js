@@ -201,8 +201,8 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
         'CAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
     const brokenUri = 'data:image/png;base64,AAAA';
 
-    /** @type {!Array<string>} */
-    let preloadedUris;
+    /** @type {!jasmine.Spy} */
+    let createElement;
 
     /**
      * @param {!Object} fields
@@ -213,13 +213,31 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
         Object.assign({}, fakeInterstitial, fields));
     }
 
-    beforeEach(() => {
-      preloadedUris = [];
-      const ImagePreloadTask = shaka.ads.ImagePreloadTask;
-      spyOn(shaka.ads, 'ImagePreloadTask').and.callFake((uri) => {
-        preloadedUris.push(uri);
-        return new ImagePreloadTask(uri);
+    /** @return {!Array<!HTMLImageElement>} The image elements created. */
+    function createdImages() {
+      return createElement.calls.all()
+          .filter((call) => call.args[0] == 'img')
+          .map((call) => call.returnValue);
+    }
+
+    /** @return {!Array<?string>} The URIs of the image elements created. */
+    function preloadedUris() {
+      return createdImages().map((image) => image.getAttribute('src'));
+    }
+
+    /**
+     * @param {!HTMLImageElement} image
+     * @return {!Promise}
+     */
+    function loaded(image) {
+      return new Promise((resolve) => {
+        image.addEventListener('load', resolve);
+        image.addEventListener('error', resolve);
       });
+    }
+
+    beforeEach(() => {
+      createElement = spyOn(document, 'createElement').and.callThrough();
     });
 
     it('preloads an image instead of media', async () => {
@@ -231,11 +249,15 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
           }));
 
       expect(getPlayer).not.toHaveBeenCalled();
-      expect(preloadedUris).toEqual([imageUri]);
+      expect(preloadedUris()).toEqual([imageUri]);
       expect(await task.getPresentedAds()).toBeNull();
+      await loaded(createdImages()[0]);
       const image = task.takeImage();
-      expect(image).not.toBeNull();
-      expect(image.src).toBe(imageUri);
+      // The element the image was preloaded in, which is not in the document.
+      expect(image).toBe(createdImages()[0]);
+      expect(image.parentElement).toBeNull();
+      expect(image.complete).toBe(true);
+      expect(image.naturalWidth).toBe(1);
       // The element is taken only once.
       expect(task.takeImage()).toBeNull();
     });
@@ -247,9 +269,39 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
             uri: brokenUri,
             mimeType: 'image/png',
           }));
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await loaded(createdImages()[0]);
 
       expect(task.takeImage()).toBeNull();
+    });
+
+    it('stops loading the images when released', () => {
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => createFakePlayer(Promise.resolve(null)),
+          interstitial({
+            uri: imageUri,
+            mimeType: 'image/png',
+            background: 'url("' + imageUri + '")',
+          }));
+      const images = createdImages();
+      task.release();
+
+      expect(images.length).toBe(2);
+      expect(images.map((image) => image.hasAttribute('src')))
+          .toEqual([false, false]);
+      expect(task.takeImage()).toBeNull();
+    });
+
+    it('keeps a taken image when released', () => {
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => createFakePlayer(Promise.resolve(null)),
+          interstitial({
+            uri: imageUri,
+            mimeType: 'image/png',
+          }));
+      const image = task.takeImage();
+      task.release();
+
+      expect(image.getAttribute('src')).toBe(imageUri);
     });
 
     it('preloads the image of the background with the media', async () => {
@@ -261,7 +313,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
           }));
       await shaka.test.Util.shortDelay();
 
-      expect(preloadedUris).toEqual([imageUri]);
+      expect(preloadedUris()).toEqual([imageUri]);
       expect(player.preload).toHaveBeenCalled();
       // The interstitial is not an image.
       expect(task.takeImage()).toBeNull();
