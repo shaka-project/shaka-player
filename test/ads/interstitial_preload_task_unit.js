@@ -287,6 +287,28 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
       expect(task.takeImage(brokenUri)).toBeNull();
     });
 
+    it('is loadable when its images load', async () => {
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => createFakePlayer(Promise.resolve(null)),
+          interstitial({
+            uri: imageUri,
+            mimeType: 'image/png',
+          }));
+
+      expect(await task.isLoadable()).toBe(true);
+    });
+
+    it('is not loadable when an image fails to load', async () => {
+      task = new shaka.ads.InterstitialPreloadTask(
+          () => createFakePlayer(Promise.resolve(null)),
+          interstitial({
+            uri: brokenUri,
+            mimeType: 'image/png',
+          }));
+
+      expect(await task.isLoadable()).toBe(false);
+    });
+
     it('stops loading the images when released', () => {
       task = new shaka.ads.InterstitialPreloadTask(
           () => createFakePlayer(Promise.resolve(null)),
