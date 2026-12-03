@@ -2025,7 +2025,6 @@ shaka.extern.LiveSyncConfiguration;
 /**
  * @typedef {{
  *   enabled: boolean,
- *   maxTextLength: number,
  *   processLocally: boolean,
  *   languagesToTranslate: !Array<string>,
  * }}
@@ -2049,12 +2048,6 @@ shaka.extern.LiveSyncConfiguration;
  *   This feature is experimental and may not work properly.
  *   <br>
  *   Defaults to <code>false</code>.
- * @property {number} maxTextLength
- *   Indicates the limit of characters in the text rendered, ensuring that
- *   only complete words are included. If a word is cut at the limit, it is
- *   included in text rendered. Adds '...' at the start if truncation occurs.
- *   <br>
- *   Defaults to <code>140</code>.
  * @property {boolean} processLocally
  *   When set to true, indicates a requirement that the speech recognition
  *   process MUST be performed locally on the user’s device. If set to false,
