@@ -124,6 +124,9 @@ shaka.test.FakeStreamingEngine = class {
             () => activeText);
 
     /** @type {!jasmine.Spy} */
+    this.reloadTextStream = jasmine.createSpy('reloadTextStream');
+
+    /** @type {!jasmine.Spy} */
     this.unloadTextStream =
         jasmine.createSpy('unloadTextStream').and.callFake(() => {
           activeText = null;
@@ -337,6 +340,19 @@ shaka.test.FakeTrackElement = class {
       }
     });
   }
+
+  /** @return {string} */
+  get id() {
+    return this.track['id'];
+  }
+
+  /**
+   * The track's id reflects the element's id, as in browsers.
+   * @param {string} id
+   */
+  set id(id) {
+    this.track['id'] = id;
+  }
 };
 
 /**
@@ -500,6 +516,7 @@ shaka.test.FakeTextTrack = class {
     /** @type {!Array<TextTrackCue>} */
     const cues = [];
     (/** @type {?} */(this))['cues'] = cues;
+    (/** @type {?} */(this))['id'] = '';
 
     /** @type {!jasmine.Spy} */
     this.addCue = jasmine.createSpy('addCue').and.callFake((cue) => {
