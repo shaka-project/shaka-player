@@ -515,7 +515,7 @@ describe('Interstitial presentation signaling', () => {
   });
 
   describe('parsePresentationSignaling', () => {
-    /** @type {!shaka.extern.AdInterstitial} */
+    /** @type {!shaka.ads.Interstitial} */
     let interstitial;
 
     beforeEach(() => {

@@ -79,7 +79,7 @@ describe('DashInterstitialParser', () => {
           /* id= */ 'PREROLL');
 
       const interstitial = DashInterstitialParser.parseRegion(region);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'PREROLL',
         groupId: null,
@@ -116,7 +116,7 @@ describe('DashInterstitialParser', () => {
           /* startTime= */ 1, /* endTime= */ 2);
 
       const interstitial = DashInterstitialParser.parseRegion(region);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,

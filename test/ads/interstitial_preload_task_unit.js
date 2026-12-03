@@ -2,7 +2,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
   const fakeUri = 'https://example.com/ad.mp4';
   const fakeMimeType = 'video/mp4';
 
-  /** @type {!shaka.extern.AdInterstitial} */
+  /** @type {!shaka.ads.Interstitial} */
   const fakeInterstitial = {
     id: null,
     groupId: null,
@@ -29,7 +29,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     tracking: null,
   };
 
-  /** @type {!shaka.extern.AdInterstitial} */
+  /** @type {!shaka.ads.Interstitial} */
   const fakeInterstitial2 = {
     id: null,
     groupId: null,
@@ -206,10 +206,10 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
 
     /**
      * @param {!Object} fields
-     * @return {!shaka.extern.AdInterstitial}
+     * @return {!shaka.ads.Interstitial}
      */
     function interstitial(fields) {
-      return /** @type {!shaka.extern.AdInterstitial} */ (
+      return /** @type {!shaka.ads.Interstitial} */ (
         Object.assign({}, fakeInterstitial, fields));
     }
 
