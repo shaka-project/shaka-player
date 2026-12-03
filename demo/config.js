@@ -628,7 +628,8 @@ shakaDemo.Config = class {
         .addNumberInput_('Delay before auto playing next item',
             'queue.autoPlayNextDelay',
             /* canBeDecimal= */ true,
-            /* canBeZero= */ true);
+            /* canBeZero= */ true,
+            /* canBeUnset= */ true);
   }
 
   /** @private */

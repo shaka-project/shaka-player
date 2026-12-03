@@ -907,11 +907,11 @@ shaka.extern.UITrackLabelCallback;
  *   Whether or not to show the next item of the queue, with a countdown and
  *   buttons to cancel it or to play it right away, while the queue waits
  *   <code>queue.autoPlayNextDelay</code> seconds to play it.  While it is
- *   enabled, the UI sets that delay to 10 seconds whenever it is
- *   <code>0</code>, its default.  To change the length of the countdown, set
- *   <code>queue.autoPlayNextDelay</code> on the player to any other value,
- *   which the UI keeps.  To play the next item without a countdown, disable
- *   this option.
+ *   enabled and that player configuration is unset (<code>NaN</code>, its
+ *   default), the UI modifies the player configuration to set it to 10.  A
+ *   delay set explicitly in the player configuration always takes
+ *   precedence: set it to change the length of the countdown, or to
+ *   <code>0</code> to play the next item without a countdown.
  *   <br>
  *   Defaults to <code>true</code> except on Chromecast, whose default value
  *   is <code>false</code>.

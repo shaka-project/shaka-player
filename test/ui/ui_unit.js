@@ -1613,8 +1613,8 @@ describe('UI', () => {
         ui.configure('showUpNext', false);
         expect(videoContainer.getElementsByClassName('shaka-up-next').length)
             .toBe(0);
-        // The queue advances immediately again.
-        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
+        // Unset again, so the queue advances immediately.
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBeNaN();
       });
 
       it('gives 10 seconds to cancel', () => {
@@ -1631,6 +1631,14 @@ describe('UI', () => {
 
         ui.configure('showUpNext', false);
         expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(3);
+      });
+
+      it('keeps a delay of 0 set by the app', () => {
+        player.configure('queue.autoPlayNextDelay', 0);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
+
+        player.configure('queue.autoPlayNext', false);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
       });
     });
 

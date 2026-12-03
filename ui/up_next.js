@@ -206,12 +206,13 @@ shaka.ui.UpNext = class extends shaka.ui.Element {
   /** @override */
   release() {
     this.hide_();
-    // Unless the app changed it, advance immediately again, as without the
-    // UI.  Stop listening first, or the change would be undone.
+    // Unless the app changed it, unset it again, so that the queue advances
+    // immediately, as without the UI.  Stop listening first, or the change
+    // would be undone.
     this.eventManager.removeAll();
     const UpNext = shaka.ui.UpNext;
     if (this.setDelay_ && this.getDelay_() == UpNext.DEFAULT_DELAY_) {
-      this.player.configure('queue.autoPlayNextDelay', 0);
+      this.player.configure('queue.autoPlayNextDelay', NaN);
     }
     this.countdownTimer_.stop();
     this.countdownTimer_ = null;
@@ -249,13 +250,13 @@ shaka.ui.UpNext = class extends shaka.ui.Element {
   }
 
   /**
-   * Sets queue.autoPlayNextDelay to the default of the UI while it is 0.
-   * Apps keep any other value.
+   * Sets queue.autoPlayNextDelay to the default of the UI while it is unset
+   * (NaN).  Apps keep any value they set, 0 included.
    *
    * @private
    */
   applyDefaultDelay_() {
-    if (this.getDelay_() == 0) {
+    if (isNaN(this.getDelay_())) {
       this.setDelay_ = true;
       this.player.configure(
           'queue.autoPlayNextDelay', shaka.ui.UpNext.DEFAULT_DELAY_);

@@ -3663,9 +3663,16 @@ shaka.extern.PlayerConfiguration;
  *   also cancels it.  It does not apply when the current item is repeated.
  *   If the value is 0, the queue advances immediately.
  *   <br>
- *   Defaults to <code>0</code>.  While its <code>showUpNext</code> option is
- *   enabled, the UI sets it to 10 when it is <code>0</code>, and keeps any
- *   other value.
+ *   Defaults to <code>NaN</code>, which means a default delay that depends on
+ *   the <code>showUpNext</code> option of the UI configuration:
+ *   <ul>
+ *     <li>If <code>showUpNext</code> is <code>true</code>, the UI modifies the
+ *       player configuration to set a default delay of 10.</li>
+ *     <li>If <code>showUpNext</code> is <code>false</code>, or the UI is not
+ *       used, the default delay is 0.</li>
+ *     <li>A delay set explicitly in the player configuration, 0 included,
+ *       always takes precedence.</li>
+ *   </ul>
  * @exportDoc
  */
 shaka.extern.QueueConfiguration;
