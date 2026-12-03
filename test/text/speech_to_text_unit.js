@@ -213,6 +213,60 @@ describe('SpeechToText', () => {
     expect(container.textContent).toBe('');
     expect(speechToText.getTextTracks()[0].active).toBe(false);
   });
+
+  describe('when the recognition service is unreachable', () => {
+    /** @type {!MockSpeechRecognition} */
+    let recognition;
+
+    beforeEach(async () => {
+      recognition = mockRecognition();
+      speechToText.enable(speechToText.getTextTracks()[0]);
+      video.dispatchEvent(new Event('play'));
+      await shaka.test.Util.shortDelay();
+    });
+
+    /** Fails with 'network' and restarts, as the retry timer would. */
+    async function failAndRetry() {
+      recognition.simulateError('network');
+      video.dispatchEvent(new Event('play'));
+      await shaka.test.Util.shortDelay();
+    }
+
+    // Opera exposes the API, but every session fails with 'network'.
+    it('withdraws the tracks after repeated network errors', async () => {
+      const onTextChanged = jasmine.createSpy('onTextChanged');
+      player.addEventListener('textchanged', shaka.test.Util.spyFunc(
+          onTextChanged));
+      const start = spyOn(recognition, 'start').and.callThrough();
+
+      await failAndRetry();
+      await failAndRetry();
+      expect(speechToText.getTextTracks().length).toBe(1);
+      expect(onTextChanged).not.toHaveBeenCalled();
+
+      recognition.simulateError('network');
+      expect(speechToText.getTextTracks()).toEqual([]);
+      expect(speechToText.isEnabled()).toBe(false);
+      // The player dispatches 'textchanged' asynchronously.
+      await shaka.test.Util.shortDelay();
+      expect(onTextChanged).toHaveBeenCalled();
+
+      start.calls.reset();
+      video.dispatchEvent(new Event('play'));
+      await shaka.test.Util.shortDelay();
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('keeps the tracks when a result arrives between errors', async () => {
+      await failAndRetry();
+      await failAndRetry();
+      recognition.simulateResult('Good');
+      await shaka.test.Util.shortDelay();
+      await failAndRetry();
+      expect(speechToText.getTextTracks().length).toBe(1);
+      expect(speechToText.isEnabled()).toBe(true);
+    });
+  });
 });
 
 /**
@@ -261,6 +315,15 @@ class MockSpeechRecognition {
       this.onend();
     }
     this.eventTarget_.dispatchEvent(new Event('end'));
+  }
+
+  /**
+   * @param {string} error
+   */
+  simulateError(error) {
+    const event = new Event('error');
+    Object.assign(event, {error, message: ''});
+    this.dispatchEvent(event);
   }
 
   /**
