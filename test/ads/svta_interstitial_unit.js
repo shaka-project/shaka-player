@@ -41,7 +41,7 @@ describe('SVTA interstitial playback', () => {
         shaka.test.Util.spyFunc(onEvent), undefined,
         (...args) => tracker.create(...args));
     const config = shaka.util.PlayerConfiguration.createDefault().ads;
-    config.supportsMultipleMediaElements = false;
+    config.maxConcurrentMediaElements = 1;
     config.allowStartInMiddleOfInterstitial = false;
     config.interstitialCooldown = 60;
     manager.configure(config);

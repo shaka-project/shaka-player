@@ -62,7 +62,7 @@ describe('Interstitial Ad manager', () => {
     const config = shaka.util.PlayerConfiguration.createDefault().ads;
     // We always support multiple video elements so that we can properly
     // control timing in unit tests.
-    config.supportsMultipleMediaElements = true;
+    config.maxConcurrentMediaElements = 4;
     interstitialAdManager.configure(config);
   });
 
@@ -3383,7 +3383,7 @@ describe('Interstitial Ad manager', () => {
       const config = shaka.util.PlayerConfiguration.createDefault().ads;
       // We always support multiple video elements so that we can properly
       // control timing in unit tests.
-      config.supportsMultipleMediaElements = true;
+      config.maxConcurrentMediaElements = 4;
       config.interstitialCooldown = cooldown;
       interstitialAdManager.configure(config);
     }
@@ -3802,6 +3802,10 @@ describe('Interstitial Ad manager', () => {
     };
 
     it('presents the option of the slot that fits', async () => {
+      // A video besides the one of the primary content.
+      const config = shaka.util.PlayerConfiguration.createDefault().ads;
+      config.maxConcurrentMediaElements = 2;
+      interstitialAdManager.configure(config);
       const twoBars = {
         type: 'squeezebackLShape',
         layout: {
@@ -4114,6 +4118,10 @@ describe('Interstitial Ad manager', () => {
     });
 
     it('skips a slot without an option that fits or media', async () => {
+      // A video besides the one of the primary content.
+      const config = shaka.util.PlayerConfiguration.createDefault().ads;
+      config.maxConcurrentMediaElements = 2;
+      interstitialAdManager.configure(config);
       const twoBars = {
         type: 'squeezebackLShape',
         layout: {
