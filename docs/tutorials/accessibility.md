@@ -27,7 +27,7 @@ By default, this config is **true**, meaning the player will always attempt to p
 
 
 ## Speech to text
-The **Speech-to-Text module** enables real-time transcription of audio streams within a player environment. It leverages the [Web Audio API][] and the [Speech Recognition API] to convert spoken content into text, with optional integration of the [Translator API][] for multilingual support. This feature enhances accessibility and user experience by providing on-screen captions or translated text dynamically.
+The **Speech-to-Text module** enables real-time transcription of audio streams within a player environment. It captures the audio of the media element and uses the [Speech Recognition API][] to convert spoken content into text, with optional integration of the [Translator API][] for multilingual support. This feature enhances accessibility and user experience by providing on-screen captions or translated text dynamically.
 
 ### Requirements
 
@@ -40,7 +40,15 @@ The **Speech-to-Text module** enables real-time transcription of audio streams w
  - [Translator API][].
 
 ### How it Works
-Using the **Web Audio API**, the audio track is passed to the Speech Recognition module, which returns the spoken text in real time.
+The audio of the media element is captured with [captureStream()][] and passed to the Speech Recognition module, which returns the spoken text in real time. The capture copies the audio, so it works even when the media element is muted, and it doesn't change what the user hears.
+
+Browsers don't capture protected (EME) media, so for it the audio is captured with the [Web Audio API][] instead. Then:
+
+- The audio of the media element plays through Web Audio from then on.
+- No text is recognized while the media element is muted.
+- It might work with software DRM, but it will never work with hardware DRM.
+
+Media from another origin needs CORS to be captured.
 
 There are two possible behaviors, depending on the configuration:
 
@@ -75,6 +83,7 @@ The browser must support the [Translator API][]. If it does not, translation tra
 The translation module must support both the input and output languages. If it does not, no translated text will be shown.
 
 
+[captureStream()]: https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/captureStream
 [Web Audio API]: https://webaudio.github.io/web-audio-api/
 [Speech Recognition API]: https://webaudio.github.io/web-speech-api/
 [Translator API]: https://webmachinelearning.github.io/translation-api/

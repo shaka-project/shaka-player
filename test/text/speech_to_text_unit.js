@@ -67,9 +67,17 @@ describe('SpeechToText', () => {
 
   /** @return {!MockSpeechRecognition} */
   function mockRecognition() {
-    spyOn(player, 'getAudioTracks').and.returnValue([]);
     spyOn(Object.getPrototypeOf(speechToText), 'getAudioTrackFromMediaElement_')
         .and.returnValue(/** @type {?} */ ({}));
+    return mockRecognitionOnly();
+  }
+
+  /**
+   * Mocks recognition, but not the capture of the audio.
+   * @return {!MockSpeechRecognition}
+   */
+  function mockRecognitionOnly() {
+    spyOn(player, 'getAudioTracks').and.returnValue([]);
     const recognition = new MockSpeechRecognition();
     spyOn(window, 'SpeechRecognition').and.returnValue(recognition);
     return recognition;
@@ -213,6 +221,113 @@ describe('SpeechToText', () => {
     expect(container.textContent).toBe('');
     expect(speechToText.getTextTracks()[0].active).toBe(false);
   });
+
+  describe('audio capture', () => {
+    /** @type {!MockSpeechRecognition} */
+    let recognition;
+    /** @type {!jasmine.Spy} */
+    let start;
+    /** @type {!jasmine.Spy} */
+    let captureStream;
+    /** @type {!jasmine.Spy} */
+    let audioContext;
+    /** @type {!jasmine.Spy} */
+    let resume;
+
+    beforeEach(() => {
+      recognition = mockRecognitionOnly();
+      start = spyOn(recognition, 'start');
+      captureStream = jasmine.createSpy('captureStream');
+      video.captureStream = shaka.test.Util.spyFunc(captureStream);
+      resume = jasmine.createSpy('resume').and.resolveTo();
+      const webAudioTrack = new FakeTrack('audio');
+      const fakeContext = {
+        destination: {},
+        createMediaElementSource: () => ({connect: () => {}}),
+        createMediaStreamDestination: () => ({
+          stream: {getAudioTracks: () => [webAudioTrack]},
+        }),
+        resume: shaka.test.Util.spyFunc(resume),
+      };
+      audioContext = spyOn(window, 'AudioContext').and.returnValue(
+          /** @type {?} */ (fakeContext));
+    });
+
+    afterEach(() => {
+      delete video.captureStream;
+    });
+
+    async function enableAndPlay() {
+      speechToText.enable(speechToText.getTextTracks()[0]);
+      video.dispatchEvent(new Event('play'));
+      await shaka.test.Util.shortDelay();
+    }
+
+    it('copies the audio of the element', async () => {
+      const stream = new FakeStream([new FakeTrack('audio'),
+        new FakeTrack('audio'), new FakeTrack('video')]);
+      captureStream.and.returnValue(stream);
+      await enableAndPlay();
+      const [audio, otherAudio, frames] = stream.tracks;
+      expect(start).toHaveBeenCalledWith(audio);
+      // Only the audio track that recognition uses is captured.
+      expect(otherAudio.stop).toHaveBeenCalled();
+      expect(frames.stop).toHaveBeenCalled();
+      expect(audio.stop).not.toHaveBeenCalled();
+      expect(audioContext).not.toHaveBeenCalled();
+
+      speechToText.disable();
+      expect(audio.stop).toHaveBeenCalled();
+    });
+
+    it('starts when the element gets audio', async () => {
+      const stream = new FakeStream([]);
+      captureStream.and.returnValue(stream);
+      await enableAndPlay();
+      expect(start).not.toHaveBeenCalled();
+
+      const later = new FakeStream([new FakeTrack('audio')]);
+      captureStream.and.returnValue(later);
+      stream.dispatchEvent(new Event('addtrack'));
+      await shaka.test.Util.shortDelay();
+      expect(start).toHaveBeenCalledWith(later.tracks[0]);
+    });
+
+    it('uses Web Audio for protected media', async () => {
+      captureStream.and.throwError(
+          new DOMException('EME', 'NotSupportedError'));
+      await enableAndPlay();
+      expect(audioContext).toHaveBeenCalled();
+      expect(start).toHaveBeenCalledWith(jasmine.any(FakeTrack));
+      expect(resume).toHaveBeenCalled();
+
+      // Turning the sound on lets a suspended context play the element.
+      resume.calls.reset();
+      video.dispatchEvent(new Event('volumechange'));
+      expect(resume).toHaveBeenCalled();
+    });
+
+    it('copies the audio of clear media after protected media', async () => {
+      captureStream.and.throwError(
+          new DOMException('EME', 'NotSupportedError'));
+      await enableAndPlay();
+      expect(audioContext).toHaveBeenCalledTimes(1);
+
+      const stream = new FakeStream([new FakeTrack('audio')]);
+      captureStream.and.returnValue(stream);
+      video.dispatchEvent(new Event('play'));
+      await shaka.test.Util.shortDelay();
+      expect(start).toHaveBeenCalledWith(stream.tracks[0]);
+      expect(audioContext).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not capture cross-origin media', async () => {
+      captureStream.and.throwError(new DOMException('CORS', 'SecurityError'));
+      await enableAndPlay();
+      expect(audioContext).not.toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+    });
+  });
 });
 
 /**
@@ -292,6 +407,59 @@ class MockSpeechRecognition {
   /**
    * @override
    */
+  dispatchEvent(event) {
+    return this.eventTarget_.dispatchEvent(event);
+  }
+}
+
+class FakeTrack {
+  /** @param {string} kind */
+  constructor(kind) {
+    /** @type {string} */
+    this.kind = kind;
+    /** @type {!jasmine.Spy} */
+    this.stop = jasmine.createSpy('stop');
+  }
+}
+
+/**
+ * @implements {EventTarget}
+ */
+class FakeStream {
+  /** @param {!Array<!FakeTrack>} tracks */
+  constructor(tracks) {
+    /** @type {!Array<!FakeTrack>} */
+    this.tracks = tracks;
+    /** @private {!EventTarget} */
+    this.eventTarget_ = document.createDocumentFragment();
+  }
+
+  /** @return {!Array<!FakeTrack>} */
+  getTracks() {
+    return this.tracks;
+  }
+
+  /** @return {!Array<!FakeTrack>} */
+  getAudioTracks() {
+    return this.tracks.filter((t) => t.kind == 'audio');
+  }
+
+  /** @return {!Array<!FakeTrack>} */
+  getVideoTracks() {
+    return this.tracks.filter((t) => t.kind == 'video');
+  }
+
+  /** @override */
+  addEventListener(type, listener) {
+    this.eventTarget_.addEventListener(type, listener);
+  }
+
+  /** @override */
+  removeEventListener(type, listener) {
+    this.eventTarget_.removeEventListener(type, listener);
+  }
+
+  /** @override */
   dispatchEvent(event) {
     return this.eventTarget_.dispatchEvent(event);
   }
