@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.3.7](https://github.com/shaka-project/shaka-player/compare/v5.3.6...v5.3.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* Add a polyfill for Element.closest() on old TVs ([#11109](https://github.com/shaka-project/shaka-player/issues/11109)) ([a0e33b3](https://github.com/shaka-project/shaka-player/commit/a0e33b3907afe9c5346b2a925694aa3fa7ea17c1))
+* Avoid downloading a prefetched segment twice in multi-period DASH live ([#11070](https://github.com/shaka-project/shaka-player/issues/11070)) ([5d94cc0](https://github.com/shaka-project/shaka-player/commit/5d94cc01aa6c1585e51c2747a6d3d0263795ba62))
+* **CEA:** Stop embedded captions when the text stream is unloaded ([#11105](https://github.com/shaka-project/shaka-player/issues/11105)) ([6cbcbd5](https://github.com/shaka-project/shaka-player/commit/6cbcbd59c2fe106841fa5399ae8ae36b43ad26a2))
+* Don't report audio-only src= content as video-only on Safari ([#11103](https://github.com/shaka-project/shaka-player/issues/11103)) ([18ace4f](https://github.com/shaka-project/shaka-player/commit/18ace4f428f8eeb3c0594df6587f4d86e2985f05))
+* Don't return a null iterator from an empty SegmentIndex ([#11024](https://github.com/shaka-project/shaka-player/issues/11024)) ([64e96ff](https://github.com/shaka-project/shaka-player/commit/64e96ffd06ce489715a52a7dc4b249866ea49b50)), closes [#11021](https://github.com/shaka-project/shaka-player/issues/11021)
+* Gap jump to a too close zone associated to the end ([#11079](https://github.com/shaka-project/shaka-player/issues/11079)) ([b84b236](https://github.com/shaka-project/shaka-player/commit/b84b236a786ab2e8e17773750bf9d6d8200e03ff))
+* **HLS:** Avoid a TypeError when a playlist fails to load after unload ([#11069](https://github.com/shaka-project/shaka-player/issues/11069)) ([8cb8a89](https://github.com/shaka-project/shaka-player/commit/8cb8a89061b56631bd935f133bc44744924fcf11))
+* **net:** Read BYOB chunks at offset zero to prevent corruption ([#11041](https://github.com/shaka-project/shaka-player/issues/11041)) ([006cf8e](https://github.com/shaka-project/shaka-player/commit/006cf8e8a0367951f88c6f0ee50ea59f7b4d3f3e)), closes [#11040](https://github.com/shaka-project/shaka-player/issues/11040)
+* Prefect re sync when multi period dash has overlap and unsync prefetch from streaming at value of 1 ([#11080](https://github.com/shaka-project/shaka-player/issues/11080)) ([b7c60f6](https://github.com/shaka-project/shaka-player/commit/b7c60f690a51f2ee40f89ddbd0141d016116fb0f))
+* Resume streaming after an MSE append failure with no other stream ([#11066](https://github.com/shaka-project/shaka-player/issues/11066)) ([b504621](https://github.com/shaka-project/shaka-player/commit/b5046216bdbd82322b8f6a0422e8627dcebcc3f1)), closes [#11047](https://github.com/shaka-project/shaka-player/issues/11047)
+* **Text:** Return a Promise from StubTextDisplayer.destroy() ([#11112](https://github.com/shaka-project/shaka-player/issues/11112)) ([b56cfcc](https://github.com/shaka-project/shaka-player/commit/b56cfcc43159ca0569aaeb3292cf40266dd77152))
+* **Transmuxer:** Don't transfer the cached init segment from the worker ([#11106](https://github.com/shaka-project/shaka-player/issues/11106)) ([32b7538](https://github.com/shaka-project/shaka-player/commit/32b753833fdaee0b0f556f8a0809a12c2d485536)), closes [#11100](https://github.com/shaka-project/shaka-player/issues/11100)
+* **UI:** Don't flicker the seek bar on ArrowUp/ArrowDown ([#11084](https://github.com/shaka-project/shaka-player/issues/11084)) ([cbd2a53](https://github.com/shaka-project/shaka-player/commit/cbd2a5362dcb65869e4d588518aea4eb76d96d36))
+* **UI:** Don't move the seek bar natively on a click while the controls are hidden ([#11088](https://github.com/shaka-project/shaka-player/issues/11088)) ([c46c5c4](https://github.com/shaka-project/shaka-player/commit/c46c5c47947daf0b5315d98b4f7989b72b78163d))
+* **UI:** Label the resolutions of VR content as spherical ([#11032](https://github.com/shaka-project/shaka-player/issues/11032)) ([4d6ff7f](https://github.com/shaka-project/shaka-player/commit/4d6ff7f7d5ab1eccf9774e657868a933af23baee))
+* **UI:** Mark the current ad cue points on the seek bar ([#11096](https://github.com/shaka-project/shaka-player/issues/11096)) ([476fa25](https://github.com/shaka-project/shaka-player/commit/476fa25ae18302b1eca7c26a1743366616321089))
+* **WebVTT:** Don't render WebVTT regions with the native text displayer ([#11087](https://github.com/shaka-project/shaka-player/issues/11087)) ([b99ec51](https://github.com/shaka-project/shaka-player/commit/b99ec51521218026d566278741dc3a114e9909a7))
+
 ## [5.3.6](https://github.com/shaka-project/shaka-player/compare/v5.3.5...v5.3.6) (2026-11-20)
 
 
