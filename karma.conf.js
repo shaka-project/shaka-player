@@ -944,8 +944,12 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
       const browser = getBrowser(params.id);
       const webDriverClient = getWebDriverClient(browser);
 
+      // There are no reference screenshots for Opera, so don't take any.
+      const isOpera = browser && browser.spec &&
+          String(browser.spec.browserName).toLowerCase() == 'opera';
+
       let isSupported = false;
-      if (webDriverClient) {
+      if (webDriverClient && !isOpera) {
         // Some platforms in our Selenium grid can't take screenshots.  We don't
         // have a good way to check for this in the platform capabilities
         // reported by Selenium, so we have to take a screenshot to find out.
