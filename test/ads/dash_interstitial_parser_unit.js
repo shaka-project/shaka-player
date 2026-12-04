@@ -103,7 +103,7 @@ describe('DashInterstitialParser', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitial).toEqual(expectedInterstitial);
     });
@@ -140,7 +140,7 @@ describe('DashInterstitialParser', () => {
         currentVideo: null,
         background: null,
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitial).toEqual(expectedInterstitial);
     });

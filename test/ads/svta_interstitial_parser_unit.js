@@ -26,7 +26,7 @@ describe('SvtaInterstitialParser', () => {
         expect(ads.length).toBe(1);
         expect(ads[0]).toEqual(jasmine.objectContaining({
           startTime: 110, endTime: 130, uri: null, playbackMode: 'embedded',
-          tracking: null,
+          tracking: [],
         }));
       });
 

@@ -24,13 +24,12 @@ describe('InterstitialTracker', () => {
         () => events, shaka.test.Util.spyFunc(sendBeacon));
   }
 
-  it('converts VAST tracking and maps ad events to its names', () => {
-    const tracking = shaka.ads.Utils.createTracking();
-    tracking.impression = ['impression'];
-    tracking.firstQuartile = ['first'];
-    tracking.unmute = ['unmute'];
-    const tracker = createTracker(
-        shaka.ads.InterstitialTracker.fromTracking(tracking));
+  it('maps ad events to the VAST tracking event names', () => {
+    const tracker = createTracker([
+      {type: 'impression', urls: ['impression']},
+      {type: 'firstQuartile', urls: ['first']},
+      {type: 'unmute', urls: ['unmute']},
+    ]);
     tracker.onEvent(Utils.AD_IMPRESSION);
     tracker.onEvent(Utils.AD_FIRST_QUARTILE);
     tracker.onEvent(Utils.AD_VOLUME_CHANGED);

@@ -78,7 +78,7 @@ describe('HlsInterstitialParser', () => {
     expect(assets[1].adCreativeSignaling).toBe(slot);
     expect(assets[1].pod).toBe(pod);
     expect(assets[1].podSize).toBe(1);
-    expect(assets[1].tracking).toBeNull();
+    expect(assets[1].tracking).toEqual([]);
   });
 
   it('rejects malformed lists and keeps empty successful lists empty', () => {

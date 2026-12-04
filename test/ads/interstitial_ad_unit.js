@@ -42,7 +42,7 @@ describe('InterstitialAd', () => {
       currentVideo: null,
       background: null,
       clickThroughUrl: null,
-      tracking: null,
+      tracking: [],
     };
   }
 

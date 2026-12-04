@@ -193,6 +193,36 @@ describe('Ad manager', () => {
     expect(custom.podSize).toBeUndefined();
   });
 
+  it('translates the tracking of the interstitials of the application', () => {
+    const custom = /** @type {shaka.extern.AdInterstitial} */ ({
+      uri: 'ad.mp4',
+      tracking: {
+        impression: ['impression'],
+        start: null,
+        complete: [],
+      },
+    });
+    const interstitial = shaka.ads.Utils.fromCustomInterstitial(custom);
+    expect(interstitial.tracking).toEqual([
+      {type: 'impression', urls: ['impression']},
+    ]);
+  });
+
+  it('gives the tracking of an interstitial to the application', () => {
+    const interstitial = shaka.ads.Utils.createInterstitial({
+      tracking: [
+        {type: 'impression', urls: ['first']},
+        {type: 'impression', urls: ['second']},
+        {type: 'progress', offset: 5, urls: ['progress']},
+      ],
+    });
+    const custom = shaka.ads.Utils.toCustomInterstitial(interstitial);
+    expect(custom).not.toBe(interstitial);
+    expect(custom.tracking).toEqual({impression: ['first', 'second']});
+    expect(shaka.ads.Utils.toCustomInterstitial(
+        shaka.ads.Utils.createInterstitial({})).tracking).toBeNull();
+  });
+
   it('routes native HLS creative metadata to the SVTA parser', async () => {
     Object.assign(mockVideo, {style: document.createElement('video').style});
     const parse = spyOn(shaka.ads.SvtaInterstitialParser, 'parseMetadata')

@@ -26,7 +26,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     currentVideo: null,
     background: null,
     clickThroughUrl: null,
-    tracking: null,
+    tracking: [],
   };
 
   /** @type {!shaka.ads.Interstitial} */
@@ -53,7 +53,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     currentVideo: null,
     background: null,
     clickThroughUrl: null,
-    tracking: null,
+    tracking: [],
   };
 
   /** @type {!shaka.ads.InterstitialPreloadTask} */
