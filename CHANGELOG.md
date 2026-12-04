@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.15.70](https://github.com/shaka-project/shaka-player/compare/v4.15.69...v4.15.70) (2026-12-04)
+
+
+### Bug Fixes
+
+* Add a polyfill for Element.closest() on old TVs ([#11109](https://github.com/shaka-project/shaka-player/issues/11109)) ([2f60e5b](https://github.com/shaka-project/shaka-player/commit/2f60e5bdfd8339bbc5b1f643a8a4c2612a15176a))
+* **CEA:** Stop embedded captions when the text stream is unloaded ([#11105](https://github.com/shaka-project/shaka-player/issues/11105)) ([ef6f1d2](https://github.com/shaka-project/shaka-player/commit/ef6f1d238d3cef5ecd4766970112fe5f9bb6a237))
+* Don't report audio-only src= content as video-only on Safari ([#11103](https://github.com/shaka-project/shaka-player/issues/11103)) ([dd47a66](https://github.com/shaka-project/shaka-player/commit/dd47a660c4de5ebc890e5065786deb42fbb1a857))
+* Don't return a null iterator from an empty SegmentIndex ([#11024](https://github.com/shaka-project/shaka-player/issues/11024)) ([1da9298](https://github.com/shaka-project/shaka-player/commit/1da92986e124e51116354de78daf137f7447ee07)), closes [#11021](https://github.com/shaka-project/shaka-player/issues/11021)
+* Gap jump to a too close zone associated to the end ([#11079](https://github.com/shaka-project/shaka-player/issues/11079)) ([5a1c447](https://github.com/shaka-project/shaka-player/commit/5a1c44792d32434fb5e7c3fe4f0b84b0b29ab2ca))
+* **HLS:** Avoid a TypeError when a playlist fails to load after unload ([#11069](https://github.com/shaka-project/shaka-player/issues/11069)) ([47625f3](https://github.com/shaka-project/shaka-player/commit/47625f304d7d31c4f977f3c6f26f8651e63a8698))
+* **net:** Read BYOB chunks at offset zero to prevent corruption ([#11041](https://github.com/shaka-project/shaka-player/issues/11041)) ([4cac9af](https://github.com/shaka-project/shaka-player/commit/4cac9afe352f01a9f394c3b8931f106c546ccf8f)), closes [#11040](https://github.com/shaka-project/shaka-player/issues/11040)
+* **Text:** Return a Promise from StubTextDisplayer.destroy() ([#11112](https://github.com/shaka-project/shaka-player/issues/11112)) ([64cea9f](https://github.com/shaka-project/shaka-player/commit/64cea9f399021c5acd4941a5e8c343a2a673bf8e))
+
 ## [4.15.69](https://github.com/shaka-project/shaka-player/compare/v4.15.68...v4.15.69) (2026-11-20)
 
 
