@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.2.20](https://github.com/shaka-project/shaka-player/compare/v5.2.19...v5.2.20) (2026-12-04)
+
+
+### Bug Fixes
+
+* Add a polyfill for Element.closest() on old TVs ([#11109](https://github.com/shaka-project/shaka-player/issues/11109)) ([7463b22](https://github.com/shaka-project/shaka-player/commit/7463b2298109776bd0a599c5ed0033a8c6256740))
+* Avoid downloading a prefetched segment twice in multi-period DASH live ([#11070](https://github.com/shaka-project/shaka-player/issues/11070)) ([5d1ddb5](https://github.com/shaka-project/shaka-player/commit/5d1ddb50dc16d2d819f7eb180807bddb3fa04ce7))
+* **CEA:** Stop embedded captions when the text stream is unloaded ([#11105](https://github.com/shaka-project/shaka-player/issues/11105)) ([06b192c](https://github.com/shaka-project/shaka-player/commit/06b192c8ef34d360a747e2177a8c56c0332d14d2))
+* Don't report audio-only src= content as video-only on Safari ([#11103](https://github.com/shaka-project/shaka-player/issues/11103)) ([0f79430](https://github.com/shaka-project/shaka-player/commit/0f79430a04bc7a0535f7f8a95a42f83f8ec7919d))
+* Don't return a null iterator from an empty SegmentIndex ([#11024](https://github.com/shaka-project/shaka-player/issues/11024)) ([11e5beb](https://github.com/shaka-project/shaka-player/commit/11e5beb11e59205c5f24b492cd244aedfcbb4b87)), closes [#11021](https://github.com/shaka-project/shaka-player/issues/11021)
+* Gap jump to a too close zone associated to the end ([#11079](https://github.com/shaka-project/shaka-player/issues/11079)) ([0c402f4](https://github.com/shaka-project/shaka-player/commit/0c402f4ff53098b9f1be4dd3e78b712584dfb728))
+* **HLS:** Avoid a TypeError when a playlist fails to load after unload ([#11069](https://github.com/shaka-project/shaka-player/issues/11069)) ([89d097c](https://github.com/shaka-project/shaka-player/commit/89d097c8936a7ff4e7e4b3b00df7de3a57f068c2))
+* **net:** Read BYOB chunks at offset zero to prevent corruption ([#11041](https://github.com/shaka-project/shaka-player/issues/11041)) ([1580216](https://github.com/shaka-project/shaka-player/commit/1580216e523c4055f38e25563ec32eeef54a39af)), closes [#11040](https://github.com/shaka-project/shaka-player/issues/11040)
+* Prefect re sync when multi period dash has overlap and unsync prefetch from streaming at value of 1 ([#11080](https://github.com/shaka-project/shaka-player/issues/11080)) ([3674033](https://github.com/shaka-project/shaka-player/commit/367403377708030c2ca15f25447131fbbc5faa2d))
+* Resume streaming after an MSE append failure with no other stream ([#11066](https://github.com/shaka-project/shaka-player/issues/11066)) ([141685c](https://github.com/shaka-project/shaka-player/commit/141685cb96868ffe987802547f2b03de2602f931)), closes [#11047](https://github.com/shaka-project/shaka-player/issues/11047)
+* **Text:** Return a Promise from StubTextDisplayer.destroy() ([#11112](https://github.com/shaka-project/shaka-player/issues/11112)) ([fb9f886](https://github.com/shaka-project/shaka-player/commit/fb9f8862cb5caa0060c479a30e9740586973604c))
+* **Transmuxer:** Don't transfer the cached init segment from the worker ([#11106](https://github.com/shaka-project/shaka-player/issues/11106)) ([fdd2110](https://github.com/shaka-project/shaka-player/commit/fdd2110210e58f98e96b86307a3593f1db9a81b8)), closes [#11100](https://github.com/shaka-project/shaka-player/issues/11100)
+* **UI:** Label the resolutions of VR content as spherical ([#11032](https://github.com/shaka-project/shaka-player/issues/11032)) ([bd78feb](https://github.com/shaka-project/shaka-player/commit/bd78feb1216ef4d47227f036f6beb6295bbbdacd))
+* **UI:** Mark the current ad cue points on the seek bar ([#11096](https://github.com/shaka-project/shaka-player/issues/11096)) ([244460f](https://github.com/shaka-project/shaka-player/commit/244460ff563eed8e7d81a7a7c4238564297df52f))
+* **WebVTT:** Don't render WebVTT regions with the native text displayer ([#11087](https://github.com/shaka-project/shaka-player/issues/11087)) ([fcb36d9](https://github.com/shaka-project/shaka-player/commit/fcb36d9c868c24ff0ad1d476f7d32bfb485ccdf4))
+
 ## [5.2.19](https://github.com/shaka-project/shaka-player/compare/v5.2.18...v5.2.19) (2026-11-20)
 
 
