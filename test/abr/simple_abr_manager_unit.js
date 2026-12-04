@@ -7,7 +7,6 @@
 describe('SimpleAbrManager', () => {
   const sufficientBWMultiplier = 1.06;
   const defaultBandwidthEstimate = 500e3; // 500kbps
-  const oldDateNow = Date.now;
 
   /** @type {shaka.extern.AbrConfiguration} */
   let config;
@@ -21,9 +20,15 @@ describe('SimpleAbrManager', () => {
   let manifest;
   /** @type {!Array<shaka.extern.Variant>} */
   let variants;
+  /**
+   * The time, in milliseconds, of the clock the manager times switches with.
+   * @type {number}
+   */
+  let nowMs;
 
   beforeEach(() => {
-    Date.now = () => 0;
+    nowMs = 0;
+    spyOn(window.performance, 'now').and.callFake(() => nowMs);
     switchCallback = jasmine.createSpy('switchCallback');
     restrictVideoCallback = jasmine.createSpy('restrictVideoCallback');
 
@@ -79,7 +84,6 @@ describe('SimpleAbrManager', () => {
 
   afterEach(() => {
     abrManager.stop();
-    Date.now = oldDateNow;
   });
 
   it('can choose audio and video Streams right away', () => {
@@ -256,17 +260,56 @@ describe('SimpleAbrManager', () => {
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     // Stay inside switch interval.
-    Date.now = () => (config.switchInterval - 2) * 1e3;
+    nowMs = (config.switchInterval - 2) * 1e3;
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     expect(switchCallback).not.toHaveBeenCalled();
 
     // Move outside switch interval.
-    Date.now = () => (config.switchInterval + 2) * 1e3;
+    nowMs = (config.switchInterval + 2) * 1e3;
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     expect(switchCallback).toHaveBeenCalled();
   });
+
+  it('switches after the switch interval when the system clock is set back',
+      () => {
+        // Date.now() follows the system clock, which can be set back while
+        // the content plays.
+        let wallMs = Date.UTC(2026, 0, 1);
+        spyOn(Date, 'now').and.callFake(() => wallMs);
+
+        let bandwidth = 5e5;
+        let bytesPerSecond = sufficientBWMultiplier * bandwidth / 8.0;
+
+        abrManager.setVariants(variants, false);
+        abrManager.chooseVariant();
+
+        abrManager.segmentDownloaded(1000, bytesPerSecond, true);
+        abrManager.segmentDownloaded(1000, bytesPerSecond, true);
+
+        abrManager.enable();
+
+        abrManager.segmentDownloaded(1000, bytesPerSecond, true);
+        expect(switchCallback).toHaveBeenCalled();
+        switchCallback.calls.reset();
+
+        // Simulate a rise in bandwidth.
+        bandwidth = 2e6;
+        bytesPerSecond = sufficientBWMultiplier * bandwidth / 8.0;
+        for (let i = 0; i < 7; i++) {
+          abrManager.segmentDownloaded(1000, bytesPerSecond, true);
+        }
+
+        // The system clock is set back an hour, and then the switch interval
+        // passes.
+        wallMs -= 3600 * 1e3;
+        nowMs = (config.switchInterval + 2) * 1e3;
+        wallMs += nowMs;
+        abrManager.segmentDownloaded(1000, bytesPerSecond, true);
+
+        expect(switchCallback).toHaveBeenCalled();
+      });
 
   it('does not clear the buffer on upgrade', () => {
     // Simulate some segments being downloaded at a high rate, to trigger an

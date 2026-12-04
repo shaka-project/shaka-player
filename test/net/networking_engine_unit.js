@@ -1729,6 +1729,27 @@ describe('NetworkingEngine', /** @suppress {accessControls} */ () => {
       await resp.promise;
       expect(onProgress).toHaveBeenCalled();
     });
+
+    it('ignores a system clock change when it times a request', async () => {
+      // Date.now() follows the system clock, which can be set while a segment
+      // downloads.  Set it 30 seconds forward while the plugin runs.  The
+      // request itself takes a few milliseconds.
+      const stepMs = 30000;
+      const realDateNow = Date.now;
+      let offsetMs = 0;
+      spyOn(Date, 'now').and.callFake(() => realDateNow() + offsetMs);
+      resolveScheme.and.callFake(() => {
+        offsetMs = stepMs;
+        return shaka.util.AbortableOperation.completed(createResponse());
+      });
+
+      const resp = networkingEngine.request(
+          requestType, createRequest('resolve://'));
+      await resp.promise;
+      expect(onProgress).toHaveBeenCalledTimes(1);
+      const timeMs = onProgress.calls.argsFor(0)[0];
+      expect(timeMs).toBeLessThan(stepMs);
+    });
   });
 
   /**
