@@ -810,6 +810,35 @@ shakaAssets.testAssets = [
       /* source= */ shakaAssets.Source.SHAKA)
       .addFeature(shakaAssets.Feature.AUDIO_ONLY)
       .addFeature(shakaAssets.Feature.CONTAINERLESS),
+  new ShakaDemoAssetInfo(
+      /* name= */ 'Widevine Entitlement Key Rotation (Legacy)',
+      /* iconUri= */ '',
+      /* manifestUri= */ 'https://storage.googleapis.com/wvmedia/2019/cenc/h264/entitlement/keyrotation/llama.mpd',
+      /* source= */ shakaAssets.Source.SHAKA)
+      .addKeySystem(shakaAssets.KeySystem.WIDEVINE)
+      .addFeature(shakaAssets.Feature.DASH)
+      .addFeature(shakaAssets.Feature.MP4)
+      .addLicenseServer('com.widevine.alpha', 'https://proxy.uat.widevine.com/proxy')
+      .setExtraConfig({
+        drm: {
+          useSessionLocator: true,
+        },
+      }),
+  new ShakaDemoAssetInfo(
+      /* name= */ 'Widevine Entitlement Key Rotation (Fast Rotation)',
+      /* iconUri= */ '',
+      /* manifestUri= */ 'https://storage.googleapis.com/eme-test/widevine-test-content/entitlement/llama.mpd',
+      /* source= */ shakaAssets.Source.SHAKA)
+      .markAsDisabled()  // Requires new Chrome version.
+      .addKeySystem(shakaAssets.KeySystem.WIDEVINE)
+      .addFeature(shakaAssets.Feature.DASH)
+      .addFeature(shakaAssets.Feature.MP4)
+      .addLicenseServer('com.widevine.alpha', 'https://proxy.uat.widevine.com/proxy')
+      .setExtraConfig({
+        drm: {
+          useSessionLocator: true,
+        },
+      }),
   // End Shaka assets }}}
 
   // Axinom assets {{{

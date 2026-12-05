@@ -1347,6 +1347,7 @@ shaka.extern.PersistentSessionMetadata;
  *   defaultVideoRobustnessForWidevine: string,
  *   renewalIntervalSec: number,
  *   failureCallback: function(!shaka.util.Error),
+ *   useSessionLocator: boolean,
  * }}
  *
  * @property {shaka.extern.RetryParameters} retryParameters
@@ -1467,6 +1468,11 @@ shaka.extern.PersistentSessionMetadata;
  *   handle the error and retry licensing manually using retryLicensing().
  *   <br>
  *   Defaults to a no-op function.
+ * @property {boolean} useSessionLocator
+ *   If <code>true</code>, uses the session locator to map new
+ *   initialization data to existing EME sessions.
+ *   <br>
+ *   Defaults to <code>false</code>.
  * @exportDoc
  */
 shaka.extern.DrmConfiguration;
