@@ -437,9 +437,16 @@ function configureJasmineEnvironment() {
 
 async function checkSupport() {
   try {
-    const startMs = Date.now();
+    let startMs = Date.now();
     window.shakaSupport = await shaka.Player.probeSupport();
-    const endMs = Date.now();
+    let endMs = Date.now();
+
+    if (await waitForOperaWidevine()) {
+      startMs = Date.now();
+      window.shakaSupport = await shaka.Player.probeSupport();
+      endMs = Date.now();
+    }
+
     // Bypass Karma's log settings and dump this to the console.
     window.dump('User agent: ' + navigator.userAgent);
     window.dump('Platform support: ' + JSON.stringify(shakaSupport, null, 2));
@@ -448,6 +455,49 @@ async function checkSupport() {
   } catch (error) {
     window.dump('Support check failed at boot: ' + error);
   }
+}
+
+/**
+ * Unlike Chrome and Edge, Opera does not ship the Widevine CDM.  Opera
+ * downloads it the first time a page asks for Widevine, which the support
+ * check above just did, and the CDM can be used some seconds later, without a
+ * restart.  Since the test launchers start Opera with a new profile every time,
+ * the CDM is always missing at this point, so wait for it before running any
+ * test, rather than skip every Widevine test.
+ *
+ * @return {!Promise<boolean>} True if Widevine became available.
+ */
+async function waitForOperaWidevine() {
+  const device = shaka.device.DeviceFactory.getDevice();
+  if (!device || device.getDeviceName() !== 'Opera' ||
+      shakaSupport.drm['com.widevine.alpha']) {
+    return false;
+  }
+
+  // GitHub's machines can take much longer than a local one.
+  const timeoutSeconds = 120;
+  const intervalSeconds = 5;
+  const startMs = Date.now();
+  window.dump('Waiting for Opera to download the Widevine CDM...');
+  while (Date.now() - startMs < timeoutSeconds * 1000) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+        initDataTypes: ['cenc'],
+        videoCapabilities: [{contentType: 'video/mp4; codecs="avc1.42E01E"'}],
+      }]);
+      window.dump(
+          `Widevine became available after ${Date.now() - startMs} ms.`);
+      return true;
+      // eslint-disable-next-line no-restricted-syntax
+    } catch (error) {
+      // Not available yet.
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await shaka.test.Util.delay(intervalSeconds);
+  }
+  window.dump(`Widevine is not available after ${timeoutSeconds} seconds.`);
+  return false;
 }
 
 /**
