@@ -2,6 +2,7 @@
 abrstatuschanged
 abrtest
 haspopup
+labelledby
 menuitemcheckbox
 menuitemradio
 adblocker
