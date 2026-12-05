@@ -327,7 +327,7 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
           {name: 'video_cmaf', packaging: 'cmaf', codec: 'avc3.4d401f',
             isLive: true},
           {name: 'video_locmaf', packaging: 'locmaf', codec: 'avc3.4d401f',
-            locmafVersion: '0.3', isLive: true},
+            packagingMetadata: 'version=0.4', isLive: true},
         ],
       });
     }

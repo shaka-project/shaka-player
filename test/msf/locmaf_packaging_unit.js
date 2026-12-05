@@ -44,7 +44,7 @@ filterDescribe('shaka.msf.packaging.Locmaf', isMSFSupported, () => {
     return /** @type {msfCatalog.Track} */ (Object.assign({
       name: 'video-1080p_locmaf',
       packaging: 'locmaf',
-      locmafVersion: '0.3',
+      packagingMetadata: 'version=0.4',
       isLive: true,
       codec: 'avc1.42E01E',
     }, overrides || {}));
@@ -168,6 +168,55 @@ filterDescribe('shaka.msf.packaging.Locmaf', isMSFSupported, () => {
     return BufferUtils.toDataView(bytes).getUint32(offset);
   }
 
+  /**
+   * Returns a copy of a single-trak CMAF Header with an `edts` holding a
+   * one-entry offset `elst` appended to its trak, growing the moov and trak
+   * sizes to match.
+   *
+   * @param {!Uint8Array} init
+   * @return {!Uint8Array}
+   */
+  function withEditList(init) {
+    const edts = new Uint8Array([
+      0x00, 0x00, 0x00, 0x24, 0x65, 0x64, 0x74, 0x73,
+      0x00, 0x00, 0x00, 0x1c, 0x65, 0x6c, 0x73, 0x74,
+      0x00, 0x00, 0x00, 0x00, // version 0, no flags
+      0x00, 0x00, 0x00, 0x01, // one entry
+      0x00, 0x00, 0x00, 0x00, // segment_duration
+      0x00, 0x00, 0x0b, 0xb8, // media_time
+      0x00, 0x01, 0x00, 0x00, // media_rate 1.0
+    ]);
+
+    /**
+     * @param {number} start
+     * @param {number} end
+     * @param {string} name
+     * @return {number}
+     */
+    const find = (start, end, name) => {
+      let offset = start;
+      while (offset < end) {
+        const type = String.fromCharCode(...init.subarray(offset + 4,
+            offset + 8));
+        if (type === name) {
+          return offset;
+        }
+        offset += uint32(init, offset);
+      }
+      throw new Error(`No ${name} box`);
+    };
+    const moov = find(0, init.byteLength, 'moov');
+    const trak = find(moov + 8, moov + uint32(init, moov), 'trak');
+    const trakEnd = trak + uint32(init, trak);
+
+    const result = shaka.util.Uint8ArrayUtils.concat(
+        init.subarray(0, trakEnd), edts, init.subarray(trakEnd));
+    const view = BufferUtils.toDataView(result);
+    view.setUint32(moov, uint32(init, moov) + edts.byteLength);
+    view.setUint32(trak, uint32(init, trak) + edts.byteLength);
+    return result;
+  }
+
   describe('describeTrack', () => {
     it('describes the track the way a cmaf track is described', () => {
       const {description} = describe_(makeTrack(), clearInit);
@@ -185,17 +234,36 @@ filterDescribe('shaka.msf.packaging.Locmaf', isMSFSupported, () => {
       expect(BufferUtils.toUint8(reference.segmentData)).toEqual(clearInit);
     });
 
-    it('skips a track whose locmafVersion is unsupported', () => {
+    it('skips a track whose LOCMAF version is unsupported', () => {
       // The wire bytes give no way to detect a version change that
       // reinterprets them, so the track is left to its cmaf twin.
-      const {description} =
-          describe_(makeTrack({locmafVersion: '0.2'}), clearInit);
+      const {description} = describe_(
+          makeTrack({packagingMetadata: 'version=0.3'}), clearInit);
       expect(description).toBe(null);
     });
 
-    it('skips a track with no locmafVersion at all', () => {
+    it('skips a track with no packagingMetadata at all', () => {
       const track = makeTrack();
-      delete track['locmafVersion'];
+      delete track['packagingMetadata'];
+      expect(describe_(track, clearInit).description).toBe(null);
+    });
+
+    it('skips a track whose packagingMetadata has no version key', () => {
+      const {description} = describe_(
+          makeTrack({packagingMetadata: 'streamMapping=group'}), clearInit);
+      expect(description).toBe(null);
+    });
+
+    it('ignores other keys and takes the first version', () => {
+      const {description} = describe_(makeTrack({
+        packagingMetadata: 'future=1;version=0.4;version=0.3',
+      }), clearInit);
+      expect(description).not.toBe(null);
+    });
+
+    it('ignores the retired locmafVersion field', () => {
+      const track = makeTrack({locmafVersion: '0.4'});
+      delete track['packagingMetadata'];
       expect(describe_(track, clearInit).description).toBe(null);
     });
 
@@ -312,6 +380,40 @@ filterDescribe('shaka.msf.packaging.Locmaf', isMSFSupported, () => {
         7, 8]);
       expect(boxes.get('saiz')[4]).toBe(16);
       expect(uint32(boxes.get('saio'), 8)).toBe(145);
+    });
+
+    describe('trun version', () => {
+      /**
+       * @param {!Uint8Array} init
+       * @param {string=} codec
+       * @return {number}
+       */
+      function trunVersion(init, codec) {
+        const {packaging, description} =
+            describe_(makeTrack(codec ? {codec} : {}), init);
+        expect(description).not.toBe(null);
+        // Non-negative offsets, so only the track decides the version.
+        const segments = packaging.createSegmenter().push(object(fullObject({
+          [Field.TRUN_SAMPLE_SIZES]: [10],
+          [Field.TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS]: [3000, 0],
+          [Field.TFHD_DEFAULT_SAMPLE_DURATION]: 3000,
+          [Field.TFDT_BASE_MEDIA_DECODE_TIME]: 0,
+          [Field.TRUN_SAMPLE_COUNT]: 2,
+        }, /* payloadLength= */ 30)));
+        return walk(segments[0].data).boxes.get('trun')[0];
+      }
+
+      it('is 1 for a video track without an edit list', () => {
+        expect(trunVersion(clearInit)).toBe(1);
+      });
+
+      it('is 0 for a video track with an edit list', () => {
+        expect(trunVersion(withEditList(clearInit))).toBe(0);
+      });
+
+      it('is 0 for an audio track', () => {
+        expect(trunVersion(audioInit, 'mp4a.40.2')).toBe(0);
+      });
     });
 
     it('produces no segment from a status object', () => {

@@ -145,9 +145,10 @@ fields, some of them sent only when they change from the previous chunk. Shaka
 rebuilds the `moof` before appending, so the media, the initialization segment
 and the DRM signaling are exactly those of a `cmaf` track.
 
-- **The track must declare `locmafVersion`.** Only `"0.3"` is supported; a
-  track with any other version is skipped, because an unknown version would
-  decode into plausible but wrong values.
+- **The track must declare its LOCMAF version** in `packagingMetadata`, as
+  `"packagingMetadata": "version=0.4"`. Only `0.4` is supported; a track with
+  any other version, or with no `version` key, is skipped, because an unknown
+  version would decode into plausible but wrong values.
 - **The track must have initialization data** (`initData` or `initRef`): the
   chunk's fields fall back to the defaults it declares.
 
