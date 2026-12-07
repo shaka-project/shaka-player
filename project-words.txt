@@ -332,7 +332,9 @@ dvvc
 ebml
 ebsp
 ebutts
+edts
 edtyp
+elst
 emsg
 enca
 encv

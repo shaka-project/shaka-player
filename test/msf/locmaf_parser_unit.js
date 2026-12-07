@@ -32,6 +32,7 @@ filterDescribe('LOCMAFParser', isMSFSupported, () => {
       trexSampleFlags: 0,
       isProtected: false,
       defaultPerSampleIvSize: 0,
+      videoWithoutEditList: false,
     }, overrides || {}));
   }
 
@@ -262,7 +263,7 @@ filterDescribe('LOCMAFParser', isMSFSupported, () => {
       const expected = [
         // moof
         0x00, 0x00, 0x00, 0x60, 0x6d, 0x6f, 0x6f, 0x66,
-        // mfhd, whose sequence number is always zero
+        // mfhd, whose sequence number is zero when the header carries none
         0x00, 0x00, 0x00, 0x10, 0x6d, 0x66, 0x68, 0x64,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         // traf
@@ -325,6 +326,26 @@ filterDescribe('LOCMAFParser', isMSFSupported, () => {
       expect(chunk.duration).toBeCloseTo(12000 / TIMESCALE, 6);
     });
 
+    it('gives a video track without an edit list trun version 1', () => {
+      // The version follows the track: a chunk with no negative offset still
+      // gets version 1, so the track never mixes the two.
+      const fields = {
+        [Field.TRUN_SAMPLE_SIZES]: [10],
+        [Field.TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS]: [3000, 0],
+        [Field.TFHD_DEFAULT_SAMPLE_DURATION]: 3000,
+        [Field.TFDT_BASE_MEDIA_DECODE_TIME]: 0,
+        [Field.TRUN_SAMPLE_COUNT]: 2,
+      };
+      const video = makeParser({videoWithoutEditList: true}).parse(
+          object(concat(fullHeader(fields), payload(30))));
+      expect(walk(video.data).boxes.get('trun')[0]).toBe(1);
+
+      // Any other track keeps version 0 while no offset is negative.
+      const other = makeParser().parse(
+          object(concat(fullHeader(fields), payload(30))));
+      expect(walk(other.data).boxes.get('trun')[0]).toBe(0);
+    });
+
     it('reconstructs the first sample flags of a random access chunk', () => {
       const chunk = makeParser({trexSampleFlags: 0x01010000}).parse(
           object(concat(
@@ -356,7 +377,7 @@ filterDescribe('LOCMAFParser', isMSFSupported, () => {
             [Field.TFHD_DEFAULT_SAMPLE_DURATION]: 3000,
             [Field.TFDT_BASE_MEDIA_DECODE_TIME]: 90000,
             [Field.TRUN_SAMPLE_COUNT]: 1,
-            [Field.SENC_PER_SAMPLE_IV_SIZE + 2]: 12345,
+            [Field.MFHD_SEQUENCE_NUMBER_STEP + 2]: 12345,
             29: [1, 2, 3],
           }),
           payload(5))));
@@ -556,6 +577,118 @@ filterDescribe('LOCMAFParser', isMSFSupported, () => {
           deltaHeader({[Field.TRUN_SAMPLE_COUNT]: 1}),
           payload(30)), 7, 2));
       expect(chunk).toBe(null);
+    });
+  });
+
+  describe('mfhd sequence number', () => {
+    /**
+     * @param {!Uint8Array} data
+     * @return {number}
+     */
+    function sequenceNumber(data) {
+      return uint32(walk(data).boxes.get('mfhd'), 4);
+    }
+
+    /**
+     * @param {!Object<number, number>=} extra
+     * @return {!Uint8Array}
+     */
+    function full(extra) {
+      return concat(fullHeader(Object.assign({
+        [Field.TFHD_DEFAULT_SAMPLE_DURATION]: 3000,
+        [Field.TFDT_BASE_MEDIA_DECODE_TIME]: 0,
+        [Field.TRUN_SAMPLE_COUNT]: 1,
+      }, extra || {})), payload(5));
+    }
+
+    /**
+     * @param {!Object<number, (number|!Array<number>)>=} fields
+     * @return {!Uint8Array}
+     */
+    function delta(fields) {
+      return concat(deltaHeader(fields || {}), payload(5));
+    }
+
+    it('writes the full header\'s value', () => {
+      const chunk = makeParser().parse(
+          object(full({[Field.MFHD_SEQUENCE_NUMBER]: 0xfffffffe})));
+      expect(sequenceNumber(chunk.data)).toBe(0xfffffffe);
+    });
+
+    it('repeats the value while no step is sent', () => {
+      const parser = makeParser();
+      parser.parse(object(full({[Field.MFHD_SEQUENCE_NUMBER]: 42}), 0, 0));
+      const chunk = parser.parse(object(delta(), 0, 1));
+      expect(sequenceNumber(chunk.data)).toBe(42);
+    });
+
+    it('keeps applying a step until it changes', () => {
+      const parser = makeParser();
+      parser.parse(object(full({[Field.MFHD_SEQUENCE_NUMBER]: 7}), 0, 0));
+      const first = parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 1}), 0, 1));
+      expect(sequenceNumber(first.data)).toBe(8);
+      const second = parser.parse(object(delta(), 0, 2));
+      expect(sequenceNumber(second.data)).toBe(9);
+      // The step is delta-coded too: -3 on top of +1 is a step of -2.
+      const third = parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: -3}), 0, 3));
+      expect(sequenceNumber(third.data)).toBe(7);
+    });
+
+    it('wraps past 0xFFFFFFFF', () => {
+      const parser = makeParser();
+      parser.parse(object(
+          full({[Field.MFHD_SEQUENCE_NUMBER]: 0xffffffff}), 0, 0));
+      const chunk = parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 1}), 0, 1));
+      expect(sequenceNumber(chunk.data)).toBe(0);
+    });
+
+    it('treats a deleted step as zero', () => {
+      const parser = makeParser();
+      parser.parse(object(full({[Field.MFHD_SEQUENCE_NUMBER]: 1}), 0, 0));
+      parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 1}), 0, 1));
+      const chunk = parser.parse(object(delta({
+        [Field.DELTA_DELETED_LOCMAF_IDS]: [Field.MFHD_SEQUENCE_NUMBER_STEP],
+      }), 0, 2));
+      expect(sequenceNumber(chunk.data)).toBe(2);
+    });
+
+    it('starts the step over at a full header', () => {
+      const parser = makeParser();
+      parser.parse(object(full({[Field.MFHD_SEQUENCE_NUMBER]: 1}), 0, 0));
+      parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 1}), 0, 1));
+      parser.parse(object(full({[Field.MFHD_SEQUENCE_NUMBER]: 10}), 0, 2));
+      const chunk = parser.parse(object(delta(), 0, 3));
+      expect(sequenceNumber(chunk.data)).toBe(10);
+    });
+
+    it('rejects a sequence number in a delta header', () => {
+      const parser = makeParser();
+      parser.parse(object(full(), 0, 0));
+      expect(parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER]: 1}), 0, 1))).toBe(null);
+    });
+
+    it('rejects a step in a full header', () => {
+      expect(makeParser().parse(object(
+          full({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 1})))).toBe(null);
+    });
+
+    it('rejects a sequence number above 32 bits', () => {
+      expect(makeParser().parse(object(
+          full({[Field.MFHD_SEQUENCE_NUMBER]: 0x100000000})))).toBe(null);
+    });
+
+    it('rejects a step outside the signed 32-bit range', () => {
+      const parser = makeParser();
+      parser.parse(object(full(), 0, 0));
+      expect(parser.parse(object(
+          delta({[Field.MFHD_SEQUENCE_NUMBER_STEP]: 0x80000000}), 0, 1)))
+          .toBe(null);
     });
   });
 
