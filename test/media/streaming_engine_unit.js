@@ -217,6 +217,7 @@ describe('StreamingEngine', () => {
         /* presentationDuration= */ 40,
         /* maxSegmentDuration= */ 10,
         /* isLive= */ false);
+    timeline.isDynamic.and.returnValue(false);
 
     setupManifest(
         /* firstPeriodStartTime= */ 0,
@@ -827,6 +828,18 @@ describe('StreamingEngine', () => {
       expect(mediaSourceEngine.setLiveSeekableRange).not.toHaveBeenCalled();
     });
 
+    it('keeps buffered media when pushing an EVENT duration', async () => {
+      timeline.getDuration.and.returnValue(35);
+      await streamingEngine.updateDuration();
+      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(35, true);
+    });
+
+    it('lets a static duration truncate as before', async () => {
+      endBroadcast();
+      await streamingEngine.updateDuration();
+      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40, false);
+    });
+
     it('keeps existing behavior for other manifest types', () => {
       manifest.type = 'DASH';
       endBroadcast();
@@ -901,7 +914,7 @@ describe('StreamingEngine', () => {
     expect(mediaSourceEngine.init).toHaveBeenCalledTimes(1);
 
     expect(mediaSourceEngine.setDuration).toHaveBeenCalledTimes(1);
-    expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40);
+    expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40, false);
 
     await runTest();
 
@@ -1448,7 +1461,7 @@ describe('StreamingEngine', () => {
     createStreamingEngine();
 
     mediaSourceEngine.endOfStream.and.callFake(() => {
-      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40);
+      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40, false);
       expect(mediaSourceEngine.setDuration).toHaveBeenCalledTimes(1);
       mediaSourceEngine.setDuration.calls.reset();
       // Simulate the media ending BEFORE the expected (manifest) duration.
@@ -1474,7 +1487,7 @@ describe('StreamingEngine', () => {
     createStreamingEngine();
 
     mediaSourceEngine.endOfStream.and.callFake(() => {
-      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40);
+      expect(mediaSourceEngine.setDuration).toHaveBeenCalledWith(40, false);
       expect(mediaSourceEngine.setDuration).toHaveBeenCalledTimes(1);
       mediaSourceEngine.setDuration.calls.reset();
       // Simulate the media ending AFTER the expected (manifest) duration.

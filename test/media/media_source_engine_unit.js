@@ -2345,6 +2345,28 @@ describe('MediaSourceEngine', () => {
       expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
     });
 
+    it('sets a duration below the buffered end by default', async () => {
+      videoSourceBuffer.buffered =
+          createFakeBuffered([{start: 0, end: 100.02}]);
+      await mediaSourceEngine.setDuration(100);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
+    });
+
+    it('keeps buffered media when asked to', async () => {
+      // Video ends a frame past the duration and audio before it.
+      audioSourceBuffer.buffered = createFakeBuffered([{start: 0, end: 99.5}]);
+      videoSourceBuffer.buffered =
+          createFakeBuffered([{start: 0, end: 100.02}]);
+      await mediaSourceEngine.setDuration(100, /* keepBufferedMedia= */ true);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100.02);
+    });
+
+    it('keeps a duration above the buffered end', async () => {
+      videoSourceBuffer.buffered = createFakeBuffered([{start: 0, end: 90}]);
+      await mediaSourceEngine.setDuration(100, /* keepBufferedMedia= */ true);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
+    });
+
     describe('interrupted by a MediaSource reload', () => {
       const aborted = Util.jasmineError(new shaka.util.Error(
           shaka.util.Error.Severity.RECOVERABLE,
