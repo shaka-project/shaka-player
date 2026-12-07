@@ -63,6 +63,13 @@ shaka.ui.HoldToSpeedUp = class {
      */
     this.pauseOnEnd_ = false;
 
+    /**
+     * True if the presentation is played when the hold has lasted long enough,
+     * if it is paused by then.
+     * @private {boolean}
+     */
+    this.playIfPaused_ = false;
+
     /** @private {HTMLElement} */
     this.indicator_ = null;
 
@@ -111,16 +118,34 @@ shaka.ui.HoldToSpeedUp = class {
   }
 
   /**
+   * @return {boolean} True while the hold has sped up the playback.
+   */
+  isSpedUp() {
+    return this.previousRate_ != null;
+  }
+
+  /**
    * @return {boolean} True if the playback could be sped up now.
    */
   canSpeedUp() {
+    return this.canSpeedUp_(/* ignorePause= */ false);
+  }
+
+  /**
+   * @param {boolean} ignorePause True to tell whether the playback could be
+   *   sped up once the presentation is played.
+   * @return {boolean}
+   * @private
+   */
+  canSpeedUp_(ignorePause) {
     const controls = this.controls_;
     const player = controls.getPlayer();
     const ad = controls.getAd();
     // While the seek bar is being dragged, a play/pause input ends the drag
     // and toggles the playback right away.  See playPausePresentation().
     return this.isEnabled() && !controls.isSeeking() &&
-        !controls.presentationIsPaused() && !player.isEnded() &&
+        (ignorePause || !controls.presentationIsPaused()) &&
+        !player.isEnded() &&
         player.getPlaybackRate() > 0 && (!ad || !ad.isLinear());
   }
 
@@ -130,14 +155,18 @@ shaka.ui.HoldToSpeedUp = class {
    *
    * @param {boolean} wasPaused True if the presentation was paused when the
    *   hold started, before the input that started it played it.
+   * @param {boolean=} playIfPaused True to play the presentation when the
+   *   hold has lasted long enough, if it is paused by then, for an input that
+   *   does not play it when it is pressed.
    */
-  begin(wasPaused) {
+  begin(wasPaused, playIfPaused = false) {
     this.end();
     if (!this.isEnabled()) {
       return;
     }
     this.holding_ = true;
     this.pauseOnEnd_ = wasPaused;
+    this.playIfPaused_ = playIfPaused;
     this.timer_.tickAfter(shaka.ui.HoldToSpeedUp.DELAY_);
   }
 
@@ -170,6 +199,7 @@ shaka.ui.HoldToSpeedUp = class {
   cancel_() {
     this.holding_ = false;
     this.pauseOnEnd_ = false;
+    this.playIfPaused_ = false;
     this.timer_?.stop();
 
     const previousRate = this.previousRate_;
@@ -192,7 +222,15 @@ shaka.ui.HoldToSpeedUp = class {
 
   /** @private */
   start_() {
-    if (!this.holding_ || this.previousRate_ != null || !this.canSpeedUp()) {
+    if (!this.holding_ || this.previousRate_ != null) {
+      return;
+    }
+    const controls = this.controls_;
+    if (this.playIfPaused_ && controls.presentationIsPaused() &&
+        this.canSpeedUp_(/* ignorePause= */ true)) {
+      controls.playPausePresentation();
+    }
+    if (!this.canSpeedUp()) {
       return;
     }
     const player = this.controls_.getPlayer();
