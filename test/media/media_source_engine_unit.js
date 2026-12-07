@@ -2868,6 +2868,34 @@ describe('MediaSourceEngine', () => {
       expect(mediaSourceEngine.isReloadingMediaSource()).toBe(false);
     });
 
+    it('keeps the position across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      let loadedMetadataListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'loadedmetadata') {
+          loadedMetadataListener = callback;
+        }
+      });
+
+      mockVideo.currentTime = 26;
+      const firstReset = resetMSE(initObject);
+      mockVideo.currentTime = 0;
+      await firstReset;
+
+      // Second reset before loadedmetadata.
+      await resetMSE(initObject);
+
+      expect(loadedMetadataListener).not.toBe(null);
+      if (!loadedMetadataListener) {
+        return;
+      }
+      loadedMetadataListener({target: mockVideo});
+
+      expect(mockVideo.currentTime).toBe(26);
+      expect(mediaSourceEngine.isReloadingMediaSource()).toBe(false);
+    });
+
     it('should preserve playing state', async () => {
       await mediaSourceEngine.init(initObject, false);
 
