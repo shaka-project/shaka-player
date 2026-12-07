@@ -169,9 +169,15 @@ jobs:
         if: matrix.os == 'macos-latest' && matrix.browser == 'Edge'
         run: brew install --cask microsoft-edge
       - name: 'Install Opera on Mac'
-        timeout-minutes: 5
+        # brew update can take several minutes on its own.
+        timeout-minutes: 10
         if: matrix.os == 'macos-latest' && matrix.browser == 'Opera'
-        run: brew install --cask opera
+        # The runner image disables Homebrew's auto-update, so without this,
+        # brew installs the Opera version from when the image was built, not
+        # the current one.
+        run: |
+          brew update
+          brew install --cask opera
 
       # Some CI images (self-hosted or otherwise) don't have the minimum Java
       # version necessary for the compiler (Java 21).
