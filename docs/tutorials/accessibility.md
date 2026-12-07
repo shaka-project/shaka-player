@@ -59,11 +59,10 @@ By default, when this module is activated, only **Speech-to-Text** is used. To e
 
 Transcriptions and translations appear as selectable subtitle tracks.
 
-Text is truncated by default, and the maximum number of characters can be configured using `accessibility.speechToText.maxTextLength`.
+The recognized text is shown in captions of at most two lines that roll up as new lines arrive, like live broadcast captions. A caption ends when the speaker pauses or a phrase is finished, and the next words start a new one.
 
 ### Configuration options
 - `enabled`: Enables or disables this module.
-- `maxTextLength`: Maximum number of characters before truncation.
 - `processLocally`: Indicates whether speech recognition **must** be performed locally on the user’s device. If set to `false`, the user agent may choose between local and remote processing.
   **Note:** Remote processing is handled by the browser, and we have no control over third-party involvement.
 - `languagesToTranslate`: List of target languages for translation.
