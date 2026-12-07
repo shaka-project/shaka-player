@@ -136,5 +136,8 @@ shaka.ui.SaveVideoFrameButton.Factory = class {
 };
 
 
+shaka.ui.Controls.registerElement(
+    'save_video_frame', new shaka.ui.SaveVideoFrameButton.Factory());
+
 shaka.ui.OverflowMenu.registerElement(
     'save_video_frame', new shaka.ui.SaveVideoFrameButton.Factory());

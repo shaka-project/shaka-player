@@ -137,5 +137,8 @@ shaka.ui.CopyVideoFrameButton.Factory = class {
 };
 
 
+shaka.ui.Controls.registerElement(
+    'copy_video_frame', new shaka.ui.CopyVideoFrameButton.Factory());
+
 shaka.ui.OverflowMenu.registerElement(
     'copy_video_frame', new shaka.ui.CopyVideoFrameButton.Factory());
