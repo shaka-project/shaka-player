@@ -14,6 +14,7 @@ goog.require('shaka.util.EventManager');
 goog.require('shaka.util.FakeEvent');
 goog.require('shaka.util.FakeEventTarget');
 goog.require('shaka.util.IReleasable');
+goog.require('shaka.util.TimeUtils');
 
 goog.requireType('shaka.Player');
 goog.requireType('shaka.ui.Controls');
@@ -621,7 +622,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     });
     // The page does not get the release of the keys without the focus.
     this.lookEventManager_.listen(window, 'blur', () => this.stopLooking_());
-    this.lastLookTime_ = shaka.ui.VRManager.now_();
+    this.lastLookTime_ = shaka.util.TimeUtils.monotonicNow();
     this.lookFrameId_ = requestAnimationFrame((time) => this.look_(time));
   }
 
@@ -683,7 +684,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     this.stopLooking_();
     if (this.vrWebgl_ && (speed[0] || speed[1])) {
       this.inertia_ = speed;
-      this.lastInertiaTime_ = shaka.ui.VRManager.now_();
+      this.lastInertiaTime_ = shaka.util.TimeUtils.monotonicNow();
       this.inertiaFrameId_ =
           requestAnimationFrame((time) => this.inertiaStep_(time));
     }
@@ -1086,7 +1087,8 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
           const event = /** @type {!PointerEvent} */(e);
           if (this.pointers_.delete(event.pointerId)) {
             if (!this.pointers_.size && this.gestureMovedView_) {
-              this.lastMovingGestureTime_ = shaka.ui.VRManager.now_();
+              this.lastMovingGestureTime_ =
+                  shaka.util.TimeUtils.monotonicNow();
             }
             const wasPanning = this.onGesture_ && !this.pointers_.size;
             this.updateGesture_();
@@ -1150,7 +1152,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
    * @return {boolean}
    */
   isDoubleClickFromGesture() {
-    return this.gestureMovedView_ || shaka.ui.VRManager.now_() -
+    return this.gestureMovedView_ || shaka.util.TimeUtils.monotonicNow() -
         this.lastMovingGestureTime_ < shaka.ui.VRManager.DOUBLE_CLICK_TIME_;
   }
 
@@ -1208,7 +1210,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
     this.prevX_ = x;
     this.prevY_ = y;
 
-    const now = shaka.ui.VRManager.now_();
+    const now = shaka.util.TimeUtils.monotonicNow();
     this.recentMoves_.push({time: now, yaw, pitch});
     while (now - this.recentMoves_[0].time >
         shaka.ui.VRManager.INERTIA_SAMPLE_TIME_) {
@@ -1225,7 +1227,7 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
   startInertia_() {
     const moves = this.recentMoves_;
     this.recentMoves_ = [];
-    const now = shaka.ui.VRManager.now_();
+    const now = shaka.util.TimeUtils.monotonicNow();
     // The pointer did not move just before it was released.
     if (moves.length < 2 || now - moves[moves.length - 1].time >
         shaka.ui.VRManager.INERTIA_SAMPLE_TIME_ / 2) {
@@ -1284,16 +1286,6 @@ shaka.ui.VRManager = class extends shaka.util.FakeEventTarget {
       this.inertiaFrameId_ = null;
     }
     this.inertia_ = [0, 0];
-  }
-
-  /**
-   * @return {number} The current time, in milliseconds.
-   * @private
-   */
-  static now_() {
-    // Some old devices, such as some smart TVs, lack performance.now().
-    return window.performance && window.performance.now ?
-        window.performance.now() : Date.now();
   }
 };
 
