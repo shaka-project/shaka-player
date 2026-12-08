@@ -2851,7 +2851,9 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         this.onPlayKeyDown_(event, isControlsFocused && !isSeekBar);
         break;
       case 'take_screenshot':
-        this.takeScreenshot();
+        this.takeScreenshot(this.config_.saveScreenshotFormat,
+            this.config_.saveScreenshotQuality,
+            this.config_.saveScreenshotName);
         break;
       case 'last_frame':
         // Return to previous frame
@@ -3287,9 +3289,11 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   /**
    * @param {string=} format
    * @param {number=} imageQuality
+   * @param {shaka.extern.UIScreenshotNameCallback=} nameCallback
    * @export
    */
-  takeScreenshot(format = 'png', imageQuality = 1) {
+  takeScreenshot(format = 'png', imageQuality = 1,
+      nameCallback = shaka.ui.Controls.defaultScreenshotNameCallback) {
     if (!this.canTakeScreenshot()) {
       return;
     }
@@ -3310,8 +3314,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     const downloadLink = /** @type {!HTMLAnchorElement}*/ (
       document.createElement('a'));
     downloadLink.href = dataURL;
-    downloadLink.download =
-        'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+    downloadLink.download = nameCallback(video, format);
     downloadLink.click();
   }
 
@@ -4021,6 +4024,12 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
  *   'chaptersupdated'
  * @exportDoc
  */
+
+/** @const */
+shaka.ui.Controls.defaultScreenshotNameCallback =
+  /** @type {shaka.extern.UIScreenshotNameCallback} */ ((video, format) => {
+    return 'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+  });
 
 /** @private {!Map<string, !shaka.extern.IUIElement.Factory>} */
 shaka.ui.ControlsPanel.elementNamesToFactories_ = new Map();

@@ -543,6 +543,9 @@ shaka.ui.Overlay = class {
       customTrackLabel: (defaultLabel, track, type) => '',
       showBufferingSpinner: true,
       showUpNext: true,
+      saveScreenshotFormat: 'png',
+      saveScreenshotQuality: 1,
+      saveScreenshotName: shaka.ui.Controls.defaultScreenshotNameCallback,
     };
 
     if (goog.DEBUG) {
