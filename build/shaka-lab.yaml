@@ -34,7 +34,7 @@ vars:
       args:
         - "-headless"
 
-  basic_chrome_config: &basic_chrome_config
+  chrome_basic_config: &chrome_basic_config
     goog:chromeOptions:
       args:
         # On Chrome m59+ we can test EME on platforms with pop-up prompts, such
@@ -102,7 +102,27 @@ vars:
     ms:edgeOptions:
       binary: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 
-  android_chrome_config: &android_chrome_config
+  opera_basic_config: &opera_basic_config
+    goog:chromeOptions:
+      # Force the modern W3C protocol.
+      w3c: true
+
+  opera_linux_config: &opera_linux_config
+    goog:chromeOptions:
+      # Work around the same binary issue as Edge, but for Opera.
+      binary: /usr/bin/opera
+
+  opera_mac_config: &opera_mac_config
+    goog:chromeOptions:
+      # Work around the same binary issue as Edge, but for Opera.
+      binary: /Applications/Opera.app/Contents/MacOS/Opera
+
+  opera_windows_config: &opera_windows_config
+    goog:chromeOptions:
+      # Work around the same binary issue as Edge, but for Opera.
+      binary: "C:/Program Files/Opera/opera.exe"
+
+  chrome_android_config: &chrome_android_config
     goog:chromeOptions:
       args:
         # On Android we must set --user-data-dir.  WebDriver does not do it for
@@ -121,7 +141,7 @@ vars:
       # adb on the tethered device.
       androidPackage: com.android.chrome
 
-  mac_chrome_config: &mac_chrome_config
+  chrome_mac_config: &chrome_mac_config
     goog:chromeOptions:
       args:
         # On macOS Sequoia and newer, Chrome is failing because of Local
@@ -171,8 +191,8 @@ ChromeMac:
   browser: chrome
   os: Mac
   extra_configs:
-    - *basic_chrome_config
-    - *mac_chrome_config
+    - *chrome_basic_config
+    - *chrome_mac_config
 
 FirefoxMac:
   browser: firefox
@@ -186,6 +206,15 @@ EdgeMac:
   extra_configs:
     - *basic_edge_config
     - *edge_mac_config
+
+OperaMac:
+  browser: opera
+  os: Mac
+  extra_configs:
+    - *chrome_basic_config
+    - *opera_basic_config
+    - *chrome_mac_config
+    - *opera_mac_config
 
 Safari:
   browser: safari
@@ -206,7 +235,7 @@ ChromeWindows:
   browser: chrome
   os: Windows
   extra_configs:
-    - *basic_chrome_config
+    - *chrome_basic_config
 
 FirefoxWindows:
   browser: firefox
@@ -222,6 +251,14 @@ Edge:
     - *basic_edge_config
     - *edge_windows_config
 
+OperaWindows:
+  browser: opera
+  os: Windows
+  extra_configs:
+    - *chrome_basic_config
+    - *opera_basic_config
+    - *opera_windows_config
+
 
 ### Linux ###
 
@@ -229,7 +266,7 @@ ChromeLinux:
   browser: chrome
   os: Linux
   extra_configs:
-    - *basic_chrome_config
+    - *chrome_basic_config
 
 FirefoxLinux:
   browser: firefox
@@ -244,6 +281,14 @@ EdgeLinux:
     - *basic_edge_config
     - *edge_linux_config
 
+OperaLinux:
+  browser: opera
+  os: Linux
+  extra_configs:
+    - *chrome_basic_config
+    - *opera_basic_config
+    - *opera_linux_config
+
 
 ### Misc ###
 
@@ -251,8 +296,8 @@ ChromeAndroid:
   browser: chrome
   os: Android
   extra_configs:
-    - *basic_chrome_config
-    - *android_chrome_config
+    - *chrome_basic_config
+    - *chrome_android_config
 
 Chromecast1stGen:
   # This is a very low-performing device, and many of our tests don't work here.
