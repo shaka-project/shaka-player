@@ -1450,6 +1450,41 @@ describe('MediaSourceEngine', () => {
           .toHaveBeenCalledWith(buffer, false, 7);
     });
 
+    it('gives split muxed audio the timestampOffset of video', async () => {
+      const muxedAudioStream = makeFakeStream('audio/mp4');
+      muxedAudioStream.fullMimeTypes = new Set([muxedAudioStream.mimeType]);
+      muxedAudioStream.isAudioMuxedInVideo = true;
+      const initObject = new Map();
+      initObject.set(ContentType.VIDEO, fakeVideoStream);
+      initObject.set(ContentType.AUDIO, muxedAudioStream);
+      await mediaSourceEngine.init(initObject, /* sequenceMode= */ false,
+          shaka.media.ManifestParser.HLS);
+
+      // Audio and video of one TS share its clock; here audio starts later.
+      const firstTimestamps = new Map([
+        [ContentType.VIDEO, 10.08],
+        [ContentType.AUDIO, 10.0107],
+      ]);
+      spyOn(mediaSourceEngine, 'getTimestampAndDispatchMetadata')
+          .and.callFake((contentType) => ({
+            timestamp: firstTimestamps.get(contentType),
+            metadata: [],
+            scte35: [],
+          }));
+
+      const append = mediaSourceEngine.appendBuffer(
+          ContentType.VIDEO, buffer, dummyReference(0, 2), fakeStream,
+          /* hasClosedCaptions= */ false);
+      await Util.shortDelay();
+      videoSourceBuffer.updateend();
+      await Util.shortDelay();
+      audioSourceBuffer.updateend();
+      await append;
+
+      expect(videoSourceBuffer.timestampOffset).toBeCloseTo(-10.08, 6);
+      expect(audioSourceBuffer.timestampOffset).toBeCloseTo(-10.08, 6);
+    });
+
     it('sets timestampOffset on adaptations in sequence mode', async () => {
       const initObject = new Map();
       initObject.set(ContentType.VIDEO, fakeVideoStream);
