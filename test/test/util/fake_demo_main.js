@@ -172,6 +172,11 @@ shaka.test.FakeDemoMain = class {
       customTrackLabel: (defaultLabel, track, type) => '',
       showBufferingSpinner: true,
       showUpNext: true,
+      saveScreenshotFormat: 'png',
+      saveScreenshotQuality: 1,
+      saveScreenshotName: (video, format) => {
+        return 'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+      },
     };
     this.selectedAsset = null;
 

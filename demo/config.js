@@ -1358,7 +1358,12 @@ shakaDemo.Config = class {
         .addUIArrayStringInput_('Captions Style Elements',
             'captionsStyleElements')
         .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner')
-        .addUIBoolInput_('Show up next', 'showUpNext');
+        .addUIBoolInput_('Show up next', 'showUpNext')
+        .addUITextInput_('Save Screenshot Format',
+            'saveScreenshotFormat')
+        .addUINumberInput_('Save Screenshot Quality',
+            'saveScreenshotQuality',
+            /* canBeDecimal= */ true);
   }
 
   /** @private */

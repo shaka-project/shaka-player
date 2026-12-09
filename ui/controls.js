@@ -3285,13 +3285,25 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   }
 
   /**
+   * Saves the current video frame as an image.
+   * When <code>format</code> or <code>imageQuality</code> are not given, the
+   * <code>saveScreenshotFormat</code> and <code>saveScreenshotQuality</code>
+   * UI configurations are used.  The file name always comes from the
+   * <code>saveScreenshotName</code> UI configuration.
+   *
    * @param {string=} format
    * @param {number=} imageQuality
    * @export
    */
-  takeScreenshot(format = 'png', imageQuality = 1) {
+  takeScreenshot(format, imageQuality) {
     if (!this.canTakeScreenshot()) {
       return;
+    }
+    if (!format) {
+      format = this.config_.saveScreenshotFormat;
+    }
+    if (imageQuality == null) {
+      imageQuality = this.config_.saveScreenshotQuality;
     }
     const mimeType = `image/${format === 'jpg' ? 'jpeg' : format}`;
     const canvas = /** @type {!HTMLCanvasElement}*/ (
@@ -3310,8 +3322,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     const downloadLink = /** @type {!HTMLAnchorElement}*/ (
       document.createElement('a'));
     downloadLink.href = dataURL;
-    downloadLink.download =
-        'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+    downloadLink.download = this.config_.saveScreenshotName(video, format);
     downloadLink.click();
   }
 

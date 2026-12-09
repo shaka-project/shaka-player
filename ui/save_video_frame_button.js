@@ -38,7 +38,7 @@ shaka.ui.SaveVideoFrameButton = class extends shaka.ui.Element {
 
     /** @private {!HTMLButtonElement} */
     this.button_ = shaka.util.Dom.createButton();
-    this.button_.classList.add('shaka-save.video-frame-button');
+    this.button_.classList.add('shaka-save-video-frame-button');
     this.button_.classList.add('shaka-tooltip');
 
     /** @private {!shaka.ui.Icon} */
