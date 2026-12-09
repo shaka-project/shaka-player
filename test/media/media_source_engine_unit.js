@@ -2822,6 +2822,35 @@ describe('MediaSourceEngine', () => {
       expect(mockVideo.play).not.toHaveBeenCalled();
     });
 
+    it('keeps autoplay across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      mockVideo.autoplay = true;
+      mockVideo.paused = true;
+
+      let canPlayThroughListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'canplaythrough') {
+          canPlayThroughListener = callback;
+        }
+      });
+
+      simulatePlaybackBeginning();
+      await resetMSE(initObject);
+      expect(mockVideo.autoplay).toBe(false);
+
+      // Second reset before canplaythrough.
+      await resetMSE(initObject);
+
+      expect(canPlayThroughListener).not.toBe(null);
+      if (!canPlayThroughListener) {
+        return;
+      }
+      canPlayThroughListener({target: mockVideo});
+
+      expect(mockVideo.autoplay).toBe(true);
+    });
+
     it('should not clear autoplay if playback has not begun', async () => {
       await mediaSourceEngine.init(initObject, false);
 
