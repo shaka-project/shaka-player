@@ -2851,9 +2851,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         this.onPlayKeyDown_(event, isControlsFocused && !isSeekBar);
         break;
       case 'take_screenshot':
-        this.takeScreenshot(this.config_.saveScreenshotFormat,
-            this.config_.saveScreenshotQuality,
-            this.config_.saveScreenshotName);
+        this.takeScreenshot();
         break;
       case 'last_frame':
         // Return to previous frame
@@ -3287,15 +3285,25 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   }
 
   /**
+   * Saves the current video frame as an image.
+   * When <code>format</code> or <code>imageQuality</code> are not given, the
+   * <code>saveScreenshotFormat</code> and <code>saveScreenshotQuality</code>
+   * UI configurations are used.  The file name always comes from the
+   * <code>saveScreenshotName</code> UI configuration.
+   *
    * @param {string=} format
    * @param {number=} imageQuality
-   * @param {shaka.extern.UIScreenshotNameCallback=} nameCallback
    * @export
    */
-  takeScreenshot(format = 'png', imageQuality = 1,
-      nameCallback = shaka.ui.Controls.defaultScreenshotNameCallback) {
+  takeScreenshot(format, imageQuality) {
     if (!this.canTakeScreenshot()) {
       return;
+    }
+    if (!format) {
+      format = this.config_.saveScreenshotFormat;
+    }
+    if (imageQuality == null) {
+      imageQuality = this.config_.saveScreenshotQuality;
     }
     const mimeType = `image/${format === 'jpg' ? 'jpeg' : format}`;
     const canvas = /** @type {!HTMLCanvasElement}*/ (
@@ -3314,7 +3322,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     const downloadLink = /** @type {!HTMLAnchorElement}*/ (
       document.createElement('a'));
     downloadLink.href = dataURL;
-    downloadLink.download = nameCallback(video, format);
+    downloadLink.download = this.config_.saveScreenshotName(video, format);
     downloadLink.click();
   }
 
@@ -4024,12 +4032,6 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
  *   'chaptersupdated'
  * @exportDoc
  */
-
-/** @const */
-shaka.ui.Controls.defaultScreenshotNameCallback =
-  /** @type {shaka.extern.UIScreenshotNameCallback} */ ((video, format) => {
-    return 'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
-  });
 
 /** @private {!Map<string, !shaka.extern.IUIElement.Factory>} */
 shaka.ui.ControlsPanel.elementNamesToFactories_ = new Map();

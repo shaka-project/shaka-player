@@ -545,7 +545,9 @@ shaka.ui.Overlay = class {
       showUpNext: true,
       saveScreenshotFormat: 'png',
       saveScreenshotQuality: 1,
-      saveScreenshotName: shaka.ui.Controls.defaultScreenshotNameCallback,
+      saveScreenshotName: (video, format) => {
+        return 'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+      },
     };
 
     if (goog.DEBUG) {

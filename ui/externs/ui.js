@@ -409,14 +409,14 @@ shaka.extern.UIFontStyle;
 shaka.extern.UITrackLabelCallback;
 
 /**
- * A callback for customising the filename used for screenshots
+ * A callback for customizing the filename used for screenshots
  * and in the save_video_frame button.
  *
  * The callback receives the local video element
  * and the image format (e.g. 'png').
  * Return a string with the filename including the file extension.
  *
- * @typedef {function(!HTMLVideoElement, !string): string}
+ * @typedef {function(!HTMLVideoElement, string): string}
  * @exportDoc
  */
 shaka.extern.UIScreenshotNameCallback;
@@ -938,17 +938,20 @@ shaka.extern.UIScreenshotNameCallback;
  *   <code>'save_video_frame'</code> button.
  *   Known possible values are <code>'png'</code>, <code>'jpg'</code>
  *   and <code>'webp'</code>, the supported image formats vary between browsers.
+ *   Copying the video frame to the clipboard always uses PNG.
  *   <br>
  *   Defaults to <code>'png'</code>.
  * @property {number} saveScreenshotQuality
  *   The image quality to use when taking screenshots with the
  *   <code>'take_screenshot'</code> keyboard shortcut and the
  *   <code>'save_video_frame'</code> button.
- *   The value should be between <code>0</code> and <code>1</code>
+ *   The value should be between <code>0</code> and <code>1</code>.
+ *   It is ignored by formats that do not support a quality setting, such as
+ *   <code>'png'</code>.
  *   <br>
  *   Defaults to <code>1</code>.
- * @property {number} saveScreenshotName
- *   A callback to customise the filename to use when taking screenshots with
+ * @property {shaka.extern.UIScreenshotNameCallback} saveScreenshotName
+ *   A callback to customize the filename to use when taking screenshots with
  *   the <code>'take_screenshot'</code> keyboard shortcut and the
  *   <code>'save_video_frame'</code> button.
  *   The callback receives the local video element and the image format.

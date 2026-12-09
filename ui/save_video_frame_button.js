@@ -38,7 +38,7 @@ shaka.ui.SaveVideoFrameButton = class extends shaka.ui.Element {
 
     /** @private {!HTMLButtonElement} */
     this.button_ = shaka.util.Dom.createButton();
-    this.button_.classList.add('shaka-save.video-frame-button');
+    this.button_.classList.add('shaka-save-video-frame-button');
     this.button_.classList.add('shaka-tooltip');
 
     /** @private {!shaka.ui.Icon} */
@@ -63,9 +63,7 @@ shaka.ui.SaveVideoFrameButton = class extends shaka.ui.Element {
     this.parent.appendChild(this.button_);
 
     this.eventManager.listen(this.button_, 'click', () => {
-      const config = this.controls.getConfig();
-      this.controls.takeScreenshot(config.saveScreenshotFormat,
-          config.saveScreenshotQuality, config.saveScreenshotName);
+      this.controls.takeScreenshot();
     });
 
     const vr = this.controls.getVR();

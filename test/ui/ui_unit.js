@@ -2734,6 +2734,80 @@ describe('UI', () => {
           });
     });
 
+    describe('takeScreenshot', () => {
+      /** @type {shaka.ui.Overlay} */
+      let ui;
+      /** @type {shaka.ui.Controls} */
+      let controls;
+      /** @type {!Array<!Array<?>>} */
+      let dataUrlArgs;
+      /** @type {!Array<string>} */
+      let downloadedNames;
+      /** @type {!HTMLCanvasElement} */
+      let canvas;
+      /** @type {!HTMLAnchorElement} */
+      let link;
+
+      beforeEach(async () => {
+        ui = await UiUtils.createUIThroughAPI(videoContainer, video, {});
+        controls = ui.getControls();
+        spyOn(controls, 'canTakeScreenshot').and.returnValue(true);
+        dataUrlArgs = [];
+        downloadedNames = [];
+        canvas = /** @type {!HTMLCanvasElement} */ (
+          document.createElement('canvas'));
+        spyOn(canvas, 'toDataURL').and.callFake((type, quality) => {
+          dataUrlArgs.push([type, quality]);
+          return 'data:,';
+        });
+        link = /** @type {!HTMLAnchorElement} */ (
+          document.createElement('a'));
+        // Avoid a real download and capture the name of the file.
+        spyOn(link, 'click').and.callFake(() => {
+          downloadedNames.push(link.download);
+        });
+      });
+
+      /**
+       * @param {string=} format
+       * @param {number=} imageQuality
+       */
+      function takeScreenshot(format, imageQuality) {
+        // Only while taking the screenshot, as configure() creates elements.
+        const createElement = spyOn(document, 'createElement')
+            .and.callFake((tagName) => tagName == 'canvas' ? canvas : link);
+        controls.takeScreenshot(format, imageQuality);
+        createElement.and.callThrough();
+      }
+
+      it('uses PNG at full quality by default', () => {
+        takeScreenshot();
+        expect(dataUrlArgs).toEqual([['image/png', 1]]);
+        expect(downloadedNames).toEqual(['videoframe_0.000.png']);
+      });
+
+      it('uses the UI configuration when no arguments are given', () => {
+        ui.configure({
+          saveScreenshotFormat: 'jpg',
+          saveScreenshotQuality: 0.5,
+          saveScreenshotName: (video, format) => 'frame.' + format,
+        });
+        takeScreenshot();
+        expect(dataUrlArgs).toEqual([['image/jpeg', 0.5]]);
+        expect(downloadedNames).toEqual(['frame.jpg']);
+      });
+
+      it('prefers the given arguments over the UI configuration', () => {
+        ui.configure({
+          saveScreenshotFormat: 'jpg',
+          saveScreenshotQuality: 0.5,
+        });
+        takeScreenshot('webp', 0);
+        expect(dataUrlArgs).toEqual([['image/webp', 0]]);
+        expect(downloadedNames).toEqual(['videoframe_0.000.webp']);
+      });
+    });
+
     describe('playing only the audio or the video', () => {
       /** @type {shaka.ui.Controls} */
       let controls;
