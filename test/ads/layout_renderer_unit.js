@@ -428,7 +428,11 @@ describe('LayoutRenderer', () => {
     }
 
     /**
-     * The element drawn at a point of the parent.
+     * The element of the parent drawn at a point of it.  Elements drawn over
+     * the parent from outside of it are hidden while looking, such as the
+     * <touch-controls> that the browser of Chromecast with Android draws over
+     * the page.  (elementsFromPoint() would avoid this, but it needs
+     * Chrome 43.)
      *
      * @param {number} x
      * @param {number} y
@@ -436,7 +440,20 @@ describe('LayoutRenderer', () => {
      */
     function drawnAt(x, y) {
       const rect = parent.getBoundingClientRect();
-      return document.elementFromPoint(rect.left + x, rect.top + y);
+      /** @type {!Array<{element: !HTMLElement, visibility: string}>} */
+      const hidden = [];
+      let element = document.elementFromPoint(rect.left + x, rect.top + y);
+      while (element && !parent.contains(element) &&
+          !element.contains(parent)) {
+        const over = /** @type {!HTMLElement} */ (element);
+        hidden.push({element: over, visibility: over.style.visibility});
+        over.style.visibility = 'hidden';
+        element = document.elementFromPoint(rect.left + x, rect.top + y);
+      }
+      for (const entry of hidden) {
+        entry.element.style.visibility = entry.visibility;
+      }
+      return element;
     }
 
     it('draws the primary video between the assets', () => {
