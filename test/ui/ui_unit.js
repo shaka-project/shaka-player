@@ -1454,7 +1454,9 @@ describe('UI', () => {
       }
 
       beforeEach(async () => {
-        ui = await UiUtils.createUIThroughAPI(videoContainer, video);
+        // Cast disables showUpNext by default.
+        ui = await UiUtils.createUIThroughAPI(
+            videoContainer, video, {showUpNext: true});
         player = ui.getControls().getLocalPlayer();
         queueManager = player.getQueueManager();
         upNext = UiUtils.getElementByClassName(
