@@ -764,8 +764,15 @@ shaka.ui.ResolutionSelection.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.ResolutionSelection.factory_ =
+  new shaka.ui.ResolutionSelection.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'quality', new shaka.ui.ResolutionSelection.Factory());
+    'quality', shaka.ui.ResolutionSelection.factory_);
 
 shaka.ui.Controls.registerElement(
-    'quality', new shaka.ui.ResolutionSelection.Factory());
+    'quality', shaka.ui.ResolutionSelection.factory_);

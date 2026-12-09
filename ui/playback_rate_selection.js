@@ -349,8 +349,15 @@ shaka.ui.PlaybackRateSelection.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.PlaybackRateSelection.factory_ =
+  new shaka.ui.PlaybackRateSelection.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'playback_rate', new shaka.ui.PlaybackRateSelection.Factory());
+    'playback_rate', shaka.ui.PlaybackRateSelection.factory_);
 
 shaka.ui.Controls.registerElement(
-    'playback_rate', new shaka.ui.PlaybackRateSelection.Factory());
+    'playback_rate', shaka.ui.PlaybackRateSelection.factory_);

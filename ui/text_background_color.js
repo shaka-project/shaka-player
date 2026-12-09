@@ -52,8 +52,15 @@ shaka.ui.TextBackgroundColor.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextBackgroundColor.factory_ =
+  new shaka.ui.TextBackgroundColor.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-background-color', new shaka.ui.TextBackgroundColor.Factory());
+    'captions-background-color', shaka.ui.TextBackgroundColor.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-background-color', new shaka.ui.TextBackgroundColor.Factory());
+    'captions-background-color', shaka.ui.TextBackgroundColor.factory_);

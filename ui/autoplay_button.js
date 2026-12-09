@@ -165,8 +165,15 @@ shaka.ui.AutoPlayNextButton.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.AutoPlayNextButton.factory_ =
+  new shaka.ui.AutoPlayNextButton.Factory();
+
 shaka.ui.Controls.registerElement(
-    'autoplay', new shaka.ui.AutoPlayNextButton.Factory());
+    'autoplay', shaka.ui.AutoPlayNextButton.factory_);
 
 shaka.ui.OverflowMenu.registerElement(
-    'autoplay', new shaka.ui.AutoPlayNextButton.Factory());
+    'autoplay', shaka.ui.AutoPlayNextButton.factory_);
