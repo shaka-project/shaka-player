@@ -28,6 +28,7 @@ goog.require('shaka.ui.MediaSession');
 goog.require('shaka.ui.SeekBar');
 goog.require('shaka.ui.SkipAdButton');
 goog.require('shaka.ui.TextStylePreview');
+goog.require('shaka.ui.UpNext');
 goog.require('shaka.ui.Utils');
 goog.require('shaka.ui.VRManager');
 goog.require('shaka.ui.VRPad');
@@ -1712,6 +1713,12 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     }
 
     this.addControlsButtonPanel_();
+
+    if (this.config_.showUpNext) {
+      goog.asserts.assert(
+          this.controlsContainer_, 'Should have a controlsContainer_!');
+      this.elements_.push(new shaka.ui.UpNext(this.controlsContainer_, this));
+    }
 
     if (this.config_.customContextMenu) {
       this.addContextMenu_();

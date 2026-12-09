@@ -486,6 +486,7 @@ shaka.extern.UITrackLabelCallback;
  *   showUIOnPaused: boolean,
  *   customTrackLabel: shaka.extern.UITrackLabelCallback,
  *   showBufferingSpinner: boolean,
+ *   showUpNext: boolean,
  * }}
  *
  * @property {!Array<string>} controlPanelElements
@@ -903,6 +904,18 @@ shaka.extern.UITrackLabelCallback;
  *   <br>
  *   Defaults to <code>true</code> except on mobile and smart TV whose
  *   default value is <code>false</code>.
+ * @property {boolean} showUpNext
+ *   Whether or not to show the next item of the queue, with a countdown and
+ *   buttons to cancel it or to play it right away, while the queue waits
+ *   <code>queue.autoPlayNextDelay</code> seconds to play it.  While it is
+ *   enabled and that player configuration is unset (<code>NaN</code>, its
+ *   default), the UI modifies the player configuration to set it to 10.  A
+ *   delay set explicitly in the player configuration always takes
+ *   precedence: set it to change the length of the countdown, or to
+ *   <code>0</code> to play the next item without a countdown.
+ *   <br>
+ *   Defaults to <code>true</code> except on Chromecast, whose default value
+ *   is <code>false</code>.
  * @exportDoc
  */
 shaka.extern.UIConfiguration;

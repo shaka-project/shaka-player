@@ -259,9 +259,10 @@ describe('Ads', () => {
         const overlay = adContainer.querySelector('video');
         expect(overlay).not.toBeNull();
         expect(overlay.style.display).toBe('');
-        expect(overlay.style.left).toBe('50%');
-        expect(overlay.style.width).toBe('50%');
-        expect(video.style.transform).toBe('scaleX(0.5) scaleY(0.5)');
+        expect(overlay.style.left).toBe('300px');
+        expect(overlay.style.width).toBe('300px');
+        expect(video.style.transform).toBe(
+            'matrix(0.5, 0, 0, 0.5, 0, 0)');
         expect(video.style.zIndex).toBe('1');
 
         // The content is not paused for the overlay.
@@ -299,6 +300,167 @@ describe('Ads', () => {
 
         expect(onStarted).not.toHaveBeenCalled();
         expect(video.style.transform).toBe('');
+
+        await player.unload();
+      });
+    });
+
+    describe('with an SVTA concurrent presentation', () => {
+      const adUri = '/base/test/test/assets/hls-interstitial/ad.m3u8';
+
+      /**
+       * Signals a slot with the given layout from 2 to 8 seconds of the
+       * content.
+       *
+       * @param {!Object} layout
+       */
+      function signalSlot(layout) {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        const envelope = {
+          version: 2,
+          type: 'pod',
+          features: {concurrentPresentation: true},
+          payload: [{
+            duration: 6,
+            slots: [{
+              start: 0,
+              duration: 6,
+              identifiers: [{
+                scheme: 'test',
+                value: 'double-box',
+              }],
+              layoutOptions: [{
+                type: 'squeezebackDoubleBox',
+                layout,
+              }],
+            }],
+          }],
+        };
+        adManager.onDASHMetadata({
+          schemeIdUri: 'urn:svta:advertising-wg:ad-creative-signaling',
+          value: '',
+          startTime: 2,
+          endTime: 8,
+          id: 'concurrent',
+          timescale: 1,
+          eventNode: {
+            tagName: 'Event',
+            attributes: {},
+            children: [JSON.stringify(envelope)],
+            parent: null,
+          },
+        });
+      }
+
+      beforeEach(async () => {
+        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+          pending('Platform without support for multiple media elements.');
+        }
+        player.configure('ads.supportsMultipleMediaElements', true);
+        adManager.setContainers(adContainer, adContainer);
+
+        await player.load(
+            '/base/test/test/assets/hls-interstitial/content.m3u8');
+      });
+
+      it('presents its video with an independent volume', async () => {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        signalSlot({
+          primaryContent: {
+            zDepth: 0,
+            viewport: '25 50 25 0',
+          },
+          assets: [{
+            type: 'application/vnd.apple.mpegurl',
+            uri: adUri,
+            viewport: '25 0 25 50',
+            zDepth: 1,
+            volume: 40,
+          }],
+        });
+        const contentMuted = video.muted;
+        video.play();
+
+        await waiter.timeoutAfter(10)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+        // The video of the asset is in the right half of the picture, and
+        // the content, scaled uniformly, in the left half.
+        const overlay = /** @type {HTMLVideoElement} */ (
+          adContainer.querySelector('video'));
+        expect(overlay).not.toBeNull();
+        expect(overlay.style.display).toBe('');
+        expect(video.style.transform).toContain('matrix(0.5, 0, 0, 0.5,');
+        // Its audio starts at its own volume, and leaves the content alone.
+        expect(overlay.muted).toBe(false);
+        expect(overlay.volume).toBeCloseTo(0.4, 5);
+        expect(video.muted).toBe(contentMuted);
+
+        await waiter.timeoutAfter(20)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+        expect(video.style.transform).toBe('');
+        expect(overlay.style.display).toBe('none');
+        expect(video.paused).toBe(false);
+
+        await player.unload();
+      });
+
+      it('draws a background below the content and its video', async () => {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg"/>');
+        signalSlot({
+          primaryContent: {
+            zDepth: 1,
+            viewport: '25 50 25 0',
+          },
+          assets: [
+            {
+              type: 'image/svg+xml',
+              uri: backgroundUri,
+              viewport: '0 0 0 0',
+              zDepth: 0,
+            },
+            {
+              type: 'application/vnd.apple.mpegurl',
+              uri: adUri,
+              viewport: '25 0 25 50',
+              zDepth: 2,
+            },
+          ],
+        });
+        video.play();
+
+        await waiter.timeoutAfter(10)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+        // The background is drawn once the video of the asset starts.
+        const deadline = Date.now() + 10000;
+        while (!adContainer.querySelector('img') && Date.now() < deadline) {
+          // eslint-disable-next-line no-await-in-loop
+          await shaka.test.Util.delay(0.1);
+        }
+
+        const overlay = adContainer.querySelector('video');
+        const background = /** @type {HTMLImageElement} */ (
+          adContainer.querySelector('img'));
+        expect(overlay).not.toBeNull();
+        expect(background).not.toBeNull();
+        expect(background.src).toBe(backgroundUri);
+        // The background is stacked below the content, and the video of the
+        // asset over it.
+        const children = Array.from(adContainer.childNodes);
+        expect(children.indexOf(background))
+            .toBeLessThan(children.indexOf(overlay));
+        expect(background.style.zIndex).toBe('-1');
+        expect(overlay.style.zIndex).toBe('');
+        expect(video.style.zIndex).toBe('');
+
+        await waiter.timeoutAfter(20)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+        expect(adContainer.querySelector('img')).toBeNull();
+        expect(video.parentElement.style.zIndex).toBe('');
 
         await player.unload();
       });

@@ -542,6 +542,7 @@ shaka.ui.Overlay = class {
       showUIOnPaused: true,
       customTrackLabel: (defaultLabel, track, type) => '',
       showBufferingSpinner: true,
+      showUpNext: true,
     };
 
     if (goog.DEBUG) {
@@ -591,6 +592,7 @@ shaka.ui.Overlay = class {
       config.enableTooltips = false;
       config.doubleClickForFullscreen = false;
       config.enableVrPad = false;
+      config.showUpNext = false;
       config.controlPanelElements = [
         'play_pause',
         'time_and_duration',

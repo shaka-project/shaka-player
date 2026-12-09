@@ -626,7 +626,8 @@ shakaDemo.Config = class {
         .addNumberInput_('Delay before auto playing next item',
             'queue.autoPlayNextDelay',
             /* canBeDecimal= */ true,
-            /* canBeZero= */ true);
+            /* canBeZero= */ true,
+            /* canBeUnset= */ true);
   }
 
   /** @private */
@@ -1356,7 +1357,8 @@ shakaDemo.Config = class {
             'captionsFontScaleFactors')
         .addUIArrayStringInput_('Captions Style Elements',
             'captionsStyleElements')
-        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner');
+        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner')
+        .addUIBoolInput_('Show up next', 'showUpNext');
   }
 
   /** @private */

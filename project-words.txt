@@ -2,6 +2,7 @@
 abrstatuschanged
 abrtest
 haspopup
+labelledby
 menuitemcheckbox
 menuitemradio
 adblocker
@@ -448,6 +449,7 @@ smhd
 smpte
 sntp
 soun
+squeezeback
 srcs
 ssai
 ssim
