@@ -1653,6 +1653,35 @@ describe('MediaSourceEngine', () => {
       expect(mockVideo.play).not.toHaveBeenCalled();
     });
 
+    it('keeps autoplay across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      mockVideo.autoplay = true;
+      mockVideo.paused = true;
+
+      let canPlayThroughListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'canplaythrough') {
+          canPlayThroughListener = callback;
+        }
+      });
+
+      simulatePlaybackBeginning();
+      await resetMSE(initObject);
+      expect(mockVideo.autoplay).toBe(false);
+
+      // Second reset before canplaythrough.
+      await resetMSE(initObject);
+
+      expect(canPlayThroughListener).not.toBe(null);
+      if (!canPlayThroughListener) {
+        return;
+      }
+      canPlayThroughListener({target: mockVideo});
+
+      expect(mockVideo.autoplay).toBe(true);
+    });
+
     it('should not clear autoplay if playback has not begun', async () => {
       await mediaSourceEngine.init(initObject, false);
 
@@ -1688,6 +1717,34 @@ describe('MediaSourceEngine', () => {
       // Segments appended to the new MediaSource must not be treated as the
       // initial buffer gap before the position has been restored.
       expect(mediaSourceEngine.isReloadingMediaSource()).toBe(true);
+
+      expect(loadedMetadataListener).not.toBe(null);
+      if (!loadedMetadataListener) {
+        return;
+      }
+      loadedMetadataListener({target: mockVideo});
+
+      expect(mockVideo.currentTime).toBe(26);
+      expect(mediaSourceEngine.isReloadingMediaSource()).toBe(false);
+    });
+
+    it('keeps the position across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      let loadedMetadataListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'loadedmetadata') {
+          loadedMetadataListener = callback;
+        }
+      });
+
+      mockVideo.currentTime = 26;
+      const firstReset = resetMSE(initObject);
+      mockVideo.currentTime = 0;
+      await firstReset;
+
+      // Second reset before loadedmetadata.
+      await resetMSE(initObject);
 
       expect(loadedMetadataListener).not.toBe(null);
       if (!loadedMetadataListener) {
