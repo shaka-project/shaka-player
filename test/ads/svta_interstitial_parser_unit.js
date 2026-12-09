@@ -255,8 +255,8 @@ describe('SvtaInterstitialParser', () => {
           zDepth: 0,
           fit: LayoutRenderer.Fit.CONTAIN,
           volume: 0,
+          background: null,
         }],
-        background: null,
       }]);
     });
 
@@ -272,6 +272,7 @@ describe('SvtaInterstitialParser', () => {
               viewport: '0 50 50 0',
               fit: 'scaleDown',
               volume: 40,
+              background: null,
             }, {
               type: 'image/png',
               uri: 'logo.png',
@@ -292,12 +293,14 @@ describe('SvtaInterstitialParser', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.SCALE_DOWN,
         volume: 40,
+        background: null,
       }));
       expect(layout.assets[1]).toEqual(jasmine.objectContaining({
         viewport: LayoutRenderer.FULL_VIEWPORT,
         zDepth: 2,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: 0,
+        background: null,
       }));
     });
 

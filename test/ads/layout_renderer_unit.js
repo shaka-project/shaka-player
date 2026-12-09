@@ -125,6 +125,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       });
 
       expect(box(element)).toEqual({
@@ -147,6 +148,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       });
 
       expect(element.getAttribute('width')).toBe('300');
@@ -171,6 +173,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       });
 
       expect(element.style.height).toBe('auto');
@@ -186,6 +189,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       };
       renderer.place(element, banner);
       renderer.place(element, {
@@ -197,6 +201,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       });
 
       expect(box(element)).toEqual({
@@ -286,10 +291,35 @@ describe('LayoutRenderer', () => {
       expect(video.style.transform).toBe('');
     });
 
-    it('sets the background of the container', () => {
-      renderer.render(layoutOf({background: 'red'}));
+    it('draws the background below the asset', () => {
+      const layout = layoutOf({
+        uri: 'data:image/png;base64,',
+        mimeType: 'image/png',
+        overlay: position(0, 0, 960, 540),
+        background: 'red',
+      });
+      renderer.render(layout);
+      const drawn = renderer.draw(layout, () => {});
 
-      expect(container.style.background).toContain('red');
+      expect(drawn.map((e) => e.tagName)).toEqual(['IMG', 'DIV']);
+      const children = Array.from(container.childNodes);
+      expect(children).toEqual([drawn[1], drawn[0]]);
+      expect(drawn[1].style.background).toContain('red');
+      expect(drawn[1].style.left).toBe('0px');
+      expect(drawn[1].style.width).toBe('1920px');
+      // A layout is drawn once.
+      expect(renderer.draw(layout, () => {})).toEqual([]);
+    });
+
+    it('removes what it drew once cleared', () => {
+      const layout = layoutOf({background: 'red'});
+      renderer.render(layout);
+      renderer.draw(layout, () => {});
+      expect(container.childNodes.length).toBe(1);
+
+      renderer.clear(layout);
+
+      expect(container.childNodes.length).toBe(0);
     });
 
     it('resets only what the layout applied', () => {
@@ -302,14 +332,12 @@ describe('LayoutRenderer', () => {
 
       expect(video.style.zIndex).toBe('1');
       expect(video.style.transform).not.toBe('');
-      expect(container.style.background).toContain('red');
 
       renderer.clear();
 
       expect(video.style.zIndex).toBe('');
       expect(video.style.transform).toBe('');
       expect(video.style.transition).toBe('');
-      expect(container.style.background).toBe('');
     });
   });
 
@@ -377,6 +405,7 @@ describe('LayoutRenderer', () => {
         zDepth,
         fit: LayoutRenderer.Fit.CONTAIN,
         volume: null,
+        background: null,
       };
     }
 
@@ -571,6 +600,7 @@ describe('LayoutRenderer', () => {
         zDepth: 1,
         fit,
         volume: null,
+        background: null,
       };
     }
 

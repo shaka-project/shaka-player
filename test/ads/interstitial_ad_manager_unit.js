@@ -2953,8 +2953,8 @@ describe('Interstitial Ad manager', () => {
             zDepth: 1,
             fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
             volume: null,
+            background: null,
           }],
-          background: null,
         }],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({
@@ -3545,8 +3545,8 @@ describe('Interstitial Ad manager', () => {
           zDepth: 1,
           fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
           volume: null,
+          background: null,
         }],
-        background: null,
       }],
       clickThroughUrl: null,
       tracking: [],
@@ -3647,8 +3647,8 @@ describe('Interstitial Ad manager', () => {
             zDepth: 1,
             fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
             volume: null,
+            background: null,
           }],
-          background: null,
         }],
         clickThroughUrl: clickThroughUrl,
         tracking: [],
@@ -4088,7 +4088,8 @@ describe('Interstitial Ad manager', () => {
             background: 'url("' + backgroundUri + '")',
           })]);
 
-          expect(preloadedUris()).toEqual([backgroundUri, imageUri]);
+          expect(preloadedUris().sort())
+              .toEqual([imageUri, backgroundUri].sort());
           // Nothing is added to the document to preload them.
           expect(document.head.querySelector('link[rel="preload"]'))
               .toBeNull();
