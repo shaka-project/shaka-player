@@ -61,8 +61,14 @@ shaka.ui.TextStyleGroup.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextStyleGroup.factory_ = new shaka.ui.TextStyleGroup.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-style', new shaka.ui.TextStyleGroup.Factory());
+    'captions-style', shaka.ui.TextStyleGroup.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-style', new shaka.ui.TextStyleGroup.Factory());
+    'captions-style', shaka.ui.TextStyleGroup.factory_);

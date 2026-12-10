@@ -52,8 +52,14 @@ shaka.ui.TextFontOpacity.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextFontOpacity.factory_ = new shaka.ui.TextFontOpacity.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-font-opacity', new shaka.ui.TextFontOpacity.Factory());
+    'captions-font-opacity', shaka.ui.TextFontOpacity.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-font-opacity', new shaka.ui.TextFontOpacity.Factory());
+    'captions-font-opacity', shaka.ui.TextFontOpacity.factory_);

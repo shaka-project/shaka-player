@@ -225,8 +225,15 @@ shaka.ui.AudioLanguageSelection.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.AudioLanguageSelection.factory_ =
+  new shaka.ui.AudioLanguageSelection.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'language', new shaka.ui.AudioLanguageSelection.Factory());
+    'language', shaka.ui.AudioLanguageSelection.factory_);
 
 shaka.ui.Controls.registerElement(
-    'language', new shaka.ui.AudioLanguageSelection.Factory());
+    'language', shaka.ui.AudioLanguageSelection.factory_);

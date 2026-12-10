@@ -120,8 +120,14 @@ shaka.ui.FullscreenButton.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.FullscreenButton.factory_ = new shaka.ui.FullscreenButton.Factory();
+
 shaka.ui.Controls.registerElement(
-    'fullscreen', new shaka.ui.FullscreenButton.Factory());
+    'fullscreen', shaka.ui.FullscreenButton.factory_);
 
 shaka.ui.Controls.registerBigElement(
-    'fullscreen', new shaka.ui.FullscreenButton.Factory());
+    'fullscreen', shaka.ui.FullscreenButton.factory_);
