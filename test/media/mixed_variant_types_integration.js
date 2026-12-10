@@ -325,16 +325,18 @@ describe('Mixed variant types', () => {
   }
 
   /**
-   * The URL of the current MediaSource.  Unlike currentSrc, which the element
+   * Identifies the current MediaSource.  Unlike currentSrc, which the element
    * updates asynchronously (late on slow devices such as Chromecast), it
-   * changes as soon as the MediaSource is recreated.
+   * changes as soon as the MediaSource is recreated.  The <source> element is
+   * compared rather than its URL: Tizen 3 has been seen to give a new
+   * MediaSource the same object URL as the previous, revoked one.
    *
-   * @return {string}
+   * @return {(HTMLSourceElement|string)}
    */
   function getSrc() {
     const source = /** @type {HTMLSourceElement} */ (
       video.querySelector('source'));
-    return source ? source.src : video.src;
+    return source || video.src;
   }
 
   /** @param {string} type */
