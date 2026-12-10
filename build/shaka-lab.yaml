@@ -346,6 +346,7 @@ ChromeOS:
 
 Tizen:
   browser: tizen
+  timeout_minutes: 50
 
 XboxOne:
   browser: xboxone
