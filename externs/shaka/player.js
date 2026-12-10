@@ -2220,7 +2220,8 @@ shaka.extern.SpeechToTextConfiguration;
  * @property {number} stallSkip
  *   The number of seconds that the player will skip forward when a stall has
  *   been detected.  If 0, the player will pause and immediately play instead of
- *   seeking.  A value of 0 is recommended and provided as default on TV
+ *   seeking, and will only seek (by 0.1 seconds) on its last attempt to break
+ *   the same stall.  A value of 0 is recommended and provided as default on TV
  *   platforms (WebOS, Tizen, Chromecast, etc).
  *   <br>
  *   Defaults to <code>0.1</code>  except on Tizen, WebOS, Chromecast,
