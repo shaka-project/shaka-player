@@ -199,11 +199,15 @@ shaka.ui.LoopButton.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'loop', new shaka.ui.LoopButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.LoopButton.factory_ =
+  new shaka.ui.LoopButton.Factory();
 
-shaka.ui.Controls.registerElement(
-    'loop', new shaka.ui.LoopButton.Factory());
+shaka.ui.OverflowMenu.registerElement('loop', shaka.ui.LoopButton.factory_);
 
-shaka.ui.Controls.registerBigElement(
-    'loop', new shaka.ui.LoopButton.Factory());
+shaka.ui.Controls.registerElement('loop', shaka.ui.LoopButton.factory_);
+
+shaka.ui.Controls.registerBigElement('loop', shaka.ui.LoopButton.factory_);

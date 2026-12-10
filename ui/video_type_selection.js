@@ -272,8 +272,15 @@ shaka.ui.VideoTypeSelection.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.VideoTypeSelection.factory_ =
+  new shaka.ui.VideoTypeSelection.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'video_type', new shaka.ui.VideoTypeSelection.Factory());
+    'video_type', shaka.ui.VideoTypeSelection.factory_);
 
 shaka.ui.Controls.registerElement(
-    'video_type', new shaka.ui.VideoTypeSelection.Factory());
+    'video_type', shaka.ui.VideoTypeSelection.factory_);

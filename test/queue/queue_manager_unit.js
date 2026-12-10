@@ -421,6 +421,18 @@ describe('QueueManager', () => {
       expect(scheduledSpy).not.toHaveBeenCalled();
       expect(queueManager.getCurrentItemIndex()).toBe(1);
     });
+
+    it('advances immediately when it is unset', async () => {
+      const config = queueManager.getConfiguration();
+      config.autoPlayNextDelay = NaN;
+      queueManager.configure(config);
+
+      player.dispatchEvent(new shaka.util.FakeEvent('complete'));
+      await shaka.test.Util.shortDelay();
+
+      expect(scheduledSpy).not.toHaveBeenCalled();
+      expect(queueManager.getCurrentItemIndex()).toBe(1);
+    });
   });
 
   it('adds text, thumbnail, and chapter tracks', async () => {

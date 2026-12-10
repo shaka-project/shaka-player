@@ -1390,6 +1390,260 @@ describe('UI', () => {
       });
     });
 
+    describe('up next', () => {
+      /** @type {shaka.extern.IQueueManager} */
+      let queueManager;
+      /** @type {!HTMLElement} */
+      let upNext;
+      /** @type {!shaka.ui.Overlay} */
+      let ui;
+
+      /**
+       * @param {?shaka.extern.QueueItemMetadata} metadata
+       * @return {shaka.extern.QueueItem}
+       */
+      function queueItem(metadata) {
+        return {
+          manifestUri: 'fake:0',
+          preloadManager: null,
+          startTime: null,
+          mimeType: null,
+          config: null,
+          extraText: null,
+          extraThumbnail: null,
+          extraChapter: null,
+          metadata,
+        };
+      }
+
+      /**
+       * Fires what the queue fires when the current item ends.
+       *
+       * @param {number} itemIndex
+       * @param {number} delay
+       */
+      function schedule(itemIndex, delay) {
+        queueManager.dispatchEvent(new shaka.util.FakeEvent(
+            'autoplaynextscheduled',
+            new Map().set('itemIndex', itemIndex).set('delay', delay)));
+      }
+
+      /**
+       * @param {string} className
+       * @return {!HTMLElement}
+       */
+      function getPart(className) {
+        return UiUtils.getElementByClassName(upNext, className);
+      }
+
+      /**
+       * The heading in the language of the browser.
+       *
+       * @param {number} seconds
+       * @return {string}
+       */
+      function upNextIn(seconds) {
+        return ui.getControls().getLocalization()
+            .resolve(shaka.ui.Locales.Ids.UP_NEXT)
+            .replace('[SECONDS]', String(seconds));
+      }
+
+      /** @return {boolean} */
+      function isShown() {
+        return !upNext.classList.contains('shaka-hidden');
+      }
+
+      beforeEach(async () => {
+        // Cast disables showUpNext by default.
+        ui = await UiUtils.createUIThroughAPI(
+            videoContainer, video, {showUpNext: true});
+        player = ui.getControls().getLocalPlayer();
+        queueManager = player.getQueueManager();
+        upNext = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-up-next');
+      });
+
+      afterEach(() => {
+        jasmine.clock().uninstall();
+      });
+
+      it('is hidden until the queue schedules the next item', () => {
+        expect(isShown()).toBe(false);
+
+        queueManager.insertItems([
+          queueItem(null),
+          queueItem({title: 'Second', poster: 'fake.png'}),
+        ]);
+        schedule(1, 5);
+
+        expect(isShown()).toBe(true);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(5));
+        expect(getPart('shaka-up-next-title').textContent).toBe('Second');
+        expect(getPart('shaka-up-next-position').textContent).toBe('2 / 2');
+        const poster = /** @type {!HTMLImageElement} */ (
+          upNext.querySelector('img'));
+        expect(poster.getAttribute('src')).toBe('fake.png');
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(false);
+        expect(upNext.getAttribute('role')).toBe('dialog');
+        expect(upNext.getAttribute('aria-labelledby'))
+            .toBe(getPart('shaka-up-next-heading').id);
+      });
+
+      it('counts down', () => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(1000));
+        queueManager.insertItems([queueItem(null), queueItem({title: 'A'})]);
+        schedule(1, 5);
+
+        jasmine.clock().tick(2000);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(3));
+        expect(getPart('shaka-up-next-progress').style.width).toBe('40%');
+      });
+
+      it('shows the title alone without a poster', () => {
+        queueManager.insertItems([queueItem(null), queueItem({title: 'A'})]);
+        schedule(1, 5);
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(true);
+        expect(getPart('shaka-up-next-title').textContent).toBe('A');
+      });
+
+      it('shows the poster with a generic title without a title', () => {
+        queueManager.insertItems(
+            [queueItem(null), queueItem({poster: 'fake.png'})]);
+        schedule(1, 5);
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(false);
+        expect(getPart('shaka-up-next-title').textContent).toBe(
+            ui.getControls().getLocalization()
+                .resolve(shaka.ui.Locales.Ids.SKIP_NEXT));
+      });
+
+      it('shows the countdown without any metadata', () => {
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        expect(isShown()).toBe(true);
+        expect(getPart('shaka-up-next-title').classList
+            .contains('shaka-hidden')).toBe(true);
+        expect(getPart('shaka-up-next-heading').textContent)
+            .toBe(upNextIn(5));
+        expect(getPart('shaka-up-next-position').textContent).toBe('2 / 2');
+      });
+
+      it('drops a poster that fails to load', () => {
+        queueManager.insertItems([
+          queueItem(null),
+          queueItem({title: 'A', poster: 'fake.png'}),
+        ]);
+        schedule(1, 5);
+        upNext.querySelector('img').dispatchEvent(new Event('error'));
+
+        expect(upNext.classList.contains('shaka-up-next-no-thumb'))
+            .toBe(true);
+        expect(getPart('shaka-up-next-title').textContent).toBe('A');
+      });
+
+      it('cancels the next item', () => {
+        const cancel = spyOn(queueManager, 'cancelAutoPlayNext');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        getPart('shaka-up-next-cancel').click();
+        expect(cancel).toHaveBeenCalledTimes(1);
+
+        const event = new KeyboardEvent('keydown', {bubbles: true});
+        // KeyboardEvent.key is undefined on some platforms, such as Tizen 3.
+        Object.defineProperty(event, 'key', {value: 'Escape'});
+        getPart('shaka-up-next-play').dispatchEvent(event);
+        expect(cancel).toHaveBeenCalledTimes(2);
+      });
+
+      it('plays the next item right away', () => {
+        const playItem = spyOn(queueManager, 'playItem')
+            .and.returnValue(Promise.resolve());
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        getPart('shaka-up-next-play').click();
+        expect(playItem).toHaveBeenCalledWith(1);
+      });
+
+      it('does not play or pause when clicked', () => {
+        const playPause =
+            spyOn(ui.getControls(), 'playPausePresentation');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+
+        upNext.click();
+        expect(playPause).not.toHaveBeenCalled();
+      });
+
+      it('hides when the queue cancels or moves on', () => {
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('autoplaynextcancelled'));
+        expect(isShown()).toBe(false);
+
+        schedule(1, 5);
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('currentitemchanged'));
+        expect(isShown()).toBe(false);
+      });
+
+      it('hides the title and the big buttons while shown', () => {
+        const controlsContainer = UiUtils.getElementByClassName(
+            videoContainer, 'shaka-controls-container');
+        queueManager.insertItems([queueItem(null), queueItem(null)]);
+        schedule(1, 5);
+        expect(controlsContainer.classList.contains('shaka-up-next-shown'))
+            .toBe(true);
+
+        queueManager.dispatchEvent(
+            new shaka.util.FakeEvent('autoplaynextcancelled'));
+        expect(controlsContainer.classList.contains('shaka-up-next-shown'))
+            .toBe(false);
+      });
+
+      it('is removed with showUpNext set to false', () => {
+        ui.configure('showUpNext', false);
+        expect(videoContainer.getElementsByClassName('shaka-up-next').length)
+            .toBe(0);
+        // Unset again, so the queue advances immediately.
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBeNaN();
+      });
+
+      it('gives 10 seconds to cancel', () => {
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(10);
+
+        // Also after the queue resets the configuration for an item.
+        player.resetConfiguration();
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(10);
+      });
+
+      it('keeps the delay set by the app', () => {
+        player.configure('queue.autoPlayNextDelay', 3);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(3);
+
+        ui.configure('showUpNext', false);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(3);
+      });
+
+      it('keeps a delay of 0 set by the app', () => {
+        player.configure('queue.autoPlayNextDelay', 0);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
+
+        player.configure('queue.autoPlayNext', false);
+        expect(player.getConfiguration().queue.autoPlayNextDelay).toBe(0);
+      });
+    });
+
     describe('control panel buttons with submenus', () => {
       /** @type {!HTMLElement} */
       let resolutionMenu;
@@ -2482,9 +2736,85 @@ describe('UI', () => {
           });
     });
 
+    describe('takeScreenshot', () => {
+      /** @type {shaka.ui.Overlay} */
+      let ui;
+      /** @type {shaka.ui.Controls} */
+      let controls;
+      /** @type {!Array<!Array<?>>} */
+      let dataUrlArgs;
+      /** @type {!Array<string>} */
+      let downloadedNames;
+      /** @type {!HTMLCanvasElement} */
+      let canvas;
+      /** @type {!HTMLAnchorElement} */
+      let link;
+
+      beforeEach(async () => {
+        ui = await UiUtils.createUIThroughAPI(videoContainer, video, {});
+        controls = ui.getControls();
+        spyOn(controls, 'canTakeScreenshot').and.returnValue(true);
+        dataUrlArgs = [];
+        downloadedNames = [];
+        canvas = /** @type {!HTMLCanvasElement} */ (
+          document.createElement('canvas'));
+        spyOn(canvas, 'toDataURL').and.callFake((type, quality) => {
+          dataUrlArgs.push([type, quality]);
+          return 'data:,';
+        });
+        link = /** @type {!HTMLAnchorElement} */ (
+          document.createElement('a'));
+        // Avoid a real download and capture the name of the file.
+        spyOn(link, 'click').and.callFake(() => {
+          downloadedNames.push(link.download);
+        });
+      });
+
+      /**
+       * @param {string=} format
+       * @param {number=} imageQuality
+       */
+      function takeScreenshot(format, imageQuality) {
+        // Only while taking the screenshot, as configure() creates elements.
+        const createElement = spyOn(document, 'createElement')
+            .and.callFake((tagName) => tagName == 'canvas' ? canvas : link);
+        controls.takeScreenshot(format, imageQuality);
+        createElement.and.callThrough();
+      }
+
+      it('uses PNG at full quality by default', () => {
+        takeScreenshot();
+        expect(dataUrlArgs).toEqual([['image/png', 1]]);
+        expect(downloadedNames).toEqual(['videoframe_0.000.png']);
+      });
+
+      it('uses the UI configuration when no arguments are given', () => {
+        ui.configure({
+          saveScreenshotFormat: 'jpg',
+          saveScreenshotQuality: 0.5,
+          saveScreenshotName: (video, format) => 'frame.' + format,
+        });
+        takeScreenshot();
+        expect(dataUrlArgs).toEqual([['image/jpeg', 0.5]]);
+        expect(downloadedNames).toEqual(['frame.jpg']);
+      });
+
+      it('prefers the given arguments over the UI configuration', () => {
+        ui.configure({
+          saveScreenshotFormat: 'jpg',
+          saveScreenshotQuality: 0.5,
+        });
+        takeScreenshot('webp', 0);
+        expect(dataUrlArgs).toEqual([['image/webp', 0]]);
+        expect(downloadedNames).toEqual(['videoframe_0.000.webp']);
+      });
+    });
+
     describe('playing only the audio or the video', () => {
       /** @type {shaka.ui.Controls} */
       let controls;
+      /** @type {!jasmine.Spy} */
+      let getVariantTracks;
       /** @type {!jasmine.Spy} */
       let isPlayingAudioOnly;
       /** @type {!jasmine.Spy} */
@@ -2496,6 +2826,11 @@ describe('UI', () => {
             'mute',
             'volume',
             'picture_in_picture',
+            'overflow_menu',
+          ],
+          overflowMenuButtons: [
+            'quality',
+            'language',
           ],
           // Document Picture-in-Picture shows the controls, so it is also
           // useful without video.
@@ -2510,10 +2845,24 @@ describe('UI', () => {
 
         const manifest = shaka.test.ManifestGenerator.generate((manifest) => {
           manifest.addVariant(0, (variant) => {
+            variant.language = 'en';
+            variant.bandwidth = 1e6;
             variant.addVideo(1, (stream) => {
               stream.size(640, 480);
             });
             variant.addAudio(2);
+          });
+          manifest.addVariant(3, (variant) => {
+            variant.language = 'en';
+            variant.bandwidth = 1e5;
+            variant.addAudio(4);
+          });
+          manifest.addVariant(5, (variant) => {
+            variant.language = 'en';
+            variant.bandwidth = 9e5;
+            variant.addVideo(6, (stream) => {
+              stream.size(640, 480);
+            });
           });
         });
         shaka.media.ManifestParser.registerParserByMime(
@@ -2521,6 +2870,7 @@ describe('UI', () => {
         await player.load(
             /* uri= */ 'fake', /* startTime= */ 0, fakeMimeType);
 
+        getVariantTracks = spyOn(player, 'getVariantTracks').and.callThrough();
         isPlayingAudioOnly =
             spyOn(player, 'isPlayingAudioOnly').and.returnValue(false);
         isPlayingVideoOnly =
@@ -2528,16 +2878,19 @@ describe('UI', () => {
       });
 
       /**
-       * Pretends that only the audio, only the video, or both are played,
-       * e.g. after switching to an audio-only or a video-only variant mixed
-       * with audio-video ones.
+       * Pretends that the variant with |id| is playing, without waiting for
+       * the fake content to be streamed.
        *
-       * @param {string} what 'audio', 'video' or 'both'.
+       * @param {number} id
        * @return {!Promise}
        */
-      async function play(what) {
-        isPlayingAudioOnly.and.returnValue(what == 'audio');
-        isPlayingVideoOnly.and.returnValue(what == 'video');
+      async function playVariant(id) {
+        const tracks = player.getVariantTracks();
+        getVariantTracks.and.returnValue(tracks.map((t) => {
+          return Object.assign({}, t, {active: t.id == id});
+        }));
+        isPlayingAudioOnly.and.returnValue(id == 3);
+        isPlayingVideoOnly.and.returnValue(id == 5);
         player.dispatchEvent(new shaka.util.FakeEvent('variantchanged'));
         // The UI gets the events of the player through the cast proxy.
         await Util.shortDelay();
@@ -2550,6 +2903,15 @@ describe('UI', () => {
         return /** @type {!HTMLElement} */ (poster);
       }
 
+      /** @return {string} The label of Auto, or '' if hidden. */
+      function getAutoQuality() {
+        const autoQuality = /** @type {HTMLElement} */ (
+          videoContainer.querySelector('.shaka-current-auto-quality'));
+        goog.asserts.assert(autoQuality, 'Missing auto quality');
+        return autoQuality.style.display == 'none' ?
+            '' : autoQuality.textContent;
+      }
+
       /**
        * @param {string} className
        * @return {boolean}
@@ -2560,21 +2922,111 @@ describe('UI', () => {
         return element.classList.contains('shaka-hidden');
       }
 
-      it('shows when only the audio is played', async () => {
-        await play('both');
-        expect(getPoster().classList).toContain('shaka-hidden');
+      it('offers the audio-only variant after the resolutions', async () => {
+        await playVariant(0);
+        const resolutions = Array.from(videoContainer.querySelectorAll(
+            'button.explicit-resolution > span')).map((s) => s.textContent);
+        expect(resolutions).toEqual(['480p', 'Audio only']);
 
-        await play('audio');
+        const selectVariantTrack = spyOn(player, 'selectVariantTrack');
+        const button = /** @type {!HTMLElement} */ (
+          videoContainer.querySelector('button.shaka-audio-only-button'));
+        button.click();
+        expect(player.getConfiguration().abr.enabled).toBe(false);
+        expect(selectVariantTrack).toHaveBeenCalledWith(
+            jasmine.objectContaining({id: 3}), jasmine.any(Boolean));
+      });
+
+      it('offers turning the audio off', async () => {
+        await playVariant(0);
+        const selector = '.shaka-audio-languages ' +
+            'button:not(.shaka-back-to-overflow-button)';
+        const languages = Array.from(videoContainer.querySelectorAll(selector))
+            .map((b) => b.querySelector('span').textContent);
+        expect(languages.length).toBe(2);
+        expect(languages[1]).toBe(getOffLabel());
+
+        player.configure('abr.enabled', true);
+        const selectVariantTrack = spyOn(player, 'selectVariantTrack');
+        getOffButton().click();
+        expect(player.getConfiguration().abr.enabled).toBe(false);
+        expect(selectVariantTrack).toHaveBeenCalledWith(
+            jasmine.objectContaining({id: 5}), true);
+      });
+
+      it('turns the audio and adaptation back on', async () => {
+        await playVariant(0);
+        player.configure('abr.enabled', true);
+        spyOn(player, 'selectVariantTrack');
+        getOffButton().click();
+        await playVariant(5);
+        expect(getOffButton().getAttribute('aria-checked')).toBe('true');
+        const currentSelection = videoContainer.querySelector(
+            '.shaka-language-button .shaka-current-selection-span');
+        goog.asserts.assert(currentSelection, 'Missing current selection');
+        expect(currentSelection.textContent).toBe(getOffLabel());
+
+        const selectAudioTrack = spyOn(player, 'selectAudioTrack');
+        getLanguageButton().click();
+        expect(selectAudioTrack).toHaveBeenCalledWith(
+            jasmine.objectContaining({language: 'en'}));
+        expect(player.getConfiguration().abr.enabled).toBe(true);
+      });
+
+      it('keeps adaptation disabled if it was before turning the audio off',
+          async () => {
+            await playVariant(0);
+            player.configure('abr.enabled', false);
+            spyOn(player, 'selectVariantTrack');
+            getOffButton().click();
+            await playVariant(5);
+
+            spyOn(player, 'selectAudioTrack');
+            getLanguageButton().click();
+            expect(player.getConfiguration().abr.enabled).toBe(false);
+          });
+
+      /** @return {string} */
+      function getOffLabel() {
+        return controls.getLocalization().resolve(shaka.ui.Locales.Ids.OFF);
+      }
+
+      /** @return {!HTMLElement} */
+      function getOffButton() {
+        const button =
+            videoContainer.querySelector('button.shaka-audio-off-button');
+        goog.asserts.assert(button, 'Missing Off button');
+        return /** @type {!HTMLElement} */ (button);
+      }
+
+      /** @return {!HTMLElement} */
+      function getLanguageButton() {
+        const button = videoContainer.querySelector(
+            '.shaka-audio-languages button:not(.shaka-audio-off-button)' +
+            ':not(.shaka-back-to-overflow-button)');
+        goog.asserts.assert(button, 'Missing language button');
+        return /** @type {!HTMLElement} */ (button);
+      }
+
+      it('shows when only the audio is played', async () => {
+        await playVariant(0);
+        expect(getPoster().classList).toContain('shaka-hidden');
+        expect(getAutoQuality()).toBe('480p');
+
+        await playVariant(3);
         expect(getPoster().classList).not.toContain('shaka-hidden');
+        // There is no resolution to show.
+        expect(getAutoQuality()).toBe('');
         expect(isHidden('shaka-mute-button')).toBe(false);
 
-        await play('both');
+        await playVariant(0);
         expect(getPoster().classList).toContain('shaka-hidden');
+        expect(getAutoQuality()).toBe('480p');
       });
 
       it('covers the video with its poster when only the audio is played',
           async () => {
-            await play('audio');
+            await playVariant(3);
             const poster = getPoster();
             expect(poster.style.backgroundImage).toBe('');
 
@@ -2594,16 +3046,16 @@ describe('UI', () => {
 
       it('hides the volume controls when only the video is played',
           async () => {
-            await play('both');
+            await playVariant(0);
             expect(isHidden('shaka-mute-button')).toBe(false);
             expect(isHidden('shaka-volume-bar-container')).toBe(false);
 
-            await play('video');
+            await playVariant(5);
             expect(isHidden('shaka-mute-button')).toBe(true);
             expect(isHidden('shaka-volume-bar-container')).toBe(true);
             expect(getPoster().classList).toContain('shaka-hidden');
 
-            await play('both');
+            await playVariant(0);
             expect(isHidden('shaka-mute-button')).toBe(false);
             expect(isHidden('shaka-volume-bar-container')).toBe(false);
           });
@@ -2613,23 +3065,23 @@ describe('UI', () => {
             if (!controls.isPiPAllowed()) {
               pending('Picture-in-Picture is not available.');
             }
-            await play('both');
+            await playVariant(0);
             expect(isHidden('shaka-pip-button')).toBe(false);
 
-            await play('audio');
+            await playVariant(3);
             expect(isHidden('shaka-pip-button')).toBe(true);
 
-            await play('both');
+            await playVariant(0);
             expect(isHidden('shaka-pip-button')).toBe(false);
           });
 
       it('takes no screenshot when only the audio is played', async () => {
         // Clear content is needed to take a screenshot.
         spyOn(player, 'drmInfo').and.returnValue(null);
-        await play('both');
+        await playVariant(0);
         expect(controls.canTakeScreenshot()).toBe(true);
 
-        await play('audio');
+        await playVariant(3);
         expect(controls.canTakeScreenshot()).toBe(false);
       });
 
@@ -2644,11 +3096,11 @@ describe('UI', () => {
         ]);
         spyOn(player, 'seekRange').and.returnValue({start: 0, end: 60});
 
-        await play('audio');
+        await playVariant(3);
         controls.frameByFrame_(1);
         expect(seek).not.toHaveBeenCalled();
 
-        await play('both');
+        await playVariant(0);
         controls.frameByFrame_(1);
         expect(seek).toHaveBeenCalled();
       });

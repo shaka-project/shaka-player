@@ -188,11 +188,14 @@ shaka.ui.MuteButton.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'mute', new shaka.ui.MuteButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.MuteButton.factory_ = new shaka.ui.MuteButton.Factory();
 
-shaka.ui.Controls.registerElement(
-    'mute', new shaka.ui.MuteButton.Factory());
+shaka.ui.OverflowMenu.registerElement('mute', shaka.ui.MuteButton.factory_);
 
-shaka.ui.Controls.registerBigElement(
-    'mute', new shaka.ui.MuteButton.Factory());
+shaka.ui.Controls.registerElement('mute', shaka.ui.MuteButton.factory_);
+
+shaka.ui.Controls.registerBigElement('mute', shaka.ui.MuteButton.factory_);

@@ -18,6 +18,7 @@
 +../../lib/ads/interstitial_tracker.js
 +../../lib/ads/layout_renderer.js
 +../../lib/ads/presentation_selector.js
++../../lib/ads/public_interstitial.js
 +../../lib/ads/media_tailor_ad.js
 +../../lib/ads/media_tailor_ad_manager.js
 +../../lib/ads/server_side_ad.js

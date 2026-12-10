@@ -103,8 +103,14 @@ shaka.ui.RecenterVRButton.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.RecenterVRButton.factory_ = new shaka.ui.RecenterVRButton.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'recenter_vr', new shaka.ui.RecenterVRButton.Factory());
+    'recenter_vr', shaka.ui.RecenterVRButton.factory_);
 
 shaka.ui.Controls.registerElement(
-    'recenter_vr', new shaka.ui.RecenterVRButton.Factory());
+    'recenter_vr', shaka.ui.RecenterVRButton.factory_);

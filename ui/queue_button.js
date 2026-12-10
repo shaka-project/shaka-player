@@ -213,8 +213,12 @@ shaka.ui.QueueButton.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'queue', new shaka.ui.QueueButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.QueueButton.factory_ = new shaka.ui.QueueButton.Factory();
 
-shaka.ui.Controls.registerElement(
-    'queue', new shaka.ui.QueueButton.Factory());
+shaka.ui.OverflowMenu.registerElement('queue', shaka.ui.QueueButton.factory_);
+
+shaka.ui.Controls.registerElement('queue', shaka.ui.QueueButton.factory_);

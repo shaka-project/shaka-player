@@ -114,11 +114,18 @@ shaka.ui.SeekButton.SeekBackwardFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SeekButton.seekBackwardFactory_ =
+  new shaka.ui.SeekButton.SeekBackwardFactory();
+
 shaka.ui.Controls.registerElement(
-    'seek_backward', new shaka.ui.SeekButton.SeekBackwardFactory());
+    'seek_backward', shaka.ui.SeekButton.seekBackwardFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'seek_backward', new shaka.ui.SeekButton.SeekBackwardFactory());
+    'seek_backward', shaka.ui.SeekButton.seekBackwardFactory_);
 
 
 /**
@@ -133,8 +140,15 @@ shaka.ui.SeekButton.SeekForwardFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SeekButton.seekForwardFactory_ =
+  new shaka.ui.SeekButton.SeekForwardFactory();
+
 shaka.ui.Controls.registerElement(
-    'seek_forward', new shaka.ui.SeekButton.SeekForwardFactory());
+    'seek_forward', shaka.ui.SeekButton.seekForwardFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'seek_forward', new shaka.ui.SeekButton.SeekForwardFactory());
+    'seek_forward', shaka.ui.SeekButton.seekForwardFactory_);

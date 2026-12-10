@@ -409,6 +409,19 @@ shaka.extern.UIFontStyle;
 shaka.extern.UITrackLabelCallback;
 
 /**
+ * A callback for customizing the filename used for screenshots
+ * and in the save_video_frame button.
+ *
+ * The callback receives the local video element
+ * and the image format (e.g. 'png').
+ * Return a string with the filename including the file extension.
+ *
+ * @typedef {function(!HTMLVideoElement, string): string}
+ * @exportDoc
+ */
+shaka.extern.UIScreenshotNameCallback;
+
+/**
  * @description
  * The UI's configuration options.
  *
@@ -486,6 +499,10 @@ shaka.extern.UITrackLabelCallback;
  *   showUIOnPaused: boolean,
  *   customTrackLabel: shaka.extern.UITrackLabelCallback,
  *   showBufferingSpinner: boolean,
+ *   showUpNext: boolean,
+ *   saveScreenshotFormat: string,
+ *   saveScreenshotQuality: number,
+ *   saveScreenshotName: shaka.extern.UIScreenshotNameCallback,
  * }}
  *
  * @property {!Array<string>} controlPanelElements
@@ -903,6 +920,44 @@ shaka.extern.UITrackLabelCallback;
  *   <br>
  *   Defaults to <code>true</code> except on mobile and smart TV whose
  *   default value is <code>false</code>.
+ * @property {boolean} showUpNext
+ *   Whether or not to show the next item of the queue, with a countdown and
+ *   buttons to cancel it or to play it right away, while the queue waits
+ *   <code>queue.autoPlayNextDelay</code> seconds to play it.  While it is
+ *   enabled and that player configuration is unset (<code>NaN</code>, its
+ *   default), the UI modifies the player configuration to set it to 10.  A
+ *   delay set explicitly in the player configuration always takes
+ *   precedence: set it to change the length of the countdown, or to
+ *   <code>0</code> to play the next item without a countdown.
+ *   <br>
+ *   Defaults to <code>true</code> except on Chromecast, whose default value
+ *   is <code>false</code>.
+ * @property {string} saveScreenshotFormat
+ *   The image format to use when taking screenshots with the
+ *   <code>'take_screenshot'</code> keyboard shortcut and the
+ *   <code>'save_video_frame'</code> button.
+ *   Known possible values are <code>'png'</code>, <code>'jpg'</code>
+ *   and <code>'webp'</code>, the supported image formats vary between browsers.
+ *   Copying the video frame to the clipboard always uses PNG.
+ *   <br>
+ *   Defaults to <code>'png'</code>.
+ * @property {number} saveScreenshotQuality
+ *   The image quality to use when taking screenshots with the
+ *   <code>'take_screenshot'</code> keyboard shortcut and the
+ *   <code>'save_video_frame'</code> button.
+ *   The value should be between <code>0</code> and <code>1</code>.
+ *   It is ignored by formats that do not support a quality setting, such as
+ *   <code>'png'</code>.
+ *   <br>
+ *   Defaults to <code>1</code>.
+ * @property {shaka.extern.UIScreenshotNameCallback} saveScreenshotName
+ *   A callback to customize the filename to use when taking screenshots with
+ *   the <code>'take_screenshot'</code> keyboard shortcut and the
+ *   <code>'save_video_frame'</code> button.
+ *   The callback receives the local video element and the image format.
+ *   <br>
+ *   The default callback returns
+ *   <code>'videoframe_{timestamp}.{format}'</code>.
  * @exportDoc
  */
 shaka.extern.UIConfiguration;

@@ -157,6 +157,297 @@ describe('SvtaInterstitialParser', () => {
         'trackingEvent'), 'trackingEvent')).toBeNull();
   });
 
+  describe('with concurrent presentations', () => {
+    function concurrentSlot(fields = {}) {
+      return Object.assign({
+        start: 0,
+        duration: 12,
+        identifiers: [{
+          scheme: 'test',
+          value: 'creative',
+        }],
+        layoutOptions: [{
+          type: 'cornerOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'corner.png',
+              viewport: '0 50 50 0',
+            }],
+          },
+        }],
+      }, fields);
+    }
+
+    function concurrentEnvelope(slots) {
+      return {
+        version: 2,
+        type: 'pod',
+        features: {concurrentPresentation: true},
+        payload: [{
+          duration: 12,
+          slots,
+        }],
+      };
+    }
+
+    function region(data) {
+      return {
+        schemeIdUri: 'urn:svta:advertising-wg:ad-creative-signaling',
+        value: '',
+        startTime: 100,
+        endTime: 112,
+        id: 'id',
+        timescale: 1,
+        eventNode: shaka.util.TXml.parseXmlString(
+            '<Event>' + JSON.stringify(data) + '</Event>', 'Event'),
+      };
+    }
+
+    it('presents a concurrent slot over the primary content', () => {
+      const ads = Parser.parseRegion(
+          region(concurrentEnvelope([concurrentSlot()]))).interstitials;
+      expect(ads.length).toBe(1);
+      expect(ads[0]).toEqual(jasmine.objectContaining({
+        startTime: 100,
+        endTime: 112,
+        playoutLimit: 12,
+        uri: null,
+        timelineRange: false,
+      }));
+      expect(ads[0].playbackMode).toBeUndefined();
+      expect(ads[0].layouts.length).toBe(1);
+      expect(shaka.ads.Utils.isLinear(ads[0])).toBe(false);
+    });
+
+    it('lays out each option within the picture of the content', () => {
+      const LayoutRenderer = shaka.ads.LayoutRenderer;
+      const ads = Parser.parseRegion(region(concurrentEnvelope([
+        concurrentSlot({layoutOptions: [{
+          type: 'squeezebackFrame',
+          layout: {
+            primaryContent: {
+              viewport: '11.25 11.25 11.25 11.25',
+              zDepth: 1,
+            },
+            assets: [{
+              type: 'image/png',
+              uri: 'frame.png',
+              zDepth: 0,
+            }],
+          },
+        }]}),
+      ]))).interstitials;
+
+      expect(ads[0].layouts).toEqual([{
+        linear: false,
+        area: LayoutRenderer.Area.PICTURE,
+        primary: {
+          viewport: {top: 11.25, right: 11.25, bottom: 11.25, left: 11.25},
+          zDepth: 1,
+        },
+        assets: [{
+          uri: 'frame.png',
+          mimeType: 'image/png',
+          viewport: LayoutRenderer.FULL_VIEWPORT,
+          width: 0,
+          height: 0,
+          zDepth: 0,
+          fit: LayoutRenderer.Fit.CONTAIN,
+          volume: 0,
+          background: null,
+        }],
+      }]);
+    });
+
+    it('applies the layout defaults of SVTA2053-3', () => {
+      const LayoutRenderer = shaka.ads.LayoutRenderer;
+      const ads = Parser.parseRegion(region(concurrentEnvelope([
+        concurrentSlot({layoutOptions: [{
+          type: 'cornerOverlay',
+          layout: {
+            assets: [{
+              type: 'video/mp4',
+              uri: 'corner.mp4',
+              viewport: '0 50 50 0',
+              fit: 'scaleDown',
+              volume: 40,
+              background: null,
+            }, {
+              type: 'image/png',
+              uri: 'logo.png',
+            }],
+          },
+        }]}),
+      ]))).interstitials;
+      const layout = ads[0].layouts[0];
+
+      // The primary content keeps the whole area, below the assets, which
+      // are stacked in the order they are listed.
+      expect(layout.primary).toEqual({
+        viewport: null,
+        zDepth: 0,
+      });
+      expect(layout.assets[0]).toEqual(jasmine.objectContaining({
+        viewport: {top: 0, right: 50, bottom: 50, left: 0},
+        zDepth: 1,
+        fit: LayoutRenderer.Fit.SCALE_DOWN,
+        volume: 40,
+        background: null,
+      }));
+      expect(layout.assets[1]).toEqual(jasmine.objectContaining({
+        viewport: LayoutRenderer.FULL_VIEWPORT,
+        zDepth: 2,
+        fit: LayoutRenderer.Fit.CONTAIN,
+        volume: 0,
+        background: null,
+      }));
+    });
+
+    it('presents its media in place of the content as a fallback', () => {
+      const LayoutRenderer = shaka.ads.LayoutRenderer;
+      const ads = Parser.parseRegion(region(concurrentEnvelope([
+        concurrentSlot({media: [{
+          type: 'video/mp4',
+          uri: 'linear.mp4',
+        }]}),
+      ]))).interstitials;
+
+      expect(ads[0].layouts.length).toBe(2);
+      expect(ads[0].resumeOffset).toBe(12);
+      expect(ads[0].layouts[1]).toEqual(Object.assign({},
+          LayoutRenderer.LINEAR, {
+            assets: [Object.assign({}, LayoutRenderer.LINEAR.assets[0], {
+              uri: 'linear.mp4',
+              mimeType: 'video/mp4',
+            })],
+          }));
+    });
+
+    it('keeps linear slots of a concurrent pod embedded', () => {
+      const ads = Parser.parseRegion(region(concurrentEnvelope(
+          [concurrentSlot(), slot(12, 10)]))).interstitials;
+      expect(ads.map((ad) => ad.playbackMode)).toEqual(
+          [undefined, 'embedded']);
+    });
+
+    it('is not accepted where concurrent presentations are not', () => {
+      // An ASSET-LIST of an HLS interstitial, or an EXT-X-DATERANGE.
+      expect(Parser.parseEnvelope(concurrentEnvelope([concurrentSlot()]),
+          'pod')).toBeNull();
+      expect(Parser.parseInterstitials(envelope([concurrentSlot()]), 0, 'id')
+          .interstitials).toEqual([]);
+    });
+
+    it('validates the layout options', () => {
+      /**
+       * @param {string} type
+       * @param {!Array<!Object>} assets
+       * @return {!Object}
+       */
+      const option = (type, assets) => {
+        return {
+          type,
+          layout: {assets},
+        };
+      };
+      /**
+       * @param {!Object} fields
+       * @return {!Object}
+       */
+      const image = (fields) => {
+        return Object.assign({
+          type: 'image/png',
+          uri: 'a',
+        }, fields);
+      };
+      const invalid = [
+        option('cornerOverlay', []),
+        option('cornerOverlay', [{uri: 'a'}]),
+        option('cornerOverlay', [image({uri: 1})]),
+      ];
+      for (const layoutOption of invalid) {
+        expect(Parser.parseEnvelope(concurrentEnvelope(
+            [concurrentSlot({layoutOptions: [layoutOption]})]), 'pod', true))
+            .withContext(JSON.stringify(layoutOption)).toBeNull();
+      }
+      // A slot type that is not linear needs layout options.
+      expect(Parser.parseEnvelope(concurrentEnvelope(
+          [Object.assign(slot(), {type: 'cornerOverlay'})]), 'pod', true))
+          .toBeNull();
+    });
+
+    it('presents an invalid viewport over the whole area', () => {
+      const ads = Parser.parseRegion(region(concurrentEnvelope([
+        concurrentSlot({layoutOptions: [{
+          type: 'cornerOverlay',
+          layout: {
+            primaryContent: {viewport: 'top'},
+            assets: [{
+              type: 'image/png',
+              uri: 'a',
+              viewport: '0 50 50',
+            }],
+          },
+        }]}),
+      ]))).interstitials;
+      const layout = ads[0].layouts[0];
+      expect(layout.primary.viewport).toBeNull();
+      expect(layout.assets[0].viewport).toEqual(
+          shaka.ads.LayoutRenderer.FULL_VIEWPORT);
+    });
+
+    it('presents invalid values with their defaults', () => {
+      const LayoutRenderer = shaka.ads.LayoutRenderer;
+      const ads = Parser.parseRegion(region(concurrentEnvelope([
+        concurrentSlot({layoutOptions: [{
+          type: 'cornerOverlay',
+          layout: {
+            primaryContent: {zDepth: -1},
+            assets: [{
+              type: 'image/png',
+              uri: 'a',
+              fit: 'cover',
+              zDepth: 'top',
+              volume: 101,
+            }],
+          },
+        }]}),
+      ]))).interstitials;
+      const layout = ads[0].layouts[0];
+      expect(layout.primary.zDepth).toBe(0);
+      expect(layout.assets[0]).toEqual(jasmine.objectContaining({
+        zDepth: 1,
+        fit: LayoutRenderer.Fit.CONTAIN,
+        volume: 100,
+      }));
+    });
+
+    it('identifies pods and slots by their ids', () => {
+      const data = {
+        version: 2,
+        type: 'pod',
+        features: {concurrentPresentation: true},
+        payload: [{
+          id: 'break',
+          duration: 12,
+          slots: [concurrentSlot({id: 'corner'}), slot(12, 10)],
+        }],
+      };
+      const ads = Parser.parseRegion(region(data)).interstitials;
+      expect(ads.map((ad) => [ad.id, ad.groupId])).toEqual([
+        ['svta_pod_break_slot_corner', 'svta_pod_break'],
+        ['svta_pod_break_slot_1', 'svta_pod_break'],
+      ]);
+
+      // A slot carried without its pod.
+      const standalone = Parser.parseInterstitials(
+          envelope([Object.assign(slot(), {id: 'corner'})]), 0, 'id')
+          .interstitials;
+      expect(standalone[0].id).toBe('svta_slot_corner');
+    });
+  });
+
   describe('resolvePod', () => {
     it('places the slots in their pod', () => {
       const pod = {

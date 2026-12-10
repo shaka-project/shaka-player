@@ -92,8 +92,13 @@ shaka.ui.TextSize.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'captions-size', new shaka.ui.TextSize.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextSize.factory_ = new shaka.ui.TextSize.Factory();
 
-shaka.ui.Controls.registerElement(
-    'captions-size', new shaka.ui.TextSize.Factory());
+shaka.ui.OverflowMenu.registerElement(
+    'captions-size', shaka.ui.TextSize.factory_);
+
+shaka.ui.Controls.registerElement('captions-size', shaka.ui.TextSize.factory_);
