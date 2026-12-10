@@ -177,6 +177,83 @@ describe('Ads', () => {
       await shaka.test.Util.shortDelay();
     });
 
+    // https://github.com/shaka-project/shaka-player/issues/11155
+    describe('with a post-roll on a single media element', () => {
+      /** @type {!jasmine.Spy} */
+      let onAdStarted;
+
+      beforeEach(async () => {
+        player.configure('ads.supportsMultipleMediaElements', false);
+
+        adManager.setContainers(adContainer, adContainer);
+
+        onAdStarted = jasmine.createSpy('onAdStarted');
+        eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
+            Util.spyFunc(onAdStarted));
+
+        // Start near the end of the content.
+        await player.load(
+            '/base/test/test/assets/hls-interstitial/post.m3u8',
+            /* startTime= */ 17);
+        video.play();
+      });
+
+      /** @return {!Promise} */
+      async function waitForPostRoll() {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        await waiter.timeoutAfter(10)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+        await waiter.timeoutAfter(20)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+      }
+
+      it('ends the content after it', async () => {
+        await waitForPostRoll();
+
+        const onComplete = jasmine.createSpy('onComplete');
+        eventManager.listen(player, 'complete', Util.spyFunc(onComplete));
+
+        // The content is loaded again, and ends.
+        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+
+        expect(video.ended).toBe(true);
+        expect(video.currentTime).toBeCloseTo(video.duration, 1);
+        expect(onComplete).toHaveBeenCalled();
+
+        // The post-roll is not played again.
+        await shaka.test.Util.delay(1);
+        expect(onAdStarted).toHaveBeenCalledTimes(1);
+        expect(adManager.getCurrentAd()).toBeNull();
+      });
+
+      it('plays it again when the content ends again', async () => {
+        await waitForPostRoll();
+        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+
+        video.currentTime = 17;
+        video.play();
+
+        await waitForPostRoll();
+        expect(onAdStarted).toHaveBeenCalledTimes(2);
+
+        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        expect(onAdStarted).toHaveBeenCalledTimes(2);
+      });
+
+      it('plays it again after a seek back before the end', async () => {
+        await waitForPostRoll();
+
+        // The content is played again from before its end, which it has not
+        // reached yet.
+        await waiter.timeoutAfter(10).waitForEvent(video, 'playing');
+        expect(video.ended).toBe(false);
+        video.currentTime = 17;
+
+        await waitForPostRoll();
+        expect(onAdStarted).toHaveBeenCalledTimes(2);
+      });
+    });
+
     describe('with a video overlay', () => {
       const contentUri =
           '/base/test/test/assets/hls-interstitial/content.m3u8';
