@@ -63,8 +63,15 @@ shaka.ui.CaptionsSettingsGroup.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.CaptionsSettingsGroup.factory_ =
+  new shaka.ui.CaptionsSettingsGroup.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-settings', new shaka.ui.CaptionsSettingsGroup.Factory());
+    'captions-settings', shaka.ui.CaptionsSettingsGroup.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-settings', new shaka.ui.CaptionsSettingsGroup.Factory());
+    'captions-settings', shaka.ui.CaptionsSettingsGroup.factory_);

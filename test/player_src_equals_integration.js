@@ -128,12 +128,15 @@ describe('Player Src Equals', () => {
 
     // Start playback and wait for the playhead to move.
     await video.play();
+    // Slow devices (e.g. Chromecast) may already be past the start when play()
+    // resolves, so check the movement from there.
+    const timeBeforeMovement = video.currentTime;
     await waiter.waitForMovementOrFailOnTimeout(video, /* timeout= */10);
 
     // Make sure the playhead is roughly where we expect it to be before
-    // seeking.
-    expect(video.currentTime).toBeGreaterThan(0);
-    expect(video.currentTime).toBeLessThan(2.5);
+    // seeking: about one second further, give or take a timeupdate.
+    expect(video.currentTime).toBeGreaterThan(timeBeforeMovement);
+    expect(video.currentTime).toBeLessThan(timeBeforeMovement + 2);
 
     // Trigger a seek and then wait for the seek to take effect.
     // This seek target is very close to the duration of the video (10.01s).

@@ -3254,6 +3254,29 @@ describe('StreamingEngine', () => {
       expect(onError).toHaveBeenCalled();
     });
 
+    // https://github.com/shaka-project/shaka-player/issues/11140
+    it('does not allow a recovery after the restore seek', async () => {
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+
+      expect(await streamingEngine.resetMediaSource(/* force= */ true))
+          .toBe(true);
+
+      // The new MediaSource is empty, so the restore seek is unbuffered.
+      mediaSourceEngine.isBuffered.and.returnValue(false);
+      presentationTimeInSeconds = 10;
+      streamingEngine.seeked();
+
+      expect(await streamingEngine.resetMediaSource()).toBe(false);
+
+      // A seek from the user into an unbuffered range still allows one.
+      presentationTimeInSeconds = 20;
+      streamingEngine.seeked();
+
+      expect(await streamingEngine.resetMediaSource()).toBe(true);
+    });
+
     describe('when an append fails', () => {
       /** @type {!shaka.util.Error} */
       let appendError;

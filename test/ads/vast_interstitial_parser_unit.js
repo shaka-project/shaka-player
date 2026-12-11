@@ -281,8 +281,8 @@ describe('VastInterstitialParser', () => {
             zDepth: 1,
             fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
             volume: null,
+            background: null,
           }],
-          background: null,
         }],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({

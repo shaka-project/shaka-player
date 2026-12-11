@@ -321,20 +321,24 @@ describe('Mixed variant types', () => {
     const isTizen =
         shaka.device.DeviceFactory.getDevice().getDeviceName() == 'Tizen';
     expect(video.currentTime).toBeGreaterThan(time - (isTizen ? 4 : 0.5));
-    expect(video.duration).toBe(player.seekRange().end);
+    // Chromecast extends the duration to the end of the last audio frame,
+    // a few milliseconds past it.
+    expect(video.duration).toBeCloseTo(player.seekRange().end, 1);
   }
 
   /**
-   * The URL of the current MediaSource.  Unlike currentSrc, which the element
+   * Identifies the current MediaSource.  Unlike currentSrc, which the element
    * updates asynchronously (late on slow devices such as Chromecast), it
-   * changes as soon as the MediaSource is recreated.
+   * changes as soon as the MediaSource is recreated.  The <source> element is
+   * compared rather than its URL: Tizen 3 has been seen to give a new
+   * MediaSource the same object URL as the previous, revoked one.
    *
-   * @return {string}
+   * @return {(HTMLSourceElement|string)}
    */
   function getSrc() {
     const source = /** @type {HTMLSourceElement} */ (
       video.querySelector('source'));
-    return source ? source.src : video.src;
+    return source || video.src;
   }
 
   /** @param {string} type */
