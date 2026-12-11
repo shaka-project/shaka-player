@@ -2021,6 +2021,68 @@ describe('HlsParser live', () => {
         const keys = Array.from(manifest.variants[0].video.keyIds);
         expect(keys[0]).toBe(updatedKey);
       });
+
+      describe('with Widevine init data and no KEYID', () => {
+        /**
+         * @param {string} pssh
+         * @return {string}
+         */
+        function makeMedia(pssh) {
+          return [
+            '#EXTM3U\n',
+            '#EXT-X-TARGETDURATION:6\n',
+            '#EXT-X-PLAYLIST-TYPE:EVENT\n',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES-CTR,',
+            'KEYFORMAT="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",',
+            'URI="data:text/plain;base64,', pssh, '",\n',
+            '#EXT-X-MAP:URI="init.mp4"\n',
+            '#EXTINF:5,\n',
+            '#EXT-X-BYTERANGE:121090@616\n',
+            'main.mp4',
+          ].join('');
+        }
+
+        // 'init data one' and 'init data two'
+        const initialPssh = 'aW5pdCBkYXRhIG9uZQ';
+        const rotatedPssh = 'aW5pdCBkYXRhIHR3bw';
+
+        /**
+         * @param {?shaka.extern.Stream} stream
+         * @return {!Array<string>}
+         */
+        function getInitData(stream) {
+          goog.asserts.assert(stream, 'Stream should exist');
+          return stream.drmInfos[0].initData.map(
+              (initData) => shaka.util.StringUtils.fromUTF8(initData.initData));
+        }
+
+        it('reports rotated init data', async () => {
+          const newDrmInfo = jasmine.createSpy('newDrmInfo');
+          playerInterface.newDrmInfo = shaka.test.Util.spyFunc(newDrmInfo);
+
+          const manifest =
+              await testInitialManifest(master, makeMedia(initialPssh), null);
+          const video = manifest.variants[0].video;
+          expect(getInitData(video)).toEqual(['init data one']);
+          newDrmInfo.calls.reset();
+
+          await testUpdate(manifest, makeMedia(rotatedPssh), null);
+          expect(newDrmInfo).toHaveBeenCalledWith(video);
+          expect(getInitData(video)).toEqual(['init data two']);
+        });
+
+        it('does not report unchanged init data', async () => {
+          const newDrmInfo = jasmine.createSpy('newDrmInfo');
+          playerInterface.newDrmInfo = shaka.test.Util.spyFunc(newDrmInfo);
+
+          const manifest =
+              await testInitialManifest(master, makeMedia(initialPssh), null);
+          newDrmInfo.calls.reset();
+
+          await testUpdate(manifest, makeMedia(initialPssh), null);
+          expect(newDrmInfo).not.toHaveBeenCalled();
+        });
+      });
     });  // describe('update')
 
     describe('createSegmentIndex', () => {
