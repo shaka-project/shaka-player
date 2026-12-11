@@ -713,10 +713,16 @@ describe('NetworkingEngine', /** @suppress {accessControls} */ () => {
           const request = createRequest('resolve://foo');
           request.method = 'POST';
 
+          // Advance the clock by 10ms on every read.
+          let now = 0;
+          spyOn(shaka.util.TimeUtils, 'now').and.callFake(() => {
+            now += 10;
+            return now;
+          });
+
           resolveScheme.and.callFake(
               (uri, requestPassed, requestTypePassed, progressCallback,
                   headersCallback) => {
-                requestPassed.requestStartTime = 1;
                 headersCallback();
                 expect(requestPassed.timeToFirstByte).toBeGreaterThan(0);
                 return shaka.util.AbortableOperation

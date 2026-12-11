@@ -7,10 +7,11 @@
 describe('SimpleAbrManager', () => {
   const sufficientBWMultiplier = 1.06;
   const defaultBandwidthEstimate = 500e3; // 500kbps
-  const oldDateNow = Date.now;
 
   /** @type {shaka.extern.AbrConfiguration} */
   let config;
+  /** @type {!jasmine.Spy} */
+  let nowSpy;
   /** @type {!jasmine.Spy} */
   let switchCallback;
   /** @type {!jasmine.Spy} */
@@ -23,7 +24,7 @@ describe('SimpleAbrManager', () => {
   let variants;
 
   beforeEach(() => {
-    Date.now = () => 0;
+    nowSpy = spyOn(shaka.util.TimeUtils, 'now').and.returnValue(0);
     switchCallback = jasmine.createSpy('switchCallback');
     restrictVideoCallback = jasmine.createSpy('restrictVideoCallback');
 
@@ -79,7 +80,6 @@ describe('SimpleAbrManager', () => {
 
   afterEach(() => {
     abrManager.stop();
-    Date.now = oldDateNow;
   });
 
   it('can choose audio and video Streams right away', () => {
@@ -256,13 +256,13 @@ describe('SimpleAbrManager', () => {
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     // Stay inside switch interval.
-    Date.now = () => (config.switchInterval - 2) * 1e3;
+    nowSpy.and.returnValue((config.switchInterval - 2) * 1e3);
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     expect(switchCallback).not.toHaveBeenCalled();
 
     // Move outside switch interval.
-    Date.now = () => (config.switchInterval + 2) * 1e3;
+    nowSpy.and.returnValue((config.switchInterval + 2) * 1e3);
     abrManager.segmentDownloaded(1000, bytesPerSecond, true);
 
     expect(switchCallback).toHaveBeenCalled();
