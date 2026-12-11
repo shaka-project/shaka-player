@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.3.8](https://github.com/shaka-project/shaka-player/compare/v5.3.7...v5.3.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **Ads:** Keep tracking ad quartiles across buffering ([#11162](https://github.com/shaka-project/shaka-player/issues/11162)) ([03fd465](https://github.com/shaka-project/shaka-player/commit/03fd465d544fc8e82ca463babd0b30554d5bdadf))
+* **HLS:** Request a new license when key rotation changes only the PSSH ([#11165](https://github.com/shaka-project/shaka-player/issues/11165)) ([44f626c](https://github.com/shaka-project/shaka-player/commit/44f626c6ce98df9c0f72b3c16b9fa1cd21f7cb35))
+* Keep the playback position when MediaSource resets overlap ([#11141](https://github.com/shaka-project/shaka-player/issues/11141)) ([a0c7adb](https://github.com/shaka-project/shaka-player/commit/a0c7adb1547d4455108eeb9af9f1c4374714f61a))
+* Sync configuration changes made while MediaSource is opening ([#11163](https://github.com/shaka-project/shaka-player/issues/11163)) ([6dc8ec8](https://github.com/shaka-project/shaka-player/commit/6dc8ec817dddd1697d0e0cbc22620804086e8c64)), closes [#11160](https://github.com/shaka-project/shaka-player/issues/11160)
+* **UI:** Seek instead of pressing the button below on a near miss of the seek bar ([#11166](https://github.com/shaka-project/shaka-player/issues/11166)) ([fd6b61c](https://github.com/shaka-project/shaka-player/commit/fd6b61cde3c6ad4ea326d0abd967cb454c53e1e4)), closes [#10815](https://github.com/shaka-project/shaka-player/issues/10815)
+
 ## [5.3.7](https://github.com/shaka-project/shaka-player/compare/v5.3.6...v5.3.7) (2026-12-04)
 
 
