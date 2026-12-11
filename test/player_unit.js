@@ -1933,6 +1933,57 @@ describe('Player', () => {
     });
   });
 
+  describe('configuration changes during MediaSource init', () => {
+    /** @type {!Promise.PromiseWithResolvers} */
+    let open;
+    /** @type {shaka.extern.TextDisplayer} */
+    let engineDisplayer;
+
+    beforeEach(async () => {
+      await player.detach();
+      open = Promise.withResolvers();
+      mediaSourceEngine.open.and.returnValue(open.promise);
+      mediaSourceEngine.configure.calls.reset();
+      mediaSourceEngine.getTextDisplayer = () => engineDisplayer;
+      mediaSourceEngine.setTextDisplayer.and.callFake((displayer) => {
+        engineDisplayer = displayer;
+      });
+      player.createMediaSourceEngine = (video, displayer) => {
+        engineDisplayer = displayer;
+        return /** @type {?} */ (mediaSourceEngine);
+      };
+    });
+
+    // https://github.com/shaka-project/shaka-player/issues/11160
+    it('uses a text displayer replaced while opening', async () => {
+      const newDisplayer = createTextDisplayer();
+      const attach = player.attach(video);
+      // MediaSourceEngine.open() is still pending.
+      await shaka.test.Util.shortDelay();
+      expect(mediaSourceEngine.open).toHaveBeenCalled();
+      expect(engineDisplayer).toBe(textDisplayer);
+
+      player.configure('textDisplayFactory', () => newDisplayer);
+      expect(player.getTextDisplayer()).toBe(newDisplayer);
+
+      open.resolve();
+      await attach;
+      expect(engineDisplayer).toBe(newDisplayer);
+    });
+
+    it('applies a mediaSource config changed while opening', async () => {
+      const attach = player.attach(video);
+      await shaka.test.Util.shortDelay();
+      expect(mediaSourceEngine.open).toHaveBeenCalled();
+
+      player.configure('mediaSource.forceTransmux', true);
+      open.resolve();
+      await attach;
+      expect(mediaSourceEngine.configure).toHaveBeenCalledWith(
+          jasmine.objectContaining({forceTransmux: true}));
+    });
+  });
+
   describe('AdaptationSetCriteria.Factory', () => {
     it('uses the provided Factory method', async () => {
       const preferenceBasedCriteria = new shaka.media.PreferenceBasedCriteria();
