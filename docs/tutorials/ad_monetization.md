@@ -537,6 +537,21 @@ adManager.addEventListener(shaka.ads.Utils.AD_STARTED, (e) => {
 });
 ```
 
+The events of interstitial ads (`AD_STARTED`, `AD_INTERSTITIAL_PRELOAD` and
+`AD_INTERSTITIAL_PRELOADED`) describe the ad with `adBreak`, a
+`shaka.extern.AdBreak` with that ad alone, as the ad breaks added with
+`addCustomAdBreak`, whatever the format it comes from:
+
+```js
+adManager.addEventListener(shaka.ads.Utils.AD_STARTED, (e) => {
+  const adBreak = e['adBreak'];
+  if (adBreak) {
+    const ad = adBreak.ads[0];
+    console.log('Ad', ad.uri, 'of the break at', adBreak.startTime);
+  }
+});
+```
+
 #### Accommodating IMA Power Users
 If you have an existing IMA integration you want to plug into Shaka, or you want
 to use more intricate SDK capabilities not exposed through our API, we provide a

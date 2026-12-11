@@ -98,10 +98,17 @@ shaka.extern.AdCuePoint;
  * @description
  * Contains the ad interstitial info.
  * <br>
- * <code>shaka.extern.IAdManager.addCustomInterstitial</code>, which takes it,
- * is deprecated in favor of <code>addCustomAdBreak</code>, which takes a
- * <code>shaka.extern.AdBreak</code>. It is still given to the application in
- * events.
+ * Deprecated, and to be removed in v6: use <code>shaka.extern.AdBreak</code>
+ * and <code>shaka.extern.Ad</code> instead.
+ * <code>shaka.extern.IAdManager.addCustomAdBreak</code> takes the place of
+ * <code>addCustomInterstitial</code>, and the events give the
+ * <code>adBreak</code> property in place of <code>interstitial</code>.
+ * <code>groupId</code> is the <code>id</code> of the ad break, and the timing
+ * fields (<code>startTime</code>, <code>pre</code>, <code>post</code>,
+ * <code>endTime</code>, <code>once</code>, <code>canJump</code>,
+ * <code>timelineRange</code>, <code>resumeOffset</code>,
+ * <code>playoutLimit</code> and <code>resolutionTimeOffset</code>) are fields
+ * of the ad break. The others are fields of its ad.
  *
  * @property {?string} id
  *   The id of the interstitial.
@@ -116,19 +123,30 @@ shaka.extern.AdCuePoint;
  * @property {(string|undefined)} playbackMode
  *   Either "external" (the default) or "embedded". Embedded interstitials
  *   describe media already present in the current content timeline.
+ *   Deprecated, with no replacement.
  * @property {(?shaka.extern.AdCreativeSignaling.Slot|
  *   undefined)} adCreativeSignaling
  *   Validated SVTA2053 slot metadata.
+ *   Deprecated. Use the <code>layouts</code>, <code>tracking</code>,
+ *   <code>skipOffset</code> and <code>clickThroughUrl</code> of
+ *   <code>shaka.extern.Ad</code> instead.
  * @property {(?shaka.extern.AdCreativeSignaling.Pod|undefined)} pod
  *   The containing SVTA pod, if any.
+ *   Deprecated, with no replacement.
  * @property {(number|undefined)} podOffset
  *   The slot start relative to its pod.
+ *   Deprecated, with no replacement.
  * @property {(number|undefined)} startOffset
  *   The initial seek offset within an external asset.
+ *   Deprecated, with no replacement.
  * @property {(number|undefined)} podSize
  *   The number of slots in the pod.
+ *   Deprecated. Use <code>shaka.extern.IAd.getSequenceLength</code>
+ *   instead.
  * @property {(number|undefined)} podPosition
  *   The one-based position of the slot in the pod.
+ *   Deprecated. Use <code>shaka.extern.IAd.getPositionInSequence</code>
+ *   instead.
  * @property {?string} mimeType
  *   The mimeType of the interstitial if known.
  * @property {boolean} isSkippable
@@ -172,21 +190,30 @@ shaka.extern.AdCuePoint;
  *   Indicates that the interstitials should play in loop.
  *   Only applies if the interstitials is an overlay.
  *   Only supported when using multiple video elements for interstitials.
+ *   Deprecated. Use <code>shaka.extern.Ad.loop</code> instead.
  * @property {?shaka.extern.AdPositionInfo} overlay
  *   Indicates the characteristics of the overlay
  *   Only supported when using multiple video elements for interstitials.
+ *   Deprecated. Use <code>shaka.extern.Ad.layouts</code> instead.
  * @property {boolean} displayOnBackground
  *   Indicates if we should display on background, shrinking the current video.
+ *   Deprecated. Use the <code>zDepth</code> of the primary content and the
+ *   assets of <code>shaka.extern.Ad.layouts</code> instead.
  * @property {?shaka.extern.AdPositionInfo} currentVideo
  *   Indicates the characteristics of the current video.
  *   Only set if any feature changes.
+ *   Deprecated. Use the primary content of
+ *   <code>shaka.extern.Ad.layouts</code> instead.
  * @property {?string} background
  *   Specifies the background, the value can be any value of the CSS background
  *   property.
+ *   Deprecated. Use an image asset of <code>shaka.extern.Ad.layouts</code>
+ *   below the primary content instead.
  * @property {?string} clickThroughUrl
  *   Indicate the URL when the ad is clicked.
  * @property {?shaka.extern.AdTrackingEvent} tracking
  *   Contains the tracking events that should be sent.
+ *   Deprecated. Use <code>shaka.extern.Ad.tracking</code> instead.
  * @exportDoc
  */
 shaka.extern.AdInterstitial;
@@ -314,6 +341,10 @@ shaka.extern.Ad;
  *
  * @description
  * Contains the coordinates of a position info
+ * <br>
+ * Deprecated, and to be removed in v6, with
+ * <code>shaka.extern.AdInterstitial</code>: use the viewports of
+ * <code>shaka.extern.Ad.layouts</code> instead.
  *
  * @property {{x: number, y: number}} viewport
  *   The viewport in pixels.
@@ -345,6 +376,11 @@ shaka.extern.AdPositionInfo;
  *
  * @description
  * Contains the Ad tracking events.
+ * <br>
+ * Deprecated, and to be removed in v6, with
+ * <code>shaka.extern.AdInterstitial</code>: use
+ * <code>shaka.extern.Ad.tracking</code>, a list of events with the same
+ * names, instead.
  *
  * @property {?Array<string>} impression
  *   When the impression of the ad occurs.
