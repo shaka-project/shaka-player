@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.2.21](https://github.com/shaka-project/shaka-player/compare/v5.2.20...v5.2.21) (2026-12-11)
+
+
+### Bug Fixes
+
+* **HLS:** Request a new license when key rotation changes only the PSSH ([#11165](https://github.com/shaka-project/shaka-player/issues/11165)) ([2d69091](https://github.com/shaka-project/shaka-player/commit/2d69091cb9bab6a15b029955909a0dbd23b19a99))
+* Keep the playback position when MediaSource resets overlap ([#11141](https://github.com/shaka-project/shaka-player/issues/11141)) ([0c3572c](https://github.com/shaka-project/shaka-player/commit/0c3572c3a8dbaaba291b1ec088cf52a8d4e2ffce))
+* Sync configuration changes made while MediaSource is opening ([#11163](https://github.com/shaka-project/shaka-player/issues/11163)) ([e7263f6](https://github.com/shaka-project/shaka-player/commit/e7263f6395d486b67bb612c27aa7c208cf860245)), closes [#11160](https://github.com/shaka-project/shaka-player/issues/11160)
+* **UI:** Seek instead of pressing the button below on a near miss of the seek bar ([#11166](https://github.com/shaka-project/shaka-player/issues/11166)) ([2d33ae3](https://github.com/shaka-project/shaka-player/commit/2d33ae33cda4d87eeda5a0c340619bead34fe6f1)), closes [#10815](https://github.com/shaka-project/shaka-player/issues/10815)
+
 ## [5.2.20](https://github.com/shaka-project/shaka-player/compare/v5.2.19...v5.2.20) (2026-12-04)
 
 
