@@ -466,6 +466,156 @@ describe('Ads', () => {
       });
     });
 
+    describe('with a custom ad break', () => {
+      const contentUri =
+          '/base/test/test/assets/hls-interstitial/content.m3u8';
+      const adUri = '/base/test/test/assets/hls-interstitial/ad.m3u8';
+
+      it('replaces a range of the content', async () => {
+        goog.asserts.assert(adManager, 'Must have adManager');
+        await player.load(contentUri);
+        // The ad replaces the 4 seconds of the content from 2 to 6.
+        adManager.addCustomAdBreak({
+          startTime: 2,
+          endTime: 6,
+          timelineRange: true,
+          ads: [{
+            uri: adUri,
+            mimeType: 'application/vnd.apple.mpegurl',
+          }],
+        });
+        video.play();
+
+        await waiter.timeoutAfter(10)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+        expect(adManager.getCurrentAd()).not.toBeNull();
+
+        await waiter.timeoutAfter(20)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+        // The content resumes at the end of the range it replaced.
+        await waiter.timeoutAfter(10)
+            .waitUntilPlayheadReaches(video, 6.5);
+        expect(video.currentTime).toBeLessThan(10);
+        expect(adManager.getStats().playedCompletely).toBe(1);
+
+        await player.unload();
+      });
+
+      describe('with layouts', () => {
+        beforeEach(async () => {
+          if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+            pending('Platform without support for multiple media elements.');
+          }
+          player.configure('ads.supportsMultipleMediaElements', true);
+          adManager.setContainers(adContainer, adContainer);
+
+          await player.load(contentUri);
+        });
+
+        it('presents a video over the content, which keeps playing',
+            async () => {
+              goog.asserts.assert(adManager, 'Must have adManager');
+              adManager.addCustomAdBreak({
+                startTime: 2,
+                ads: [{
+                  duration: 6,
+                  layouts: [{
+                    type: 'squeezebackDoubleBox',
+                    layout: {
+                      primaryContent: {
+                        zDepth: 0,
+                        viewport: '25 50 25 0',
+                      },
+                      assets: [{
+                        type: 'application/vnd.apple.mpegurl',
+                        uri: adUri,
+                        viewport: '25 0 25 50',
+                        zDepth: 1,
+                      }],
+                    },
+                  }],
+                }],
+              });
+              video.play();
+
+              await waiter.timeoutAfter(10)
+                  .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+              // The video of the ad is in the right half of the picture,
+              // and the content, scaled uniformly, in the left half.
+              const overlay = adContainer.querySelector('video');
+              expect(overlay).not.toBeNull();
+              expect(overlay.style.display).toBe('');
+              expect(video.style.transform).toContain('matrix(0.5, 0, 0, 0.5,');
+
+              // The content is not paused for the ad.
+              const contentTime = video.currentTime;
+              await waiter.timeoutAfter(10)
+                  .waitUntilPlayheadReaches(video, contentTime + 1);
+              expect(video.paused).toBe(false);
+
+              await waiter.timeoutAfter(20)
+                  .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+              expect(video.style.transform).toBe('');
+              expect(overlay.style.display).toBe('none');
+              expect(video.paused).toBe(false);
+              // The content was not interrupted, so it did not go back.
+              expect(video.currentTime).toBeGreaterThan(contentTime);
+
+              await player.unload();
+            });
+
+        it('presents an image around the content', async () => {
+          goog.asserts.assert(adManager, 'Must have adManager');
+          const imageUri = 'data:image/svg+xml,' + encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg"/>');
+          adManager.addCustomAdBreak({
+            startTime: 2,
+            ads: [{
+              duration: 4,
+              layouts: [{
+                type: 'squeezebackLShape',
+                layout: {
+                  primaryContent: {
+                    zDepth: 1,
+                    viewport: '0 25 25 0',
+                  },
+                  assets: [{
+                    type: 'image/svg+xml',
+                    uri: imageUri,
+                    viewport: '0 0 0 0',
+                    zDepth: 0,
+                  }],
+                },
+              }],
+            }],
+          });
+          video.play();
+
+          await waiter.timeoutAfter(10)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+          const image = /** @type {HTMLImageElement} */ (
+            adContainer.querySelector('img'));
+          expect(image).not.toBeNull();
+          expect(image.src).toBe(imageUri);
+          // The content keeps the top left of the picture, scaled uniformly.
+          expect(video.style.transform).toMatch(/matrix\(0\.75/);
+
+          await waiter.timeoutAfter(20)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+          expect(adContainer.querySelector('img')).toBeNull();
+          expect(video.style.transform).toBe('');
+          expect(video.paused).toBe(false);
+
+          await player.unload();
+        });
+      });
+    });
+
     describe('with X-ASSET-LIST', () => {
       /**
        * @return {!Promise}
