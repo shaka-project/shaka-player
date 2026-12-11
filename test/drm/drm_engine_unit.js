@@ -3334,6 +3334,97 @@ describe('DrmEngine', () => {
     });
   });
 
+  describe('session locator', () => {
+    it('creates a new session when defaultSessionLocator returns null',
+        async () => {
+          const locatorSpy = spyOn(
+              shaka.drm.SessionLocator, 'defaultSessionLocator')
+              .and.returnValue(null);
+          config.useSessionLocator = true;
+          drmEngine.configure(config);
+
+          await initAndAttach();
+
+          const initData1 = new Uint8Array([1, 2, 3]);
+          await sendEncryptedEvent('cenc', initData1);
+
+          expect(locatorSpy).toHaveBeenCalledTimes(1);
+          expect(locatorSpy).toHaveBeenCalledWith('cenc', initData1, []);
+          expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+          expect(session1.generateRequest)
+              .toHaveBeenCalledWith('cenc', initData1);
+          expect(session1.update).not.toHaveBeenCalled();
+        });
+
+    it('updates parent session when defaultSessionLocator returns one',
+        async () => {
+          const initData1 = new Uint8Array([1]);
+          const initData2 = new Uint8Array([2]);
+
+          const locatorSpy = spyOn(
+              shaka.drm.SessionLocator, 'defaultSessionLocator')
+              .and.callFake((initDataType, initData, sessions) => {
+                if (shaka.util.BufferUtils.equal(initData, initData2)) {
+                  return sessions[0] || null;
+                }
+                return null;
+              });
+          config.useSessionLocator = true;
+          drmEngine.configure(config);
+
+          await initAndAttach();
+
+          await sendEncryptedEvent('cenc', initData1);
+          expect(locatorSpy).toHaveBeenCalledWith('cenc', initData1, []);
+          expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+          expect(session1.generateRequest)
+              .toHaveBeenCalledWith('cenc', initData1);
+
+          await sendEncryptedEvent('cenc', initData2);
+          expect(locatorSpy)
+              .toHaveBeenCalledWith('cenc', initData2, [session1]);
+          expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+          expect(session1.update).toHaveBeenCalledWith(initData2);
+          expect(onEventSpy).toHaveBeenCalledWith(
+              jasmine.objectContaining({type: 'drmsessionupdate'}));
+        });
+
+    it('handles manifest init data followed by encrypted event', async () => {
+      const initData1 = new Uint8Array([10]);
+      const initData2 = new Uint8Array([20]);
+
+      tweakDrmInfos((drmInfos) => {
+        drmInfos[0].initData = [
+          {initData: initData1, initDataType: 'cenc', keyId: null},
+        ];
+      });
+
+      const locatorSpy = spyOn(
+          shaka.drm.SessionLocator, 'defaultSessionLocator')
+          .and.callFake((initDataType, initData, sessions) => {
+            if (shaka.util.BufferUtils.equal(initData, initData2)) {
+              return sessions[0] || null;
+            }
+            return null;
+          });
+      config.useSessionLocator = true;
+      drmEngine.configure(config);
+
+      await initAndAttach();
+
+      expect(locatorSpy).toHaveBeenCalledWith('cenc', initData1, []);
+      expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+      expect(session1.generateRequest)
+          .toHaveBeenCalledWith('cenc', initData1);
+
+      await sendEncryptedEvent('cenc', initData2);
+      expect(locatorSpy)
+          .toHaveBeenCalledWith('cenc', initData2, [session1]);
+      expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+      expect(session1.update).toHaveBeenCalledWith(initData2);
+    });
+  });
+
   async function initAndAttach() {
     const variants = manifest.variants;
     await drmEngine.initForPlayback(variants, manifest.offlineSessionIds);
