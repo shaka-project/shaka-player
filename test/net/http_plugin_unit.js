@@ -434,6 +434,34 @@ function httpPluginTests(usingFetch) {
             expect(bytes).toBe(fullBody.byteLength);
             expect(lastRemaining).toBe(0);
           });
+
+          it('ignores a system clock change during the download', async () => {
+            // Date.now() follows the system clock, which can be set while a
+            // segment downloads.  Set it 30 seconds forward once the headers
+            // are in.  The download itself takes a few milliseconds.
+            const stepMs = 30000;
+            const realDateNow = Date.now;
+            let offsetMs = 0;
+            spyOn(Date, 'now').and.callFake(() => realDateNow() + offsetMs);
+
+            respondWithChunks(String(fullBody.byteLength), byteStream);
+            const fetchChunks = shaka.net.HttpFetchPlugin['fetch_'];
+            shaka.net.HttpFetchPlugin['fetch_'] = async (uri, init) => {
+              const response = await fetchChunks(uri, init);
+              offsetMs = stepMs;
+              return response;
+            };
+
+            let bytes = 0;
+            let timeMs = 0;
+            const progress = (time, chunkBytes, remaining) => {
+              bytes += chunkBytes;
+              timeMs += time;
+            };
+            await download(null, progress);
+            expect(bytes).toBe(fullBody.byteLength);
+            expect(timeMs).toBeLessThan(stepMs);
+          });
         });
       }
 
@@ -468,6 +496,68 @@ function httpPluginTests(usingFetch) {
           expectByob(false);
         });
       });
+    });
+  } else {
+    it('ignores a system clock change during the download', async () => {
+      // Date.now() follows the system clock, which can be set while a segment
+      // downloads.  Set it 30 seconds forward once the request is sent.  The
+      // download itself takes a few milliseconds.
+      const stepMs = 30000;
+      const realDateNow = Date.now;
+      let offsetMs = 0;
+      spyOn(Date, 'now').and.callFake(() => realDateNow() + offsetMs);
+
+      const uri = 'https://foo.bar/';
+      const oldXHRMock = shaka.net.HttpXHRPlugin['Xhr_'];
+      // Jasmine-ajax progress events never report a length, so install a mock
+      // that reports the whole body as one progress event.
+      /** @constructor */
+      function ClockStepXHRMock() {
+        this.open = () => {};
+        this.setRequestHeader = () => {};
+        this.getAllResponseHeaders = () => '';
+
+        /** @type {number} */
+        this.readyState = 0;
+        /** @type {number} */
+        this.status = 0;
+        /** @type {ArrayBuffer} */
+        this.response = null;
+        /** @type {string} */
+        this.responseURL = uri;
+        /** @type {function(!Object)} */
+        this.onprogress;
+        /** @type {function(!Object)} */
+        this.onload;
+
+        this.send = async () => {
+          // Respond after the operation is set up, as a browser does.
+          await Promise.resolve();
+          offsetMs = stepMs;
+          this.readyState = 4;
+          this.status = 200;
+          this.response = new ArrayBuffer(10);
+          this.onprogress({lengthComputable: true, loaded: 10, total: 10});
+          this.onload({});
+        };
+      }
+      shaka.net.HttpXHRPlugin['Xhr_'] = ClockStepXHRMock;
+
+      /** @type {!Array<number>} */
+      const times = [];
+      const progress = (time, bytes, bytesRemaining) => {
+        times.push(time);
+      };
+      const request = shaka.net.NetworkingEngine.makeRequest(
+          [uri], retryParameters);
+      try {
+        await plugin(uri, request, requestType, progress, headersReceived, {})
+            .promise;
+      } finally {
+        shaka.net.HttpXHRPlugin['Xhr_'] = oldXHRMock;
+      }
+      expect(times.length).toBe(1);
+      expect(times[0]).toBeLessThan(stepMs);
     });
   }
 
