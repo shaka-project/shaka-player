@@ -125,8 +125,14 @@ shaka.ui.TextPosition.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextPosition.factory_ = new shaka.ui.TextPosition.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-position', new shaka.ui.TextPosition.Factory());
+    'captions-position', shaka.ui.TextPosition.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-position', new shaka.ui.TextPosition.Factory());
+    'captions-position', shaka.ui.TextPosition.factory_);

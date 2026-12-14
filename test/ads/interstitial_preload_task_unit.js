@@ -21,10 +21,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     post: false,
     timelineRange: false,
     loop: false,
-    overlay: null,
-    displayOnBackground: false,
-    currentVideo: null,
-    background: null,
+    layouts: [],
     clickThroughUrl: null,
     tracking: [],
   };
@@ -48,10 +45,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     post: false,
     timelineRange: false,
     loop: false,
-    overlay: null,
-    displayOnBackground: false,
-    currentVideo: null,
-    background: null,
+    layouts: [],
     clickThroughUrl: null,
     tracking: [],
   };
@@ -205,12 +199,31 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
     let createElement;
 
     /**
+     * An interstitial over a part of the primary content.
+     *
      * @param {!Object} fields
      * @return {!shaka.ads.Interstitial}
      */
     function interstitial(fields) {
-      return /** @type {!shaka.ads.Interstitial} */ (
-        Object.assign({}, fakeInterstitial, fields));
+      return shaka.ads.PublicInterstitial.toInternal(
+          /** @type {shaka.extern.AdInterstitial} */ (Object.assign({
+            uri: fakeUri,
+            mimeType: fakeMimeType,
+            overlay: {
+              viewport: {
+                x: 1920,
+                y: 1080,
+              },
+              topLeft: {
+                x: 0,
+                y: 0,
+              },
+              size: {
+                x: 960,
+                y: 540,
+              },
+            },
+          }, fields)));
     }
 
     /** @return {!Array<!HTMLImageElement>} The image elements created. */
@@ -252,14 +265,14 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
       expect(preloadedUris()).toEqual([imageUri]);
       expect(await task.getPresentedAds()).toBeNull();
       await loaded(createdImages()[0]);
-      const image = task.takeImage();
+      const image = task.takeImage(imageUri);
       // The element the image was preloaded in, which is not in the document.
       expect(image).toBe(createdImages()[0]);
       expect(image.parentElement).toBeNull();
       expect(image.complete).toBe(true);
       expect(image.naturalWidth).toBe(1);
       // The element is taken only once.
-      expect(task.takeImage()).toBeNull();
+      expect(task.takeImage(imageUri)).toBeNull();
     });
 
     it('does not give an image that failed to load', async () => {
@@ -271,7 +284,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
           }));
       await loaded(createdImages()[0]);
 
-      expect(task.takeImage()).toBeNull();
+      expect(task.takeImage(brokenUri)).toBeNull();
     });
 
     it('stops loading the images when released', () => {
@@ -288,7 +301,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
       expect(images.length).toBe(2);
       expect(images.map((image) => image.hasAttribute('src')))
           .toEqual([false, false]);
-      expect(task.takeImage()).toBeNull();
+      expect(task.takeImage(imageUri)).toBeNull();
     });
 
     it('keeps a taken image when released', () => {
@@ -298,7 +311,7 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
             uri: imageUri,
             mimeType: 'image/png',
           }));
-      const image = task.takeImage();
+      const image = task.takeImage(imageUri);
       task.release();
 
       expect(image.getAttribute('src')).toBe(imageUri);
@@ -316,7 +329,37 @@ describe('shaka.ads.InterstitialPreloadTask', () => {
       expect(preloadedUris()).toEqual([imageUri]);
       expect(player.preload).toHaveBeenCalled();
       // The interstitial is not an image.
-      expect(task.takeImage()).toBeNull();
+      expect(task.takeImage(fakeUri)).toBeNull();
+    });
+
+    it('preloads the images of every layout', () => {
+      const otherUri = 'data:image/svg+xml,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg"/>');
+      const LayoutRenderer = shaka.ads.LayoutRenderer;
+      const slot = shaka.ads.Utils.createInterstitial({
+        layouts: [
+          LayoutRenderer.createLayout(false, {
+            uri: fakeUri,
+            mimeType: fakeMimeType,
+          }),
+          LayoutRenderer.createLayout(false, {
+            uri: imageUri,
+            mimeType: 'image/png',
+          }),
+          LayoutRenderer.createLayout(false, {
+            uri: otherUri,
+            mimeType: 'image/svg+xml',
+          }),
+        ],
+      });
+      const getPlayer = jasmine.createSpy('getPlayer');
+      task = new shaka.ads.InterstitialPreloadTask(
+          shaka.test.Util.spyFunc(getPlayer), slot);
+
+      expect(preloadedUris()).toEqual([imageUri, otherUri]);
+      // A slot without its own media has nothing else to preload.
+      expect(getPlayer).not.toHaveBeenCalled();
+      expect(task.takeImage(otherUri)).toBe(createdImages()[1]);
     });
   });
 });

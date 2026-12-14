@@ -118,8 +118,15 @@ shaka.ui.ToggleStereoscopicButton.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.ToggleStereoscopicButton.factory_ =
+  new shaka.ui.ToggleStereoscopicButton.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'toggle_stereoscopic', new shaka.ui.ToggleStereoscopicButton.Factory());
+    'toggle_stereoscopic', shaka.ui.ToggleStereoscopicButton.factory_);
 
 shaka.ui.Controls.registerElement(
-    'toggle_stereoscopic', new shaka.ui.ToggleStereoscopicButton.Factory());
+    'toggle_stereoscopic', shaka.ui.ToggleStereoscopicButton.factory_);

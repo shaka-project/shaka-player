@@ -97,6 +97,11 @@ shaka.extern.AdCuePoint;
  *
  * @description
  * Contains the ad interstitial info.
+ * <br>
+ * <code>shaka.extern.IAdManager.addCustomInterstitial</code>, which takes it,
+ * is deprecated in favor of <code>addCustomAdBreak</code>, which takes a
+ * <code>shaka.extern.AdBreak</code>. It is still given to the application in
+ * events.
  *
  * @property {?string} id
  *   The id of the interstitial.
@@ -185,6 +190,119 @@ shaka.extern.AdCuePoint;
  * @exportDoc
  */
 shaka.extern.AdInterstitial;
+
+
+/**
+ * @typedef {{
+ *   id: (string|undefined),
+ *   startTime: number,
+ *   endTime: (number|undefined),
+ *   once: (boolean|undefined),
+ *   canJump: (boolean|undefined),
+ *   timelineRange: (boolean|undefined),
+ *   resumeOffset: (?number|undefined),
+ *   playoutLimit: (?number|undefined),
+ *   resolutionTimeOffset: (number|undefined),
+ *   ads: !Array<shaka.extern.Ad>,
+ * }}
+ *
+ * @description
+ * An ad break added by the application: ads played one after the other at
+ * the same time of the content. Only <code>startTime</code> and
+ * <code>ads</code> are required.
+ *
+ * @property {(string|undefined)} id
+ *   The id of the break.
+ * @property {number} startTime
+ *   The time of the content at which the break is played, in seconds.
+ *   <code>0</code> is a pre-roll, played before playback starts wherever it
+ *   starts, and <code>Infinity</code> a post-roll, played once the content
+ *   has been played to its end.
+ * @property {(number|undefined)} endTime
+ *   The end of the range of the content the break replaces, in seconds, if
+ *   any.
+ * @property {(boolean|undefined)} once
+ *   Whether the break is only played once. Defaults to <code>false</code>.
+ * @property {(boolean|undefined)} canJump
+ *   Whether the user can seek past the break without playing it. Defaults to
+ *   <code>true</code>.
+ * @property {(boolean|undefined)} timelineRange
+ *   Whether the break is shown in a timeline UI as a range rather than as a
+ *   point. Defaults to <code>false</code>.
+ * @property {(?number|undefined)} resumeOffset
+ *   Where the content resumes after the break, in seconds from
+ *   <code>startTime</code>. If not given, the content resumes where it would
+ *   be if the break had not been played; for live ad replacement it must not
+ *   be given.
+ * @property {(?number|undefined)} playoutLimit
+ *   The longest time each ad of the break is played, in seconds.
+ * @property {(number|undefined)} resolutionTimeOffset
+ *   How long before <code>startTime</code> the break may be preloaded, in
+ *   seconds. If not given, the <code>interstitialPreloadAheadTime</code>
+ *   configuration value is used.
+ * @property {!Array<shaka.extern.Ad>} ads
+ *   The ads of the break, in the order they are played.
+ * @exportDoc
+ */
+shaka.extern.AdBreak;
+
+
+/**
+ * @typedef {{
+ *   id: (string|undefined),
+ *   uri: (?string|undefined),
+ *   mimeType: (?string|undefined),
+ *   duration: (number|undefined),
+ *   skipOffset: (?number|undefined),
+ *   skipFor: (?number|undefined),
+ *   loop: (boolean|undefined),
+ *   clickThroughUrl: (?string|undefined),
+ *   tracking: (!Array<!shaka.extern.AdCreativeSignaling.TrackingEvent>|
+ *     undefined),
+ *   layouts: (!Array<!shaka.extern.AdCreativeSignaling.LayoutOption>|
+ *     undefined),
+ * }}
+ *
+ * @description
+ * An ad of a <code>shaka.extern.AdBreak</code>. It is played in place of the
+ * content, or presented with the content in one of its layouts, with the
+ * vocabulary of SVTA2053 (Ad Creative Signaling).
+ *
+ * @property {(string|undefined)} id
+ *   The id of the ad.
+ * @property {(?string|undefined)} uri
+ *   The URI of the media played in place of the content: an image, an HTML
+ *   document, a progressive file or a manifest. An ad with layouts is only
+ *   played in place of the content, with this media, when none of its
+ *   layouts can be presented.
+ * @property {(?string|undefined)} mimeType
+ *   The MIME type of the media, if known.
+ * @property {(number|undefined)} duration
+ *   For an ad with layouts, how long it is presented with the content, in
+ *   seconds.
+ * @property {(?number|undefined)} skipOffset
+ *   If given, the ad is skippable, and this is the time, in seconds from its
+ *   start, at which it can be skipped.
+ * @property {(?number|undefined)} skipFor
+ *   How long the skip button is displayed for, in seconds.
+ * @property {(boolean|undefined)} loop
+ *   Whether the media of an ad presented with the content plays in a loop.
+ * @property {(?string|undefined)} clickThroughUrl
+ *   The URL opened when the ad is clicked.
+ * @property {(!Array<!shaka.extern.AdCreativeSignaling.TrackingEvent>|
+ *   undefined)} tracking
+ *   The tracking events of the ad, with the VAST event names
+ *   (e.g. <code>impression</code>, <code>start</code>,
+ *   <code>firstQuartile</code>), and for <code>progress</code> events, their
+ *   offset in seconds.
+ * @property {(!Array<!shaka.extern.AdCreativeSignaling.LayoutOption>|
+ *   undefined)} layouts
+ *   The layouts the ad can be presented with the content in, in order of
+ *   preference, as SVTA2053 layout options. Each asset of a layout carries
+ *   its own media. The first one the device can present is used.
+ * @exportDoc
+ */
+shaka.extern.Ad;
 
 
 /**
@@ -339,8 +457,16 @@ shaka.extern.IAdManager = class extends EventTarget {
 
   /**
    * @param {shaka.extern.AdInterstitial} interstitial
+   * @deprecated Use addCustomAdBreak instead.
    */
   addCustomInterstitial(interstitial) {}
+
+  /**
+   * Adds an ad break, whose ads are played or presented as interstitials.
+   *
+   * @param {shaka.extern.AdBreak} adBreak
+   */
+  addCustomAdBreak(adBreak) {}
 
   /**
    * @param {string} url

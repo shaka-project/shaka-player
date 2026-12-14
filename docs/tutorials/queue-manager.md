@@ -135,8 +135,23 @@ When the current item ends, the queue fires `autoplaynextscheduled` and waits
 cancelled by `cancelAutoPlayNext()`, by seeking or unloading the current item,
 by turning off `autoPlayNext`, by `removeAllItems()`, and by playing any item
 other than the next one.  Repeating the current item (`RepeatMode.SINGLE`, or
-`RepeatMode.ALL` with a single item) is never delayed.  It defaults to `0`,
-which advances immediately.
+`RepeatMode.ALL` with a single item) is never delayed.  `autoPlayNextDelay`
+defaults to `NaN`, which is unset: without the UI, the queue advances
+immediately, as with `0`.
+
+The UI shows this countdown out of the box, with the title and poster from the
+item's `metadata` and buttons to cancel it or to play the item right away.  To
+give the user time to cancel, while `autoPlayNextDelay` is unset, the UI
+modifies the player configuration to set it to 10 seconds.  A delay set
+explicitly in the player configuration always takes precedence, to change the
+length of the countdown, or to advance immediately with `0`:
+
+```js
+player.configure('queue.autoPlayNextDelay', 5);
+```
+
+Set the UI option `showUpNext` to `false` to advance immediately, or to show
+your own countdown instead.
 
 
 #### Preloading Adjacent Items

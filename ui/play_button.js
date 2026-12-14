@@ -182,11 +182,16 @@ shaka.ui.PlayButton.Factory = class {
   }
 };
 
-shaka.ui.Controls.registerElement(
-    'play_pause', new shaka.ui.PlayButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.PlayButton.factory_ = new shaka.ui.PlayButton.Factory();
+
+shaka.ui.Controls.registerElement('play_pause', shaka.ui.PlayButton.factory_);
 
 shaka.ui.Controls.registerBigElement(
-    'play_pause', new shaka.ui.PlayButton.Factory());
+    'play_pause', shaka.ui.PlayButton.factory_);
 
 
 /**
@@ -201,8 +206,15 @@ shaka.ui.PlayButton.BufferingFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.PlayButton.bufferingFactory_ =
+  new shaka.ui.PlayButton.BufferingFactory();
+
 shaka.ui.Controls.registerElement(
-    'play_pause_buffering', new shaka.ui.PlayButton.BufferingFactory());
+    'play_pause_buffering', shaka.ui.PlayButton.bufferingFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'play_pause_buffering', new shaka.ui.PlayButton.BufferingFactory());
+    'play_pause_buffering', shaka.ui.PlayButton.bufferingFactory_);

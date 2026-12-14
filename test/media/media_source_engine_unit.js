@@ -1450,6 +1450,41 @@ describe('MediaSourceEngine', () => {
           .toHaveBeenCalledWith(buffer, false, 7);
     });
 
+    it('gives split muxed audio the timestampOffset of video', async () => {
+      const muxedAudioStream = makeFakeStream('audio/mp4');
+      muxedAudioStream.fullMimeTypes = new Set([muxedAudioStream.mimeType]);
+      muxedAudioStream.isAudioMuxedInVideo = true;
+      const initObject = new Map();
+      initObject.set(ContentType.VIDEO, fakeVideoStream);
+      initObject.set(ContentType.AUDIO, muxedAudioStream);
+      await mediaSourceEngine.init(initObject, /* sequenceMode= */ false,
+          shaka.media.ManifestParser.HLS);
+
+      // Audio and video of one TS share its clock; here audio starts later.
+      const firstTimestamps = new Map([
+        [ContentType.VIDEO, 10.08],
+        [ContentType.AUDIO, 10.0107],
+      ]);
+      spyOn(mediaSourceEngine, 'getTimestampAndDispatchMetadata')
+          .and.callFake((contentType) => ({
+            timestamp: firstTimestamps.get(contentType),
+            metadata: [],
+            scte35: [],
+          }));
+
+      const append = mediaSourceEngine.appendBuffer(
+          ContentType.VIDEO, buffer, dummyReference(0, 2), fakeStream,
+          /* hasClosedCaptions= */ false);
+      await Util.shortDelay();
+      videoSourceBuffer.updateend();
+      await Util.shortDelay();
+      audioSourceBuffer.updateend();
+      await append;
+
+      expect(videoSourceBuffer.timestampOffset).toBeCloseTo(-10.08, 6);
+      expect(audioSourceBuffer.timestampOffset).toBeCloseTo(-10.08, 6);
+    });
+
     it('sets timestampOffset on adaptations in sequence mode', async () => {
       const initObject = new Map();
       initObject.set(ContentType.VIDEO, fakeVideoStream);
@@ -2345,6 +2380,28 @@ describe('MediaSourceEngine', () => {
       expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
     });
 
+    it('sets a duration below the buffered end by default', async () => {
+      videoSourceBuffer.buffered =
+          createFakeBuffered([{start: 0, end: 100.02}]);
+      await mediaSourceEngine.setDuration(100);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
+    });
+
+    it('keeps buffered media when asked to', async () => {
+      // Video ends a frame past the duration and audio before it.
+      audioSourceBuffer.buffered = createFakeBuffered([{start: 0, end: 99.5}]);
+      videoSourceBuffer.buffered =
+          createFakeBuffered([{start: 0, end: 100.02}]);
+      await mediaSourceEngine.setDuration(100, /* keepBufferedMedia= */ true);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100.02);
+    });
+
+    it('keeps a duration above the buffered end', async () => {
+      videoSourceBuffer.buffered = createFakeBuffered([{start: 0, end: 90}]);
+      await mediaSourceEngine.setDuration(100, /* keepBufferedMedia= */ true);
+      expect(mockMediaSource.durationSetter).toHaveBeenCalledWith(100);
+    });
+
     describe('interrupted by a MediaSource reload', () => {
       const aborted = Util.jasmineError(new shaka.util.Error(
           shaka.util.Error.Severity.RECOVERABLE,
@@ -2800,6 +2857,35 @@ describe('MediaSourceEngine', () => {
       expect(mockVideo.play).not.toHaveBeenCalled();
     });
 
+    it('keeps autoplay across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      mockVideo.autoplay = true;
+      mockVideo.paused = true;
+
+      let canPlayThroughListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'canplaythrough') {
+          canPlayThroughListener = callback;
+        }
+      });
+
+      simulatePlaybackBeginning();
+      await resetMSE(initObject);
+      expect(mockVideo.autoplay).toBe(false);
+
+      // Second reset before canplaythrough.
+      await resetMSE(initObject);
+
+      expect(canPlayThroughListener).not.toBe(null);
+      if (!canPlayThroughListener) {
+        return;
+      }
+      canPlayThroughListener({target: mockVideo});
+
+      expect(mockVideo.autoplay).toBe(true);
+    });
+
     it('should not clear autoplay if playback has not begun', async () => {
       await mediaSourceEngine.init(initObject, false);
 
@@ -2835,6 +2921,34 @@ describe('MediaSourceEngine', () => {
       // Segments appended to the new MediaSource must not be treated as the
       // initial buffer gap before the position has been restored.
       expect(mediaSourceEngine.isReloadingMediaSource()).toBe(true);
+
+      expect(loadedMetadataListener).not.toBe(null);
+      if (!loadedMetadataListener) {
+        return;
+      }
+      loadedMetadataListener({target: mockVideo});
+
+      expect(mockVideo.currentTime).toBe(26);
+      expect(mediaSourceEngine.isReloadingMediaSource()).toBe(false);
+    });
+
+    it('keeps the position across back-to-back resets', async () => {
+      await mediaSourceEngine.init(initObject, false);
+
+      let loadedMetadataListener = null;
+      mockVideo.addEventListener.and.callFake((eventName, callback, _) => {
+        if (eventName == 'loadedmetadata') {
+          loadedMetadataListener = callback;
+        }
+      });
+
+      mockVideo.currentTime = 26;
+      const firstReset = resetMSE(initObject);
+      mockVideo.currentTime = 0;
+      await firstReset;
+
+      // Second reset before loadedmetadata.
+      await resetMSE(initObject);
 
       expect(loadedMetadataListener).not.toBe(null);
       if (!loadedMetadataListener) {

@@ -626,7 +626,8 @@ shakaDemo.Config = class {
         .addNumberInput_('Delay before auto playing next item',
             'queue.autoPlayNextDelay',
             /* canBeDecimal= */ true,
-            /* canBeZero= */ true);
+            /* canBeZero= */ true,
+            /* canBeUnset= */ true);
   }
 
   /** @private */
@@ -644,8 +645,6 @@ shakaDemo.Config = class {
     const docLink = this.resolveExternLink_('.SpeechToTextConfiguration');
     this.addSection_('Speech to text', docLink);
     this.addBoolInput_('Speech to text', 'accessibility.speechToText.enabled')
-        .addNumberInput_('Max text length (characters)',
-            'accessibility.speechToText.maxTextLength')
         .addBoolInput_('Performed locally on the user’s device',
             'accessibility.speechToText.processLocally')
         .addArrayStringInput_('Languages to translate into',
@@ -1358,7 +1357,13 @@ shakaDemo.Config = class {
             'captionsFontScaleFactors')
         .addUIArrayStringInput_('Captions Style Elements',
             'captionsStyleElements')
-        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner');
+        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner')
+        .addUIBoolInput_('Show up next', 'showUpNext')
+        .addUITextInput_('Save Screenshot Format',
+            'saveScreenshotFormat')
+        .addUINumberInput_('Save Screenshot Quality',
+            'saveScreenshotQuality',
+            /* canBeDecimal= */ true);
   }
 
   /** @private */

@@ -220,11 +220,14 @@ shaka.ui.RemoteButton.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'remote', new shaka.ui.RemoteButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.RemoteButton.factory_ = new shaka.ui.RemoteButton.Factory();
 
-shaka.ui.Controls.registerElement(
-    'remote', new shaka.ui.RemoteButton.Factory());
+shaka.ui.OverflowMenu.registerElement('remote', shaka.ui.RemoteButton.factory_);
 
-shaka.ui.Controls.registerBigElement(
-    'remote', new shaka.ui.RemoteButton.Factory());
+shaka.ui.Controls.registerElement('remote', shaka.ui.RemoteButton.factory_);
+
+shaka.ui.Controls.registerBigElement('remote', shaka.ui.RemoteButton.factory_);

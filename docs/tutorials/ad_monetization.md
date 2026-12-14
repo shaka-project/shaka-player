@@ -65,7 +65,7 @@ Note: overlays ad insertions is the same as server side.
 Shaka Player supports different types of interstitials:
  - HLS Interstitials
  - DASH Media Presentation Insertion
- - Custom Interstitials
+ - Custom Ad Breaks
  - VAST
  - VMAP
 
@@ -122,16 +122,14 @@ from `maxDuration`, and the event is not executed if nothing is left; with
 that long after the join point, as needed for a live preroll.
 
 
-##### Custom Interstitials
+##### Custom Ad Breaks
 
-The interstitial object accepts an optional `resolutionTimeOffset` property
-(in seconds). It is the offset before `startTime` at which the interstitial's
-resources may be resolved and preloaded, mirroring the DASH
-`earliestResolutionTimeOffset` attribute and the HLS preload Date Range. When it
-is omitted (`undefined`) or `0`, the `ads.interstitialPreloadAheadTime`
-configuration value is used instead. All the examples below omit it for brevity.
-
-Example:
+`addCustomAdBreak` adds a break of ads played one after the other at a time of
+the content. A break at `startTime` `0` is a pre-roll, and one at `Infinity` a
+post-roll. Only `startTime` and `ads` are required; the other fields take their
+defaults. `resolutionTimeOffset` (in seconds) is how long before `startTime`
+the ads may be preloaded; when it is not given, the
+`ads.interstitialPreloadAheadTime` configuration value is used.
 
 ```js
 const video = document.getElementById('video');
@@ -145,283 +143,170 @@ const csContainer = controls.getClientSideAdContainer();
 const ssContainer = controls.getServerSideAdContainer();
 // Note: If you are using Shaka UI this call is not necessary.
 adManager.setContainers(csContainer, ssContainer);
-adManager.addCustomInterstitial({
-  id: null,
-  groupId: null,
+adManager.addCustomAdBreak({
+  id: 'midroll',
   startTime: 10,
-  endTime: null,
-  uri: 'YOUR_URL',
-  mimeType: null,
-  isSkippable: true,
-  skipOffset: 10,
-  skipFor: null,
-  canJump: false,
-  resumeOffset: null,
-  playoutLimit: null,
+  resumeOffset: 0, // The content resumes where it was interrupted.
   once: true,
-  pre: false,
-  post: false,
-  timelineRange: false,
-  loop: false,
-  overlay: null,
-  displayOnBackground: false,
-  currentVideo: null,
-  background: null,
-  clickThroughUrl: null,
-  tracking: {
-    impression: ['YOUR_TRACKING_URL'],
-    clickTracking: ['YOUR_TRACKING_URL'],
-    start: ['YOUR_TRACKING_URL'],
-    firstQuartile: ['YOUR_TRACKING_URL'],
-    midpoint: ['YOUR_TRACKING_URL'],
-    thirdQuartile: ['YOUR_TRACKING_URL'],
-    complete: ['YOUR_TRACKING_URL'],
-    skip: ['YOUR_TRACKING_URL'],
-    error: ['YOUR_TRACKING_URL'],
-    resume: ['YOUR_TRACKING_URL'],
-    pause: ['YOUR_TRACKING_URL'],
-    mute: ['YOUR_TRACKING_URL'],
-    unmute: ['YOUR_TRACKING_URL'],
-  },
+  ads: [
+    {
+      uri: 'YOUR_URL',
+      skipOffset: 5,
+      clickThroughUrl: 'YOUR_CLICK_THROUGH_URL',
+      tracking: [
+        {type: 'impression', urls: ['YOUR_TRACKING_URL']},
+        {type: 'start', urls: ['YOUR_TRACKING_URL']},
+        {type: 'progress', offset: 3, urls: ['YOUR_TRACKING_URL']},
+        {type: 'complete', urls: ['YOUR_TRACKING_URL']},
+      ],
+    },
+    {
+      uri: 'YOUR_SECOND_URL',
+      mimeType: 'video/mp4',
+    },
+  ],
 });
 ```
 
-You can also use this with SCTE-35:
+The tracking events have the VAST event names (`impression`, `start`,
+`firstQuartile`, `midpoint`, `thirdQuartile`, `complete`, `skip`, `pause`,
+`resume`, `mute`, `unmute`, `clickTracking`, `error`...), and `progress`
+events are sent at their `offset`, in seconds from the start of the ad.
+
+The examples below reuse `player` and `adManager` from the one above.
+
+###### Replacing the content
+
+A break with an `endTime` replaces that range of the content: when no
+`resumeOffset` is given, the content resumes at `endTime`, after the ads. This
+is what is needed for ad replacement with SCTE-35, in live and in VOD:
 
 ```js
-const video = document.getElementById('video');
-const ui = video['ui'];
-const controls = video.ui.getControls();
-const player = controls.getPlayer();
-const adManager = player.getAdManager();
-// If you're using a non-UI build, this is the div you'll need to create
-// for your layout.
-const csContainer = controls.getClientSideAdContainer();
-const ssContainer = controls.getServerSideAdContainer();
-// Note: If you are using Shaka UI this call is not necessary.
-adManager.setContainers(csContainer, ssContainer);
 player.addEventListener('timelineregionadded', (e) => {
   const event = e.detail;
   if (event.schemeIdUri != 'urn:scte:scte35:2014:xml+bin') {
     return;
   }
-  adManager.addCustomInterstitial({
+  adManager.addCustomAdBreak({
     id: event.id,
-    groupId: null,
     startTime: event.startTime,
     endTime: event.endTime,
-    uri: 'YOUR_URL',
-    mimeType: null,
-    isSkippable: false,
-    skipOffset: null,
-    skipFor: null,
-    canJump: true,
-    resumeOffset: player.isLive() ? null : 0,
-    playoutLimit: null,
-    once: false,
-    pre: false,
-    post: false,
-    timelineRange: player.isLive(), // If true, the ad will appear as a range on the timeline.
-    loop: false,
-    overlay: null,
-    displayOnBackground: false,
-    currentVideo: null,
-    background: null,
-    clickThroughUrl: null,
-    tracking: null,
+    timelineRange: true, // The break appears as a range on the timeline.
+    ads: [{uri: 'YOUR_URL'}],
   });
 });
 ```
 
+###### Overlays
 
-##### Custom Overlay Interstitials
+An ad can also be presented with the content, which keeps playing, in one of
+its `layouts`, with the vocabulary of SVTA2053 (Ad Creative Signaling). A
+layout places the primary content and the assets of the ad (images, HTML
+documents, or progressive or manifest videos) with:
+ - `viewport`: the insets from the top, right, bottom and left edges, in
+   percentages of the picture of the content (`'0 0 0 0'` is the whole
+   picture, and the default).
+ - `zDepth`: the stacking order; higher values are drawn on top.
+ - `volume` (videos only): from `0` to `100`.
 
-Image, video (progressive or manifest) or website overlays are supported.
+The ad is presented for its `duration`, in seconds, with the first of its
+layouts the device can present:
+ - A layout with images or HTML documents needs the ad container, and is
+   skipped if the browser cannot decode one of its images.
+ - A layout with a video needs a second media element, which platforms without
+   support for multiple media elements do not have (see
+   `ads.supportsMultipleMediaElements`).
 
+When none of them can be presented, the `uri` of the ad, if any, which must be
+a video, is played in place of the content for that `duration`, and the
+content resumes at `startTime` + `duration`. Without a `uri`, the ad is not
+presented.
 
-Example:
+A banner over the bottom of the content, which keeps the whole picture:
 
 ```js
-const video = document.getElementById('video');
-const ui = video['ui'];
-const controls = video.ui.getControls();
-const player = controls.getPlayer();
-const adManager = player.getAdManager();
-// If you're using a non-UI build, this is the div you'll need to create
-// for your layout.
-const csContainer = controls.getClientSideAdContainer();
-const ssContainer = controls.getServerSideAdContainer();
-// Note: If you are using Shaka UI this call is not necessary.
-adManager.setContainers(csContainer, ssContainer);
-adManager.addCustomInterstitial({
-  id: null,
-  groupId: null,
+adManager.addCustomAdBreak({
   startTime: 10,
-  endTime: null,
-  uri: 'YOUR_URL',
-  mimeType: null,
-  isSkippable: true,
-  skipOffset: 10,
-  skipFor: null,
-  canJump: false,
-  resumeOffset: null,
-  playoutLimit: null,
-  once: true,
-  pre: false,
-  post: false,
-  timelineRange: false,
-  loop: false,
-  overlay: { // Show interstitial in upper right quadrant
-    viewport: {
-      x: 1920, // Pixels
-      y: 1080, // Pixels
-    },
-    topLeft: {
-      x: 960, // Pixels
-      y: 0, // Pixels
-    },
-    size: {
-      x: 960, // Pixels
-      y: 540, // Pixels
-    },
-  },
-  displayOnBackground: false,
-  currentVideo: null,
-  background: null,
-  clickThroughUrl: null,
-  tracking: null,
+  ads: [{
+    duration: 10,
+    clickThroughUrl: 'YOUR_CLICK_THROUGH_URL',
+    layouts: [{
+      type: 'lowerThirdOverlay',
+      layout: {
+        assets: [{
+          type: 'image/png', // Or text/html for a website.
+          uri: 'YOUR_BANNER_URL',
+          viewport: '80 10 5 10',
+          zDepth: 1,
+        }],
+      },
+    }],
+  }],
 });
 ```
 
-Example of L-Shape format ad experience:
+An L-shape: the content is squeezed into the top right corner, over an image
+that fills the rest of the picture. When the L-shape cannot be presented, for
+example when the image cannot be decoded, the video of `uri` is played in
+place of the content:
+
 ```js
-const video = document.getElementById('video');
-const ui = video['ui'];
-const controls = video.ui.getControls();
-const player = controls.getPlayer();
-const adManager = player.getAdManager();
-// If you're using a non-UI build, this is the div you'll need to create
-// for your layout.
-const csContainer = controls.getClientSideAdContainer();
-const ssContainer = controls.getServerSideAdContainer();
-// Note: If you are using Shaka UI this call is not necessary.
-adManager.setContainers(csContainer, ssContainer);
-adManager.addCustomInterstitial({
-  id: null,
-  groupId: null,
+adManager.addCustomAdBreak({
   startTime: 10,
-  endTime: null,
-  uri: 'YOUR_URL',
-  mimeType: null,
-  isSkippable: true,
-  skipOffset: 10,
-  skipFor: null,
-  canJump: false,
-  resumeOffset: null,
-  playoutLimit: null,
-  once: true,
-  pre: false,
-  post: false,
-  timelineRange: false,
-  loop: false,
-  overlay: {
-    viewport: {
-      x: 1920,
-      y: 1080,
-    },
-    topLeft: {
-      x: 0,
-      y: 0,
-    },
-    size: {
-      x: 1920,
-      y: 1080,
-    },
-  },
-  displayOnBackground: true,
-  currentVideo: {
-    viewport: {
-      x: 1920,
-      y: 1080,
-    },
-    topLeft: {
-      x: 0,
-      y: 0,
-    },
-    size: {
-      x: 960,
-      y: 540,
-    },
-  },
-  background: null,
-  clickThroughUrl: null,
-  tracking: null,
+  ads: [{
+    duration: 15,
+    uri: 'YOUR_FULL_SCREEN_URL',
+    layouts: [{
+      type: 'squeezebackLShape',
+      layout: {
+        primaryContent: {
+          viewport: '0 0 22.5 22.5',
+          zDepth: 1,
+        },
+        assets: [{
+          type: 'image/png',
+          uri: 'YOUR_BACKPLATE_URL',
+          zDepth: 0,
+        }],
+      },
+    }],
+  }],
 });
 ```
 
-Example of double box format ad experience:
+A double box: the content and the video of the ad side by side, over a
+background image:
+
 ```js
-const video = document.getElementById('video');
-const ui = video['ui'];
-const controls = video.ui.getControls();
-const player = controls.getPlayer();
-const adManager = player.getAdManager();
-// If you're using a non-UI build, this is the div you'll need to create
-// for your layout.
-const csContainer = controls.getClientSideAdContainer();
-const ssContainer = controls.getServerSideAdContainer();
-// Note: If you are using Shaka UI this call is not necessary.
-adManager.setContainers(csContainer, ssContainer);
-adManager.addCustomInterstitial({
-  id: null,
-  groupId: null,
+adManager.addCustomAdBreak({
   startTime: 10,
-  endTime: null,
-  uri: 'YOUR_URL',
-  mimeType: null,
-  isSkippable: true,
-  skipOffset: 10,
-  skipFor: null,
-  canJump: false,
-  resumeOffset: null,
-  playoutLimit: null,
-  once: true,
-  pre: false,
-  post: false,
-  timelineRange: false,
-  loop: false,
-  overlay: {
-    viewport: {
-      x: 1920, // Pixels
-      y: 1080, // Pixels
-    },
-    topLeft: {
-      x: 960, // Pixels
-      y: 270, // Pixels
-    },
-    size: {
-      x: 960, // Pixels
-      y: 540, // Pixels
-    },
-  },
-  displayOnBackground: true,
-  currentVideo: {
-    viewport: {
-      x: 1920, // Pixels
-      y: 1080, // Pixels
-    },
-    topLeft: {
-      x: 160, // Pixels
-      y: 360, // Pixels
-    },
-    size: {
-      x: 640, // Pixels
-      y: 360, // Pixels
-    },
-  },
-  background: 'content-box radial-gradient(crimson, skyblue)',
-  clickThroughUrl: null,
-  tracking: null,
+  ads: [{
+    duration: 15,
+    layouts: [{
+      type: 'squeezebackDoubleBox',
+      layout: {
+        primaryContent: {
+          viewport: '25 50 25 0', // The left half.
+          zDepth: 1,
+        },
+        assets: [
+          {
+            type: 'image/png',
+            uri: 'YOUR_BACKGROUND_URL',
+            viewport: '0 0 0 0',
+            zDepth: 0,
+          },
+          {
+            type: 'application/x-mpegurl',
+            uri: 'YOUR_VIDEO_URL',
+            viewport: '25 0 25 50', // The right half.
+            zDepth: 2,
+            volume: 50,
+          },
+        ],
+      },
+    }],
+  }],
 });
 ```
 

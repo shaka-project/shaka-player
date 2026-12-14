@@ -62,6 +62,9 @@ shaka.test.FakeAdManager = class extends shaka.util.FakeEventTarget {
   addCustomInterstitial(interstitial) {}
 
   /** @override */
+  addCustomAdBreak(adBreak) {}
+
+  /** @override */
   addAdUrlInterstitial(url) {}
 
   /** @override */
