@@ -520,7 +520,7 @@ to add them to this list, we will gladly approve!
 </picture>
 &nbsp;&nbsp;
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logos/paramout-logo-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/logos/paramout-logo-light.svg">
-  <img alt="Paramount" src="docs/logos/paramout-logo-light.svg" height="55">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logos/paramount-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/logos/paramount-logo-light.svg">
+  <img alt="Paramount" src="docs/logos/paramount-logo-light.svg" height="55">
 </picture>
