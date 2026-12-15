@@ -198,7 +198,7 @@ describe('HlsParser', () => {
   it('allow switch between mp4 muxed and ts muxed', async () => {
     if (!await Util.isTypeSupported(
         'video/mp4; codecs="av01.0.31M.08"',
-        /* width= */ 1920, /* height= */ 1080)) {
+        /* width= */ 1920, /* height= */ 1080, /* framerate= */ 60)) {
       pending('Codec AV1 is not supported by the platform.');
     }
     player.configure('abr.enabled', false);
