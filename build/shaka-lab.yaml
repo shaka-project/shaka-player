@@ -136,6 +136,12 @@ vars:
       # adb on the tethered device.
       androidPackage: com.android.chrome
 
+      # Accept Android 17's local network access permission automatically
+      # when setting up a fresh browser.  Without this, Android will not permit
+      # Chrome to access local network addresses, including our Karma server.
+      androidGrantPermissions:
+        - "ACCESS_LOCAL_NETWORK"
+
   chrome_mac_config: &chrome_mac_config
     goog:chromeOptions:
       args:
