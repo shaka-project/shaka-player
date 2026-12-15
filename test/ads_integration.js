@@ -644,6 +644,71 @@ describe('Ads', () => {
               await player.unload();
             });
 
+        it('presents the next layout when one does not load', async () => {
+          goog.asserts.assert(adManager, 'Must have adManager');
+          const imageUri = 'data:image/svg+xml,' + encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg"/>');
+          adManager.addCustomAdBreak({
+            startTime: 2,
+            ads: [{
+              // Long enough for slow devices to try both layouts.
+              duration: 8,
+              layouts: [
+                {
+                  type: 'cornerOverlay',
+                  layout: {
+                    assets: [{
+                      type: 'application/vnd.apple.mpegurl',
+                      uri: '/base/test/test/assets/hls-interstitial/none.m3u8',
+                      viewport: '0 50 50 0',
+                    }],
+                  },
+                },
+                {
+                  type: 'lowerThirdOverlay',
+                  layout: {
+                    assets: [{
+                      type: 'image/svg+xml',
+                      uri: imageUri,
+                      viewport: '70 0 0 0',
+                    }],
+                  },
+                },
+              ],
+            }],
+          });
+          /** @type {?shaka.extern.AdBreak} */
+          let adBreak = null;
+          eventManager.listenOnce(adManager, shaka.ads.Utils.AD_STARTED,
+              (event) => {
+                adBreak = event['adBreak'];
+              });
+          video.play();
+
+          await waiter.timeoutAfter(20)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+          expect(adBreak.ads[0].layouts.length).toBe(2);
+          // The video of the first layout is not shown.
+          const adVideo = /** @type {HTMLVideoElement} */ (
+            adContainer.querySelector('video'));
+          if (adVideo) {
+            expect(adVideo.style.display).toBe('none');
+          }
+          const image = /** @type {HTMLImageElement} */ (
+            adContainer.querySelector('img'));
+          expect(image).not.toBeNull();
+          expect(image.src).toBe(imageUri);
+          // The failed preload of the first layout is not an error of the ad.
+          expect(onAdErrorSpy).not.toHaveBeenCalled();
+
+          await waiter.timeoutAfter(30)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+          expect(video.paused).toBe(false);
+
+          await player.unload();
+        });
+
         it('presents an image around the content', async () => {
           goog.asserts.assert(adManager, 'Must have adManager');
           const imageUri = 'data:image/svg+xml,' + encodeURIComponent(
