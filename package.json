@@ -79,6 +79,7 @@
     "which": "^2.0.2"
   },
   "overrides": {
+    "lodash": "^4.18.0",
     "karma": {
       "ua-parser-js": "github:joeyparrish/ua-parser-js#preview"
     }
