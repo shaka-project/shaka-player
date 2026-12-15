@@ -8,6 +8,12 @@ describe('Mixed variant types', () => {
   const Util = shaka.test.Util;
   const ContentType = shaka.util.ManifestParserUtils.ContentType;
 
+  /**
+   * A start time from which to hold segments, to let through only the first
+   * one, which starts at 0 in these assets.
+   */
+  const FIRST_SEGMENT_ONLY = 1;
+
   /** @type {!jasmine.Spy} */
   let onErrorSpy;
 
@@ -24,13 +30,21 @@ describe('Mixed variant types', () => {
   let waiter;
 
   /**
-   * For each held content type, the number of media segments of that type
-   * let through before holding the rest.
+   * For each held content type, the start time, in seconds, of the first
+   * media segment of that type to hold.  Segments are held by position rather
+   * than by how many came before them, because they are prefetched in
+   * parallel, so a later one may arrive first.
    * @type {!Map<string, number>}
    */
-  let held;
-  /** @type {!Map<string, number>} */
-  let segmentCounts;
+  let holdFrom;
+  /**
+   * For each content type, the media segments let through, by stream and
+   * start time.  A segment fetched again (e.g. after a seek cleared the
+   * buffer while it was being appended) is the same segment, so it is let
+   * through again rather than held.
+   * @type {!Map<string, !Set<string>>}
+   */
+  let segmentsLetThrough;
   /** @type {!Map<string, !Array<function()>>} */
   let releaseHeld;
 
@@ -55,8 +69,8 @@ describe('Mixed variant types', () => {
       },
     });
 
-    held = new Map();
-    segmentCounts = new Map();
+    holdFrom = new Map();
+    segmentsLetThrough = new Map();
     releaseHeld = new Map();
     player.getNetworkingEngine().registerResponseFilter(
         async (type, response, context) => {
@@ -65,14 +79,18 @@ describe('Mixed variant types', () => {
             return;
           }
           const contentType = context.stream.type;
-          const count = segmentCounts.get(contentType) || 0;
-          segmentCounts.set(contentType, count + 1);
-          while (held.has(contentType) && count >= held.get(contentType)) {
+          const startTime = context.segment.getStartTime();
+          const segment = context.stream.id + ':' + startTime;
+          const letThrough =
+              segmentsLetThrough.getOrInsert(contentType, new Set());
+          while (!letThrough.has(segment) && holdFrom.has(contentType) &&
+              startTime >= holdFrom.get(contentType)) {
             // eslint-disable-next-line no-await-in-loop
             await new Promise((resolve) => {
               releaseHeld.getOrInsert(contentType, []).push(resolve);
             });
           }
+          letThrough.add(segment);
         });
 
     // Grab event manager from the uncompiled library:
@@ -206,7 +224,7 @@ describe('Mixed variant types', () => {
      * before it is removed, as slow devices start playing late.
      */
     function holdAudio() {
-      held.set(ContentType.AUDIO, 1);
+      holdFrom.set(ContentType.AUDIO, FIRST_SEGMENT_ONLY);
     }
 
     /** @return {shaka.extern.Track} */
@@ -239,7 +257,7 @@ describe('Mixed variant types', () => {
     // Buffer a single segment of the type to remove, so that the other one
     // is buffered much further when it is removed.
     if (!alwaysReset) {
-      held.set(removedType, 1);
+      holdFrom.set(removedType, FIRST_SEGMENT_ONLY);
     }
     await player.load(uri);
     const tracks = player.getVariantTracks();
@@ -255,15 +273,19 @@ describe('Mixed variant types', () => {
     await waiter.waitForMovementOrFailOnTimeout(video, 10);
     if (!alwaysReset) {
       // Playback stops at the end of the held type, and the other one is
-      // buffered as far ahead of it as StreamingEngine lets it.
-      await waitFor(() => bufferedEnd(keptType) >= bufferedEnd(removedType) + 7,
-          20, 'the ' + keptType + ' to be buffered further');
+      // buffered as far ahead of it as StreamingEngine lets it.  The held
+      // type must be buffered too: a seek (e.g. a gap jump at the start)
+      // clears the buffer it is appending to, until it is fetched again.
+      await waitFor(() => getBuffered(removedType).length > 0 &&
+          bufferedEnd(keptType) >= bufferedEnd(removedType) + 7,
+      20, 'the ' + keptType + ' to be buffered further');
     }
 
     const src = getSrc();
     const timeAtRemoval = video.currentTime;
     if (removes) {
-      held.set(keptType, segmentCounts.get(keptType) || 0);
+      // Hold every segment of it not let through yet.
+      holdFrom.set(keptType, -Infinity);
     }
     // Let the segment being fetched through, as the network would.  It is
     // appended before the removal.
@@ -343,7 +365,7 @@ describe('Mixed variant types', () => {
 
   /** @param {string} type */
   function release(type) {
-    held.delete(type);
+    holdFrom.delete(type);
     for (const resolve of releaseHeld.get(type) || []) {
       resolve();
     }
@@ -354,17 +376,14 @@ describe('Mixed variant types', () => {
     for (const type of Array.from(releaseHeld.keys())) {
       release(type);
     }
-    held.clear();
+    holdFrom.clear();
   }
 
-  /** @return {number} */
+  /** @return {number} The number of distinct media segments let through. */
   function countSegments() {
     let count = 0;
-    for (const value of segmentCounts.values()) {
-      count += value;
-    }
-    for (const waiting of releaseHeld.values()) {
-      count -= waiting.length;
+    for (const segments of segmentsLetThrough.values()) {
+      count += segments.size;
     }
     return count;
   }
