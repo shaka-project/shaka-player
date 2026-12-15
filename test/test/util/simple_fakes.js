@@ -213,6 +213,7 @@ shaka.test.FakeVideo = class {
     this.loop = false;
     this.autoplay = false;
     this.paused = false;
+    this.seeking = false;
     this.buffered = createFakeBuffered([]);
     this.offsetWidth = 1000;
     this.offsetHeight = 1000;

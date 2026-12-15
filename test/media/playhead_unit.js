@@ -1707,22 +1707,17 @@ describe('Playhead', () => {
     /** @type {!jasmine.Spy} */
     let poll;
     /** @type {!jasmine.Spy} */
-    let getStallsDetected;
-    /** @type {!jasmine.Spy} */
     let releaseDetector;
     /** @type {!shaka.media.StallDetector} */
     let detector;
 
     beforeEach(() => {
       poll = jasmine.createSpy('poll');
-      getStallsDetected =
-          jasmine.createSpy('getStallsDetected').and.returnValue(0);
       releaseDetector = jasmine.createSpy('release');
 
       detector = /** @type {!shaka.media.StallDetector} */ (
       /** @type {?} */ ({
           poll: Util.spyFunc(poll),
-          getStallsDetected: Util.spyFunc(getStallsDetected),
           release: Util.spyFunc(releaseDetector),
         }));
 
@@ -1735,7 +1730,7 @@ describe('Playhead', () => {
           video, config, Util.spyFunc(onEvent));
 
       expect(create).toHaveBeenCalledWith(
-          video, config, Util.spyFunc(onEvent));
+          video, config, jasmine.any(Function));
     });
 
     it('polls the detector on a timer', () => {
@@ -1748,19 +1743,38 @@ describe('Playhead', () => {
       expect(poll).toHaveBeenCalled();
     });
 
-    it('reports the count the detector keeps', () => {
+    it('does not poll while the element is seeking', () => {
       playhead = new shaka.media.SrcEqualsPlayhead(
           video, config, Util.spyFunc(onEvent));
 
-      getStallsDetected.and.returnValue(3);
-      expect(playhead.getStallsDetected()).toBe(3);
+      video.seeking = true;
+      jasmine.clock().tick(config.gapJumpTimerTime * 2000);
+      expect(poll).not.toHaveBeenCalled();
+
+      video.seeking = false;
+      jasmine.clock().tick(config.gapJumpTimerTime * 1000);
+      expect(poll).toHaveBeenCalled();
+    });
+
+    it('counts the stalls the detector reports', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      expect(playhead.getStallsDetected()).toBe(0);
+
+      // The factory is handed the callback that does the counting.
+      const onStallDetected = create.calls.mostRecent().args[2];
+      onStallDetected();
+      onStallDetected();
+
+      expect(playhead.getStallsDetected()).toBe(2);
+      expect(onEvent).toHaveBeenCalledTimes(2);
     });
 
     it('stops polling and releases the detector', () => {
       playhead = new shaka.media.SrcEqualsPlayhead(
           video, config, Util.spyFunc(onEvent));
 
-      getStallsDetected.and.returnValue(2);
       playhead.release();
       playhead = null;
 
@@ -1775,10 +1789,10 @@ describe('Playhead', () => {
       const srcEqualsPlayhead = new shaka.media.SrcEqualsPlayhead(
           video, config, Util.spyFunc(onEvent));
 
-      getStallsDetected.and.returnValue(2);
+      create.calls.mostRecent().args[2]();
       srcEqualsPlayhead.release();
 
-      expect(srcEqualsPlayhead.getStallsDetected()).toBe(2);
+      expect(srcEqualsPlayhead.getStallsDetected()).toBe(1);
     });
 
     it('does not start a timer when there is no detector', () => {

@@ -364,7 +364,11 @@ describe('Player Src Equals', () => {
     await loadWithSrcEquals(SMALL_MP4_CONTENT_URI, /* startTime= */ null);
 
     await video.play();
-    await waiter.waitForMovementOrFailOnTimeout(video, /* timeout= */ 10);
+    // Play well past the one-second stall threshold and the poll interval, so
+    // that a detector that misfires on ordinary playback has had the chance
+    // to. Waiting only for the playhead to move would finish first.
+    await waiter.waitUntilPlayheadReachesOrFailOnTimeout(
+        video, /* timeGoal= */ 4, /* timeout= */ 20);
 
     expect(stalldetected).not.toHaveBeenCalled();
     expect(player.getStats().stallsDetected).toBe(0);
