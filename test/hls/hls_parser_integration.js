@@ -202,6 +202,10 @@ describe('HlsParser', () => {
       pending('Codec AV1 is not supported by the platform.');
     }
     player.configure('abr.enabled', false);
+    // Some devices (e.g. Chromecast connected to a 720p display) report a
+    // hardware resolution below the 1080p of the AV1 variant, which would
+    // restrict it and leave a single variant.
+    player.configure('ignoreHardwareResolution', true);
     await player.load('/base/test/test/assets/hls-muxed-mp4-ts/master.m3u8');
     await video.play();
 
