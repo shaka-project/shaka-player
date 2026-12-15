@@ -1290,6 +1290,84 @@ describe('StreamingEngine', () => {
       expect(initialVariantSegmentIndex.references.length).toBe(0);
     });
 
+    it('runs one update when switching back during segment index creation',
+        async () => {
+          setupVod();
+          mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+          createStreamingEngine();
+
+          await videoStream.createSegmentIndex();
+          const segmentIndex = videoStream.segmentIndex;
+          videoStream.segmentIndex = null;
+          const indexReady = Promise.withResolvers();
+          const createSegmentIndexSpy =
+              Util.funcSpy(videoStream.createSegmentIndex);
+          createSegmentIndexSpy.and.callFake(async () => {
+            await indexReady.promise;
+            videoStream.segmentIndex = segmentIndex;
+          });
+
+          streamingEngine.switchVariant(variant);
+          streamingEngine.switchTextStream(textStream);
+          await streamingEngine.start();
+          playing = true;
+          await Util.fakeEventLoop(1);
+
+          streamingEngine.switchVariant(alternateVariant);
+          streamingEngine.switchVariant(variant);
+          await Util.fakeEventLoop(1);
+          indexReady.resolve();
+          await runTest();
+
+          const appendedVideo = mediaSourceEngine.appendBuffer.calls.allArgs()
+              .filter(([type, , reference]) => type == 'video' && reference)
+              .map(([, , reference]) => reference.startTime);
+          expect(appendedVideo.length).toBeGreaterThan(0);
+          expect(new Set(appendedVideo).size).toBe(appendedVideo.length);
+        });
+
+    it('keeps streaming when an update fires during a buffer clear',
+        async () => {
+          setupVod();
+          mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+          createStreamingEngine();
+
+          await videoStream.createSegmentIndex();
+          const segmentIndex = videoStream.segmentIndex;
+          videoStream.segmentIndex = null;
+          const indexReady = Promise.withResolvers();
+          const createSegmentIndexSpy =
+              Util.funcSpy(videoStream.createSegmentIndex);
+          createSegmentIndexSpy.and.callFake(async () => {
+            await indexReady.promise;
+            videoStream.segmentIndex = segmentIndex;
+          });
+
+          streamingEngine.switchVariant(variant);
+          streamingEngine.switchTextStream(textStream);
+          await streamingEngine.start();
+          playing = true;
+          await Util.fakeEventLoop(1);
+
+          const clearDone = Promise.withResolvers();
+          const clear = mediaSourceEngine.clear;
+          mediaSourceEngine.clear = jasmine.createSpy('clear')
+              .and.callFake(async (type) => {
+                await clearDone.promise;
+                return Util.invokeSpy(clear, type);
+              });
+
+          streamingEngine.switchVariant(
+              alternateVariant, /* clearBuffer= */ true, /* safeMargin= */ 0);
+          streamingEngine.switchVariant(variant);
+          await Util.fakeEventLoop(1);
+          clearDone.resolve();
+          indexReady.resolve();
+          await runTest();
+
+          expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+        });
+
     it('defers old stream cleanup on fast switch during update', async () => {
       setupVod();
 
@@ -2193,6 +2271,79 @@ describe('StreamingEngine', () => {
 
       expect(alternateVideoStream.createSegmentIndex).toHaveBeenCalled();
       expect(onError).toHaveBeenCalled();
+    });
+
+    it('retries a stream whose segment index failed', async () => {
+      const expectedError = new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.HTTP_ERROR);
+
+      const createSegmentIndexSpy = Util.funcSpy(
+          alternateVideoStream.createSegmentIndex);
+      createSegmentIndexSpy.and.callFake(() => Promise.reject(expectedError));
+
+      onError.and.callFake((error) => {
+        expect(error).toBe(expectedError);
+        createSegmentIndexSpy.and.callFake(async () => {
+          await videoStream.createSegmentIndex();
+          alternateVideoStream.segmentIndex = videoStream.segmentIndex;
+        });
+        expect(streamingEngine.retry(0.1)).toBe(true);
+      });
+
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+      playing = true;
+
+      streamingEngine.switchVariant(
+          alternateVariant, /* clear_buffer= */ true, /* safe_margin= */ 0);
+
+      await runTest();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(createSegmentIndexSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a segment index failure after switching away', async () => {
+      await videoStream.createSegmentIndex();
+      const segmentIndex = videoStream.segmentIndex;
+      videoStream.segmentIndex = null;
+      const indexFailed = Promise.withResolvers();
+      Util.funcSpy(videoStream.createSegmentIndex)
+          .and.callFake(() => indexFailed.promise);
+      Util.funcSpy(alternateVideoStream.createSegmentIndex)
+          .and.callFake(() => {
+            alternateVideoStream.segmentIndex = segmentIndex;
+            return Promise.resolve();
+          });
+
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+      playing = true;
+      await Util.fakeEventLoop(1);
+
+      const clearDone = Promise.withResolvers();
+      const clear = mediaSourceEngine.clear;
+      mediaSourceEngine.clear = jasmine.createSpy('clear')
+          .and.callFake(async (type) => {
+            await clearDone.promise;
+            return Util.invokeSpy(clear, type);
+          });
+
+      streamingEngine.switchVariant(
+          alternateVariant, /* clearBuffer= */ true, /* safeMargin= */ 0);
+      indexFailed.reject(new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.HTTP_ERROR));
+      await Util.fakeEventLoop(1);
+      clearDone.resolve();
+      await runTest();
+
+      expect(onError).not.toHaveBeenCalled();
     });
 
     it('from failed init segment append during startup', async () => {
