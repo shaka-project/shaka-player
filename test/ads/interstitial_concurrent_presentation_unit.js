@@ -325,4 +325,136 @@ describe('InterstitialConcurrentPresentation', () => {
       expect(skip).not.toHaveBeenCalled();
     });
   });
+
+  describe('with other videos', () => {
+    /**
+     * A media asset whose media element is not played.
+     *
+     * @param {!Promise} loaded What the load of its media resolves to.
+     * @return {{
+     *   media: !shaka.ads.InterstitialMediaAsset,
+     *   element: !HTMLVideoElement,
+     *   load: !jasmine.Spy,
+     *   release: !jasmine.Spy,
+     * }}
+     */
+    function fakeMedia(loaded) {
+      const element = shaka.test.UiUtils.createVideoElement();
+      spyOn(element, 'play').and.returnValue(Promise.resolve());
+      spyOn(element, 'pause');
+      const load = jasmine.createSpy('load').and.returnValue(loaded);
+      const release = jasmine.createSpy('release')
+          .and.callFake(() => element.remove());
+      const media = /** @type {!shaka.ads.InterstitialMediaAsset} */ ({
+        useOwnElement: () => {},
+        getMediaElement: () => element,
+        show: () => {
+          element.style.display = '';
+        },
+        hide: () => {
+          element.style.display = 'none';
+        },
+        attach: () => Promise.resolve(),
+        getPlayer: () => ({load: shaka.test.Util.spyFunc(load)}),
+        release: shaka.test.Util.spyFunc(release),
+      });
+      return {
+        media,
+        element,
+        load,
+        release,
+      };
+    }
+
+    /** @return {!Promise} */
+    async function flush() {
+      for (let i = 0; i < 5; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.resolve();
+      }
+    }
+
+    /**
+     * @param {!Array} fakes
+     * @param {!Array<!Object>} assetFields
+     */
+    function presentVideos(fakes, assetFields) {
+      const interstitial = shaka.ads.Utils.createInterstitial({
+        startTime: 10,
+        endTime: 20,
+      });
+      presentation = new shaka.ads.InterstitialConcurrentPresentation(
+          interstitial, video);
+      renderer = new shaka.ads.LayoutRenderer(video, container);
+      const assets = assetFields.map((fields) =>
+        shaka.ads.LayoutRenderer.createLayout(false, Object.assign({
+          mimeType: 'application/dash+xml',
+          viewport: {top: 0, right: 50, bottom: 50, left: 0},
+          zDepth: 1,
+          volume: 0,
+        }, fields)).assets[0]);
+      const queue = fakes.slice();
+      presentation.presentVideos(assets, renderer, /* live= */ false,
+          () => queue.shift().media);
+    }
+
+    it('plays each video, muted unless it has a volume', async () => {
+      const first = fakeMedia(Promise.resolve());
+      const second = fakeMedia(Promise.resolve());
+      presentVideos([first, second], [
+        {uri: 'test:first.mpd'},
+        {uri: 'test:second.mpd', volume: 40},
+      ]);
+      await flush();
+
+      expect(Array.from(container.childNodes))
+          .toEqual([first.element, second.element]);
+      expect(first.load).toHaveBeenCalledWith(
+          'test:first.mpd', null, 'application/dash+xml');
+      expect(second.load).toHaveBeenCalledWith(
+          'test:second.mpd', null, 'application/dash+xml');
+      expect(first.element.muted).toBe(true);
+      expect(second.element.muted).toBe(false);
+      expect(second.element.volume).toBeCloseTo(0.4, 5);
+    });
+
+    it('follows the primary content', async () => {
+      const fake = fakeMedia(Promise.resolve());
+      presentVideos([fake], [{uri: 'test:video.mpd'}]);
+      await flush();
+      // The primary content is paused.
+      expect(fake.element.pause).toHaveBeenCalled();
+      expect(fake.element.play).not.toHaveBeenCalled();
+
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+      video.dispatchEvent(new Event('play'));
+      expect(fake.element.play).toHaveBeenCalled();
+
+      currentTime = 14;
+      fake.element.dispatchEvent(new Event('playing'));
+      expect(fake.element.currentTime).toBe(4);
+    });
+
+    it('hides a video that cannot be played', async () => {
+      const fake = fakeMedia(Promise.reject(new Error('load')));
+      presentVideos([fake], [{uri: 'test:missing.mpd'}]);
+      await flush();
+
+      expect(fake.element.style.display).toBe('none');
+      expect(onEnd).not.toHaveBeenCalled();
+    });
+
+    it('removes the videos when released', async () => {
+      const fake = fakeMedia(Promise.resolve());
+      presentVideos([fake], [{uri: 'test:video.mpd'}]);
+      await flush();
+
+      presentation.release();
+      expect(fake.release).toHaveBeenCalledTimes(1);
+      expect(container.childNodes.length).toBe(0);
+    });
+  });
 });

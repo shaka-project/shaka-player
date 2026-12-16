@@ -137,10 +137,9 @@ describe('Ads', () => {
     }
 
     it('with support for multiple media elements', async () => {
-      if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+      if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
         pending('Platform without support for multiple media elements.');
       }
-      player.configure('ads.supportsMultipleMediaElements', true);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -148,7 +147,7 @@ describe('Ads', () => {
     });
 
     it('without support for multiple media elements', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -160,7 +159,7 @@ describe('Ads', () => {
     });
 
     it('can be destroyed during an ad on a single media element', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -318,10 +317,9 @@ describe('Ads', () => {
       }
 
       it('presents it over the content, which keeps playing', async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
         adManager.setContainers(adContainer, adContainer);
 
         await player.load(contentUri);
@@ -361,7 +359,7 @@ describe('Ads', () => {
       });
 
       it('is not presented on a single media element', async () => {
-        player.configure('ads.supportsMultipleMediaElements', false);
+        player.configure('ads.maxConcurrentMediaElements', 1);
         adManager.setContainers(adContainer, adContainer);
         const onStarted = jasmine.createSpy('onStarted');
         eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
@@ -430,10 +428,9 @@ describe('Ads', () => {
       }
 
       beforeEach(async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
         adManager.setContainers(adContainer, adContainer);
 
         await player.load(
@@ -581,10 +578,9 @@ describe('Ads', () => {
 
       describe('with layouts', () => {
         beforeEach(async () => {
-          if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+          if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
             pending('Platform without support for multiple media elements.');
           }
-          player.configure('ads.supportsMultipleMediaElements', true);
           adManager.setContainers(adContainer, adContainer);
 
           await player.load(contentUri);
@@ -755,6 +751,69 @@ describe('Ads', () => {
 
           await player.unload();
         });
+
+        it('presents several videos with the content', async () => {
+          if (player.getConfiguration().ads.maxConcurrentMediaElements < 3) {
+            pending('Platform without support for three media elements.');
+          }
+          goog.asserts.assert(adManager, 'Must have adManager');
+          adManager.addCustomAdBreak({
+            startTime: 2,
+            ads: [{
+              // Long enough for slow devices to start both videos.
+              duration: 8,
+              layouts: [{
+                type: 'multiView',
+                layout: {
+                  primaryContent: {
+                    zDepth: 0,
+                    viewport: '0 50 50 0',
+                  },
+                  assets: [
+                    {
+                      type: 'application/vnd.apple.mpegurl',
+                      uri: adUri,
+                      viewport: '0 0 50 50',
+                      zDepth: 1,
+                    },
+                    {
+                      type: 'application/vnd.apple.mpegurl',
+                      uri: adUri,
+                      viewport: '50 50 0 0',
+                      zDepth: 1,
+                    },
+                  ],
+                },
+              }],
+            }],
+          });
+          video.play();
+
+          await waiter.timeoutAfter(20)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+          // A media element for each video, besides the content's.
+          const videos = Array.from(adContainer.querySelectorAll('video'))
+              .filter((element) => element.style.display != 'none');
+          expect(videos.length).toBe(2);
+          expect(video.style.transform).toContain('matrix(0.5, 0, 0, 0.5,');
+          // Both videos play.
+          await waiter.timeoutAfter(20)
+              .waitUntilPlayheadReaches(videos[0], 1);
+          await waiter.timeoutAfter(20)
+              .waitUntilPlayheadReaches(videos[1], 1);
+
+          await waiter.timeoutAfter(30)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+          expect(video.style.transform).toBe('');
+          expect(video.paused).toBe(false);
+          expect(Array.from(adContainer.querySelectorAll('video'))
+              .filter((element) => element.style.display != 'none').length)
+              .toBe(0);
+
+          await player.unload();
+        });
       });
     });
 
@@ -793,10 +852,9 @@ describe('Ads', () => {
       }
 
       it('with support for multiple media elements', async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
 
         adManager.setContainers(adContainer, adContainer);
 
@@ -804,7 +862,7 @@ describe('Ads', () => {
       });
 
       it('without support for multiple media elements', async () => {
-        player.configure('ads.supportsMultipleMediaElements', false);
+        player.configure('ads.maxConcurrentMediaElements', 1);
 
         adManager.setContainers(adContainer, adContainer);
 
@@ -822,7 +880,7 @@ describe('Ads', () => {
     const streamUri = '/base/test/test/assets/dash-mpd-alternate/dash.mpd';
 
     it('without support for multiple media elements', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 

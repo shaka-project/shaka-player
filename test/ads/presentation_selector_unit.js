@@ -268,12 +268,17 @@ describe('PresentationSelector', () => {
           .toBe('https://example.com/linear.mpd');
     });
 
-    it('does not present an option with more than one video yet', () => {
+    it('presents an option with several videos when they fit', () => {
       const options = PresentationSelector.fromInterstitial(
           concurrentSlot({layoutOptions: [twoBars]}));
       expect(options[0].videos).toBe(2);
+      // A media element for each video, and one for the primary content.
       expect(PresentationSelector.select(options, {
         concurrentVideo: 3,
+        concurrentImage: true,
+      })).toBe(options[0]);
+      expect(PresentationSelector.select(options, {
+        concurrentVideo: 2,
         concurrentImage: true,
       })).toBeNull();
     });

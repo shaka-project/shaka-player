@@ -2235,7 +2235,7 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
           adManager = manager;
           const adsConfig = shaka.util.PlayerConfiguration.createDefault().ads;
           adsConfig.customPlayheadTracker = false;
-          adsConfig.supportsMultipleMediaElements = false;
+          adsConfig.maxConcurrentMediaElements = 1;
           adsConfig.allowStartInMiddleOfInterstitial = false;
           adManager.configure(adsConfig);
           startedAds = [];
