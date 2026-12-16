@@ -540,6 +540,40 @@ describe('Ads', () => {
       });
     });
 
+    describe('with an HLS concurrent interstitial', () => {
+      it('presents the layout of its ASSET-LIST', async () => {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
+          pending('Platform without support for multiple media elements.');
+        }
+        goog.asserts.assert(adManager, 'Must have adManager');
+        adManager.setContainers(adContainer, adContainer);
+
+        await player.load(
+            '/base/test/test/assets/hls-interstitial/concurrent.m3u8');
+        video.play();
+
+        await waiter.timeoutAfter(10)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+        // The asset has no URI: its video is that of its layout, in the
+        // right half of the picture, while the content keeps playing in the
+        // left half.
+        const overlay = /** @type {HTMLVideoElement} */ (
+          adContainer.querySelector('video'));
+        expect(overlay).not.toBeNull();
+        expect(video.style.transform).toContain('matrix(0.5, 0, 0, 0.5,');
+        expect(video.paused).toBe(false);
+
+        await waiter.timeoutAfter(20)
+            .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+        expect(video.style.transform).toBe('');
+        expect(video.paused).toBe(false);
+
+        await player.unload();
+      });
+    });
+
     describe('with a custom ad break', () => {
       const contentUri =
           '/base/test/test/assets/hls-interstitial/content.m3u8';
