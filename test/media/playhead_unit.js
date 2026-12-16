@@ -1595,6 +1595,89 @@ describe('Playhead', () => {
     }
   });  // gap jumping
 
+  describe('stall detection', () => {
+    beforeEach(() => {
+      timeline.getSafeSeekRangeStart.and.returnValue(0);
+      timeline.getSeekRangeStart.and.returnValue(0);
+      timeline.getSeekRangeEnd.and.returnValue(60);
+      timeline.getDuration.and.returnValue(60);
+      setMockDate(0);
+
+      // The playhead never moves on its own, so it is stalled inside a
+      // buffered range.
+      video.buffered = createFakeBuffered([{start: 0, end: 30}]);
+      video.currentTime = 5;
+      video.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+      onEvent.and.callFake((event) => {});
+    });
+
+    function createPlayhead() {
+      playhead = new shaka.media.MediaSourcePlayhead(
+          video,
+          manifest,
+          config,
+          /* startTime= */ 5,
+          Util.spyFunc(onSeek),
+          Util.spyFunc(onEvent));
+      playhead.ready();
+    }
+
+    /**
+     * Advances the clock, then lets the stall handler finish, since the
+     * pause/play remedy waits for play() first.
+     *
+     * @param {number} ms
+     * @return {!Promise}
+     */
+    async function tickAndFlush(ms) {
+      jasmine.clock().tick(ms);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    it('pauses and plays, then seeks on the last attempt, with stallSkip 0',
+        async () => {
+          config.stallSkip = 0;
+          createPlayhead();
+
+          // The first attempt comes one stall threshold into the stall, and
+          // each retry one threshold after the previous attempt.
+          await tickAndFlush(1100);
+          expect(video.pause).toHaveBeenCalledTimes(1);
+          expect(video.currentTime).toBe(5);
+
+          await tickAndFlush(1000);
+          expect(video.pause).toHaveBeenCalledTimes(2);
+          expect(video.currentTime).toBe(5);
+
+          // Some stalls on TVs only break with a seek, so the last attempt
+          // seeks instead of pausing and playing again.
+          await tickAndFlush(1000);
+          expect(video.pause).toHaveBeenCalledTimes(2);
+          expect(video.currentTime).toBeCloseTo(5.1);
+
+          // A single stall is reported, however many attempts it takes.
+          expect(onEvent).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+            type: shaka.util.FakeEvent.EventName.StallDetected,
+          }));
+        });
+
+    it('seeks on every attempt with a non-zero stallSkip', async () => {
+      config.stallSkip = 0.5;
+      createPlayhead();
+
+      await tickAndFlush(1100);
+      expect(video.currentTime).toBeCloseTo(5.5);
+
+      await tickAndFlush(1000);
+      expect(video.currentTime).toBeCloseTo(6);
+
+      await tickAndFlush(1000);
+      expect(video.currentTime).toBeCloseTo(6.5);
+      expect(video.pause).not.toHaveBeenCalled();
+    });
+  });  // stall detection
+
   describe('PlayheadMover', () => {
     it('enforces pause when moving playhead from ended state while paused',
         () => {
