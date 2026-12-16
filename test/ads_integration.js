@@ -212,13 +212,48 @@ describe('Ads', () => {
        * AD_STOPPED, while the content is being loaded again (e.g. on Tizen),
        * so an 'ended' that leaves the media element not ended is ignored.
        *
+       * TODO: Remove the diagnostics once Tizen 3 is understood.
+       *
        * @return {!Promise}
        */
       async function waitForContentEnd() {
-        do {
+        const seen = [];
+        const describeState = () => JSON.stringify({
+          t: Date.now(),
+          ended: video.ended,
+          currentTime: video.currentTime,
+          duration: video.duration,
+          readyState: video.readyState,
+          paused: video.paused,
+          src: video.src,
+          asset: player.getAssetUri(),
+          loadMode: player.getLoadMode(),
+          ad: !!adManager.getCurrentAd(),
+          adsStarted: onAdStarted.calls.count(),
+        });
+        const deadline = Date.now() + 10000;
+        while (Date.now() < deadline) {
+          let ended = false;
           // eslint-disable-next-line no-await-in-loop
-          await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
-        } while (!video.ended);
+          await waiter.failOnTimeout(false)
+              .timeoutAfter(Math.max(0.1, (deadline - Date.now()) / 1000))
+              .waitForPromise(new Promise((resolve) => {
+                eventManager.listenOnce(video, 'ended', () => {
+                  ended = true;
+                  resolve();
+                });
+              }), '\'ended\'');
+          waiter.failOnTimeout(true);
+          if (!ended) {
+            break;
+          }
+          seen.push(describeState());
+          if (video.ended) {
+            return;
+          }
+        }
+        fail('The content did not end. \'ended\' events: [' +
+            seen.join(', ') + '], now: ' + describeState());
       }
 
       it('ends the content after it', async () => {
