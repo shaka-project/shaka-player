@@ -181,10 +181,35 @@ describe('Ads', () => {
       /** @type {!jasmine.Spy} */
       let onAdStarted;
 
+      /**
+       * TODO: Remove the diagnostics once Tizen 3 is understood.
+       * @type {!Array<string>}
+       */
+      let trace;
+
       beforeEach(async () => {
         player.configure('ads.supportsMultipleMediaElements', false);
 
         adManager.setContainers(adContainer, adContainer);
+
+        trace = [];
+        const traceStart = Date.now();
+        const record = (event) => {
+          trace.push(event.type + '@' + video.currentTime.toFixed(2) +
+              ' rs' + video.readyState + ' +' + (Date.now() - traceStart));
+        };
+        for (const type of ['seeking', 'seeked', 'playing', 'ended',
+          'emptied', 'loadedmetadata']) {
+          eventManager.listen(video, type, record);
+        }
+        for (const type of [
+          shaka.ads.Utils.AD_STARTED,
+          shaka.ads.Utils.AD_STOPPED,
+          shaka.ads.Utils.AD_CONTENT_PAUSE_REQUESTED,
+          shaka.ads.Utils.AD_CONTENT_RESUME_REQUESTED,
+        ]) {
+          eventManager.listen(adManager, type, record);
+        }
 
         onAdStarted = jasmine.createSpy('onAdStarted');
         eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
@@ -253,7 +278,8 @@ describe('Ads', () => {
           }
         }
         fail('The content did not end. \'ended\' events: [' +
-            seen.join(', ') + '], now: ' + describeState());
+            seen.join(', ') + '], now: ' + describeState() +
+            ', trace: ' + trace.join(', '));
       }
 
       it('ends the content after it', async () => {
