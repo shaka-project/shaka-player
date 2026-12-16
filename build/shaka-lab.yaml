@@ -107,11 +107,6 @@ vars:
       # Force the modern W3C protocol.
       w3c: true
 
-  opera_linux_config: &opera_linux_config
-    goog:chromeOptions:
-      # Work around the same binary issue as Edge, but for Opera.
-      binary: /usr/bin/opera
-
   opera_mac_config: &opera_mac_config
     goog:chromeOptions:
       # Work around the same binary issue as Edge, but for Opera.
@@ -140,6 +135,12 @@ vars:
       # the androidPackage option as a request to start Chrome through
       # adb on the tethered device.
       androidPackage: com.android.chrome
+
+      # Accept Android 17's local network access permission automatically
+      # when setting up a fresh browser.  Without this, Android will not permit
+      # Chrome to access local network addresses, including our Karma server.
+      androidGrantPermissions:
+        - "ACCESS_LOCAL_NETWORK"
 
   chrome_mac_config: &chrome_mac_config
     goog:chromeOptions:
@@ -280,14 +281,6 @@ EdgeLinux:
   extra_configs:
     - *basic_edge_config
     - *edge_linux_config
-
-OperaLinux:
-  browser: opera
-  os: Linux
-  extra_configs:
-    - *chrome_basic_config
-    - *opera_basic_config
-    - *opera_linux_config
 
 
 ### Misc ###
