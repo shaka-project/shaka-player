@@ -1634,6 +1634,89 @@ describe('Playhead', () => {
     }
   });  // gap jumping
 
+  describe('stall detection', () => {
+    beforeEach(() => {
+      timeline.getSafeSeekRangeStart.and.returnValue(0);
+      timeline.getSeekRangeStart.and.returnValue(0);
+      timeline.getSeekRangeEnd.and.returnValue(60);
+      timeline.getDuration.and.returnValue(60);
+      setMockDate(0);
+
+      // The playhead never moves on its own, so it is stalled inside a
+      // buffered range.
+      video.buffered = createFakeBuffered([{start: 0, end: 30}]);
+      video.currentTime = 5;
+      video.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+      onEvent.and.callFake((event) => {});
+    });
+
+    function createPlayhead() {
+      playhead = new shaka.media.MediaSourcePlayhead(
+          video,
+          manifest,
+          config,
+          /* startTime= */ 5,
+          Util.spyFunc(onSeek),
+          Util.spyFunc(onEvent));
+      playhead.ready();
+    }
+
+    /**
+     * Advances the clock, then lets the stall handler finish, since the
+     * pause/play remedy waits for play() first.
+     *
+     * @param {number} ms
+     * @return {!Promise}
+     */
+    async function tickAndFlush(ms) {
+      jasmine.clock().tick(ms);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    it('pauses and plays, then seeks on the last attempt, with stallSkip 0',
+        async () => {
+          config.stallSkip = 0;
+          createPlayhead();
+
+          // The first attempt comes one stall threshold into the stall, and
+          // each retry one threshold after the previous attempt.
+          await tickAndFlush(1100);
+          expect(video.pause).toHaveBeenCalledTimes(1);
+          expect(video.currentTime).toBe(5);
+
+          await tickAndFlush(1000);
+          expect(video.pause).toHaveBeenCalledTimes(2);
+          expect(video.currentTime).toBe(5);
+
+          // Some stalls on TVs only break with a seek, so the last attempt
+          // seeks instead of pausing and playing again.
+          await tickAndFlush(1000);
+          expect(video.pause).toHaveBeenCalledTimes(2);
+          expect(video.currentTime).toBeCloseTo(5.1);
+
+          // A single stall is reported, however many attempts it takes.
+          expect(onEvent).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+            type: shaka.util.FakeEvent.EventName.StallDetected,
+          }));
+        });
+
+    it('seeks on every attempt with a non-zero stallSkip', async () => {
+      config.stallSkip = 0.5;
+      createPlayhead();
+
+      await tickAndFlush(1100);
+      expect(video.currentTime).toBeCloseTo(5.5);
+
+      await tickAndFlush(1000);
+      expect(video.currentTime).toBeCloseTo(6);
+
+      await tickAndFlush(1000);
+      expect(video.currentTime).toBeCloseTo(6.5);
+      expect(video.pause).not.toHaveBeenCalled();
+    });
+  });  // stall detection
+
   describe('PlayheadMover', () => {
     it('enforces pause when moving playhead from ended state while paused',
         () => {
@@ -1708,17 +1791,21 @@ describe('Playhead', () => {
     let poll;
     /** @type {!jasmine.Spy} */
     let releaseDetector;
+    /** @type {!jasmine.Spy} */
+    let onSeekingDetector;
     /** @type {!shaka.media.StallDetector} */
     let detector;
 
     beforeEach(() => {
       poll = jasmine.createSpy('poll');
       releaseDetector = jasmine.createSpy('release');
+      onSeekingDetector = jasmine.createSpy('onSeeking');
 
       detector = /** @type {!shaka.media.StallDetector} */ (
       /** @type {?} */ ({
           poll: Util.spyFunc(poll),
           release: Util.spyFunc(releaseDetector),
+          onSeeking: Util.spyFunc(onSeekingDetector),
         }));
 
       create = spyOn(shaka.media.StallDetector, 'create').and
@@ -1730,7 +1817,7 @@ describe('Playhead', () => {
           video, config, Util.spyFunc(onEvent));
 
       expect(create).toHaveBeenCalledWith(
-          video, config, jasmine.any(Function));
+          video, config, jasmine.any(Function), jasmine.any(Function));
     });
 
     it('polls the detector on a timer', () => {
@@ -1756,6 +1843,14 @@ describe('Playhead', () => {
       expect(poll).toHaveBeenCalled();
     });
 
+    it('tells the detector about seeks', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      video.on['seeking']();
+      expect(onSeekingDetector).toHaveBeenCalled();
+    });
+
     it('counts the stalls the detector reports', () => {
       playhead = new shaka.media.SrcEqualsPlayhead(
           video, config, Util.spyFunc(onEvent));
@@ -1763,7 +1858,7 @@ describe('Playhead', () => {
       expect(playhead.getStallsDetected()).toBe(0);
 
       // The factory is handed the callback that does the counting.
-      const onStallDetected = create.calls.mostRecent().args[2];
+      const onStallDetected = create.calls.mostRecent().args[3];
       onStallDetected();
       onStallDetected();
 
@@ -1789,7 +1884,7 @@ describe('Playhead', () => {
       const srcEqualsPlayhead = new shaka.media.SrcEqualsPlayhead(
           video, config, Util.spyFunc(onEvent));
 
-      create.calls.mostRecent().args[2]();
+      create.calls.mostRecent().args[3]();
       srcEqualsPlayhead.release();
 
       expect(srcEqualsPlayhead.getStallsDetected()).toBe(1);

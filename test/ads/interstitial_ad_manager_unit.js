@@ -2939,7 +2939,7 @@ describe('Interstitial Ad manager', () => {
         },
         layouts: [{
           linear: false,
-          area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+          area: shaka.ads.LayoutRenderer.Area.PICTURE,
           primary: {
             viewport: null,
             zDepth: 0,
@@ -2947,14 +2947,30 @@ describe('Interstitial Ad manager', () => {
           assets: [{
             uri: 'test.png',
             mimeType: 'image/png',
-            viewport: null,
-            width: 535,
-            height: 80,
+            viewport: {
+              top: 82.59,
+              right: 36.07,
+              bottom: 10,
+              left: 36.07,
+            },
+            width: 0,
+            height: 0,
             zDepth: 1,
-            fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
-            volume: null,
+            fit: shaka.ads.LayoutRenderer.Fit.SCALE_DOWN,
+            volume: 0,
             background: null,
           }],
+        }],
+        layoutOptions: [{
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'test.png',
+              viewport: '82.59 36.07 10 36.07',
+              fit: 'scaleDown',
+            }],
+          },
         }],
         clickThroughUrl: 'foo.bar',
         tracking: trackingEvents({
@@ -3989,6 +4005,112 @@ describe('Interstitial Ad manager', () => {
           .toEqual([backgroundUri, bannerUri]);
       expect(images[0].style.zIndex).toBe('-1');
       expect(images[1].style.zIndex).toBe('');
+    });
+
+    describe('with an option whose assets do not load', () => {
+      /** @type {!jasmine.Spy} */
+      let preloadSpy;
+
+      /** @type {!jasmine.Spy} */
+      let loadSpy;
+
+      const cornerVideo = {
+        type: 'cornerOverlay',
+        layout: {
+          assets: [{
+            type: 'video/mp4',
+            uri: 'test:ad.mp4',
+            viewport: '0 50 50 0',
+          }],
+        },
+      };
+
+      beforeEach(() => {
+        const adPlayer = interstitialAdManager.getPlayer();
+        preloadSpy = spyOn(adPlayer, 'preload')
+            .and.returnValue(Promise.resolve(null));
+        loadSpy = spyOn(adPlayer, 'load')
+            .and.returnValue(Promise.resolve());
+      });
+
+      it('presents the next option when an image does not load',
+          async () => {
+            const broken = {
+              type: 'lowerThirdOverlay',
+              layout: {
+                assets: [{
+                  type: 'image/png',
+                  uri: 'data:image/png,broken',
+                  viewport: '70 0 0 0',
+                }],
+              },
+            };
+            await addConcurrentSlot([broken, banner]);
+
+            video.dispatchEvent(new Event('timeupdate'));
+            await shaka.test.Util.delay(0.2);
+
+            expect(startedInterstitial().uri).toBe(bannerUri);
+            expect(adContainer.querySelectorAll('img').length).toBe(1);
+          });
+
+      it('presents the next option when its media does not preload',
+          async () => {
+            preloadSpy.and.returnValue(Promise.reject(new shaka.util.Error(
+                shaka.util.Error.Severity.CRITICAL,
+                shaka.util.Error.Category.NETWORK,
+                shaka.util.Error.Code.BAD_HTTP_STATUS)));
+            await addConcurrentSlot([cornerVideo, banner]);
+
+            video.dispatchEvent(new Event('timeupdate'));
+            await shaka.test.Util.delay(0.2);
+
+            expect(preloadSpy).toHaveBeenCalledWith(
+                'test:ad.mp4', null, 'video/mp4');
+            expect(loadSpy).not.toHaveBeenCalled();
+            expect(startedInterstitial().uri).toBe(bannerUri);
+          });
+
+      it('presents media that has nothing to preload', async () => {
+        // A media file played from its URL has no preload manager.
+        await addConcurrentSlot([cornerVideo, banner]);
+
+        video.dispatchEvent(new Event('timeupdate'));
+        await shaka.test.Util.delay(0.2);
+
+        expect(preloadSpy).toHaveBeenCalledTimes(1);
+        expect(loadSpy).toHaveBeenCalledWith(
+            'test:ad.mp4', jasmine.anything(), 'video/mp4');
+        expect(startedInterstitial().uri).toBe('test:ad.mp4');
+        expect(adContainer.querySelector('img')).toBeNull();
+      });
+
+      it('is not presented when no option loads', async () => {
+        preloadSpy.and.returnValue(Promise.reject(new shaka.util.Error(
+            shaka.util.Error.Severity.CRITICAL,
+            shaka.util.Error.Category.NETWORK,
+            shaka.util.Error.Code.BAD_HTTP_STATUS)));
+        const broken = {
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'data:image/png,broken',
+              viewport: '70 0 0 0',
+            }],
+          },
+        };
+        await addConcurrentSlot([cornerVideo, broken]);
+
+        video.dispatchEvent(new Event('timeupdate'));
+        await shaka.test.Util.delay(0.2);
+
+        expect(startedInterstitial()).toBeNull();
+        const types = onEventSpy.calls.allArgs().map((args) => args[0].type);
+        // The ad break that was started while they were loaded ends.
+        expect(types).toContain(shaka.ads.Utils.AD_BREAK_STARTED);
+        expect(types).toContain(shaka.ads.Utils.AD_BREAK_ENDED);
+      });
     });
 
     it('skips a slot without an option that fits or media', async () => {
