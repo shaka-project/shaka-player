@@ -1490,6 +1490,27 @@ describe('Player', () => {
       expect(newConfig.manifest.retryParameters.backoffFactor).not.toBe(5);
     });
 
+    it('translates the deprecated supportsMultipleMediaElements', () => {
+      player.configure('ads.supportsMultipleMediaElements', false);
+      let ads = player.getConfiguration().ads;
+      expect(ads.maxConcurrentMediaElements).toBe(1);
+      expect('supportsMultipleMediaElements' in ads).toBe(false);
+
+      player.configure({ads: {supportsMultipleMediaElements: true}});
+      expect(player.getConfiguration().ads.maxConcurrentMediaElements)
+          .toBe(4);
+
+      // The new configuration wins over the deprecated one.
+      player.configure({
+        ads: {
+          supportsMultipleMediaElements: true,
+          maxConcurrentMediaElements: 2,
+        },
+      });
+      ads = player.getConfiguration().ads;
+      expect(ads.maxConcurrentMediaElements).toBe(2);
+    });
+
     it('reverts to defaults when undefined is given', () => {
       expect(onConfigurationChanged).not.toHaveBeenCalled();
 

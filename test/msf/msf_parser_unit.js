@@ -298,6 +298,85 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
     });
   });
 
+  describe('inband event messages', () => {
+    /** @type {string} */
+    let initData;
+
+    beforeAll(async () => {
+      const data = await shaka.test.Util.fetch(
+          '/base/test/test/assets/sintel-video-init.mp4');
+      initData = shaka.util.Uint8ArrayUtils.toBase64(
+          shaka.util.BufferUtils.toUint8(data));
+    });
+
+    /**
+     * @param {string} packaging
+     * @param {(!Array<!Object>|undefined)} emsg
+     * @return {msfCatalog.Track}
+     */
+    function videoTrack(packaging, emsg) {
+      return /** @type {msfCatalog.Track} */ ({
+        name: 'video0',
+        packaging,
+        initData,
+        codec: 'avc1.42c01e',
+        role: 'video',
+        framerate: 25,
+        width: 1280,
+        height: 720,
+        isLive: true,
+        emsg,
+      });
+    }
+
+    /**
+     * @param {msfCatalog.Track} track
+     * @return {?Array<string>}
+     * @suppress {visibility}
+     */
+    function emsgSchemeIdUrisOf(track) {
+      parser.processTrack_(track, new Map(), new Map());
+      const streams = parser.videoStreams_;
+      expect(streams.length).toBe(1);
+      return streams[0].emsgSchemeIdUris;
+    }
+
+    it('reads the schemes of a CMAF track', () => {
+      const schemes = emsgSchemeIdUrisOf(videoTrack('cmaf', [
+        {schemeIdUri: 'urn:scte:scte35:2013:bin'},
+        {schemeIdUri: 'https://aomedia.org/emsg/ID3', value: ''},
+      ]));
+
+      expect(schemes).toEqual([
+        'urn:scte:scte35:2013:bin',
+        'https://aomedia.org/emsg/ID3',
+      ]);
+    });
+
+    it('lists a scheme once when several values share it', () => {
+      const schemes = emsgSchemeIdUrisOf(videoTrack('cmaf', [
+        {schemeIdUri: 'urn:example:events', value: '1'},
+        {schemeIdUri: 'urn:example:events', value: '2'},
+      ]));
+
+      expect(schemes).toEqual(['urn:example:events']);
+    });
+
+    it('leaves the schemes empty for a track with no emsg field', () => {
+      expect(emsgSchemeIdUrisOf(videoTrack('cmaf', undefined))).toBeNull();
+    });
+
+    it('ignores the emsg field of a track that is not CMAF', () => {
+      // The field must not be present on any other packaging, and only CMAF
+      // objects carry Event Message boxes.
+      const schemes = emsgSchemeIdUrisOf(videoTrack('loc', [
+        {schemeIdUri: 'urn:scte:scte35:2013:bin'},
+      ]));
+
+      expect(schemes).toBeNull();
+    });
+  });
+
   describe('catalog logging', () => {
     /**
      * processCatalog_ writes the presentation timeline, which start() would
@@ -2235,7 +2314,7 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
           adManager = manager;
           const adsConfig = shaka.util.PlayerConfiguration.createDefault().ads;
           adsConfig.customPlayheadTracker = false;
-          adsConfig.supportsMultipleMediaElements = false;
+          adsConfig.maxConcurrentMediaElements = 1;
           adsConfig.allowStartInMiddleOfInterstitial = false;
           adManager.configure(adsConfig);
           startedAds = [];

@@ -2634,7 +2634,7 @@ shaka.extern.AccessibilityConfiguration;
  * @typedef {{
  *   customPlayheadTracker: boolean,
  *   skipPlayDetection: boolean,
- *   supportsMultipleMediaElements: boolean,
+ *   maxConcurrentMediaElements: number,
  *   disableHLSInterstitial: boolean,
  *   disableDASHInterstitial: boolean,
  *   disableSVTA: boolean,
@@ -2665,13 +2665,20 @@ shaka.extern.AccessibilityConfiguration;
  *   Defaults to <code>false</code> except on Tizen, WebOS, Chromecast,
  *   Hisense, PlayStation 4, PlayStation5, Xbox, Vizio whose default value is
  *   <code>true</code>.
- * @property {boolean} supportsMultipleMediaElements
- *   If this is true, the browser supports multiple media elements, the ad
- *   manager will use another video element to render the ad.
+ * @property {number} maxConcurrentMediaElements
+ *   The number of media elements the device can play at the same time,
+ *   counting the one of the content. With <code>1</code>, ads reuse the media
+ *   element of the content, which is detached while they play, and no video
+ *   is presented with the content. With more, ads play in media elements of
+ *   their own, and videos can be presented with the content, as in SVTA2053
+ *   concurrent presentations.
  *   <br>
- *   Defaults to <code>true</code> except on Tizen, WebOS, Chromecast,
- *   Hisense, PlayStation 4, PlayStation5, Xbox, Vizio whose default value is
- *   <code>false</code>.
+ *   It replaces the deprecated <code>supportsMultipleMediaElements</code>:
+ *   <code>false</code> is <code>1</code>, and <code>true</code> is
+ *   <code>4</code>.
+ *   <br>
+ *   Defaults to <code>4</code>, except on TVs, consoles and cast devices,
+ *   where it defaults to <code>1</code>.
  * @property {boolean} disableHLSInterstitial
  *   If this is true, we ignore HLS interstitial events.
  *   <br>

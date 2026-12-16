@@ -137,10 +137,9 @@ describe('Ads', () => {
     }
 
     it('with support for multiple media elements', async () => {
-      if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+      if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
         pending('Platform without support for multiple media elements.');
       }
-      player.configure('ads.supportsMultipleMediaElements', true);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -148,7 +147,7 @@ describe('Ads', () => {
     });
 
     it('without support for multiple media elements', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -160,7 +159,7 @@ describe('Ads', () => {
     });
 
     it('can be destroyed during an ad on a single media element', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 
@@ -207,6 +206,22 @@ describe('Ads', () => {
             .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
       }
 
+      /**
+       * Waits for the content to end.  Its 'ended' is not waited for: some
+       * devices (like Tizen 3) deliver the 'ended' of the post-roll, and of
+       * the content, only once the media element is unloaded.
+       *
+       * @return {!Promise}
+       */
+      async function waitForContentEnd() {
+        const deadline = Date.now() + 10000;
+        while (!video.ended && Date.now() < deadline) {
+          // eslint-disable-next-line no-await-in-loop
+          await shaka.test.Util.shortDelay();
+        }
+        expect(video.ended).toBe(true);
+      }
+
       it('ends the content after it', async () => {
         await waitForPostRoll();
 
@@ -214,21 +229,22 @@ describe('Ads', () => {
         eventManager.listen(player, 'complete', Util.spyFunc(onComplete));
 
         // The content is loaded again, and ends.
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
-        expect(video.ended).toBe(true);
         expect(video.currentTime).toBeCloseTo(video.duration, 1);
-        expect(onComplete).toHaveBeenCalled();
 
         // The post-roll is not played again.
         await shaka.test.Util.delay(1);
+        // 'complete' is sent on the last 'timeupdate', which can come after
+        // the media element is ended.
+        expect(onComplete).toHaveBeenCalled();
         expect(onAdStarted).toHaveBeenCalledTimes(1);
         expect(adManager.getCurrentAd()).toBeNull();
       });
 
       it('plays it again when the content ends again', async () => {
         await waitForPostRoll();
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
         video.currentTime = 17;
         video.play();
@@ -236,7 +252,7 @@ describe('Ads', () => {
         await waitForPostRoll();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
 
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
       });
 
@@ -318,10 +334,9 @@ describe('Ads', () => {
       }
 
       it('presents it over the content, which keeps playing', async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
         adManager.setContainers(adContainer, adContainer);
 
         await player.load(contentUri);
@@ -361,7 +376,7 @@ describe('Ads', () => {
       });
 
       it('is not presented on a single media element', async () => {
-        player.configure('ads.supportsMultipleMediaElements', false);
+        player.configure('ads.maxConcurrentMediaElements', 1);
         adManager.setContainers(adContainer, adContainer);
         const onStarted = jasmine.createSpy('onStarted');
         eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
@@ -430,10 +445,9 @@ describe('Ads', () => {
       }
 
       beforeEach(async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
         adManager.setContainers(adContainer, adContainer);
 
         await player.load(
@@ -581,10 +595,9 @@ describe('Ads', () => {
 
       describe('with layouts', () => {
         beforeEach(async () => {
-          if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+          if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
             pending('Platform without support for multiple media elements.');
           }
-          player.configure('ads.supportsMultipleMediaElements', true);
           adManager.setContainers(adContainer, adContainer);
 
           await player.load(contentUri);
@@ -755,6 +768,69 @@ describe('Ads', () => {
 
           await player.unload();
         });
+
+        it('presents several videos with the content', async () => {
+          if (player.getConfiguration().ads.maxConcurrentMediaElements < 3) {
+            pending('Platform without support for three media elements.');
+          }
+          goog.asserts.assert(adManager, 'Must have adManager');
+          adManager.addCustomAdBreak({
+            startTime: 2,
+            ads: [{
+              // Long enough for slow devices to start both videos.
+              duration: 8,
+              layouts: [{
+                type: 'multiView',
+                layout: {
+                  primaryContent: {
+                    zDepth: 0,
+                    viewport: '0 50 50 0',
+                  },
+                  assets: [
+                    {
+                      type: 'application/vnd.apple.mpegurl',
+                      uri: adUri,
+                      viewport: '0 0 50 50',
+                      zDepth: 1,
+                    },
+                    {
+                      type: 'application/vnd.apple.mpegurl',
+                      uri: adUri,
+                      viewport: '50 50 0 0',
+                      zDepth: 1,
+                    },
+                  ],
+                },
+              }],
+            }],
+          });
+          video.play();
+
+          await waiter.timeoutAfter(20)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STARTED);
+
+          // A media element for each video, besides the content's.
+          const videos = Array.from(adContainer.querySelectorAll('video'))
+              .filter((element) => element.style.display != 'none');
+          expect(videos.length).toBe(2);
+          expect(video.style.transform).toContain('matrix(0.5, 0, 0, 0.5,');
+          // Both videos play.
+          await waiter.timeoutAfter(20)
+              .waitUntilPlayheadReaches(videos[0], 1);
+          await waiter.timeoutAfter(20)
+              .waitUntilPlayheadReaches(videos[1], 1);
+
+          await waiter.timeoutAfter(30)
+              .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
+
+          expect(video.style.transform).toBe('');
+          expect(video.paused).toBe(false);
+          expect(Array.from(adContainer.querySelectorAll('video'))
+              .filter((element) => element.style.display != 'none').length)
+              .toBe(0);
+
+          await player.unload();
+        });
       });
     });
 
@@ -793,10 +869,9 @@ describe('Ads', () => {
       }
 
       it('with support for multiple media elements', async () => {
-        if (!player.getConfiguration().ads.supportsMultipleMediaElements) {
+        if (player.getConfiguration().ads.maxConcurrentMediaElements < 2) {
           pending('Platform without support for multiple media elements.');
         }
-        player.configure('ads.supportsMultipleMediaElements', true);
 
         adManager.setContainers(adContainer, adContainer);
 
@@ -804,7 +879,7 @@ describe('Ads', () => {
       });
 
       it('without support for multiple media elements', async () => {
-        player.configure('ads.supportsMultipleMediaElements', false);
+        player.configure('ads.maxConcurrentMediaElements', 1);
 
         adManager.setContainers(adContainer, adContainer);
 
@@ -822,7 +897,7 @@ describe('Ads', () => {
     const streamUri = '/base/test/test/assets/dash-mpd-alternate/dash.mpd';
 
     it('without support for multiple media elements', async () => {
-      player.configure('ads.supportsMultipleMediaElements', false);
+      player.configure('ads.maxConcurrentMediaElements', 1);
 
       adManager.setContainers(adContainer, adContainer);
 

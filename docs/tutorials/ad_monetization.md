@@ -213,9 +213,10 @@ The ad is presented for its `duration`, in seconds, with the first of its
 layouts the device can present:
  - A layout with images or HTML documents needs the ad container, and is
    skipped if the browser cannot decode one of its images.
- - A layout with a video needs a second media element, which platforms without
-   support for multiple media elements do not have (see
-   `ads.supportsMultipleMediaElements`).
+ - A layout with a video needs a media element for each of its videos,
+   besides the one of the content, within
+   `ads.maxConcurrentMediaElements`, which is `1` on TVs, consoles and
+   Chromecast.
 
 When none of them can be presented, the `uri` of the ad, if any, which must be
 a video, is played in place of the content for that `duration`, and the
@@ -306,6 +307,44 @@ adManager.addCustomAdBreak({
         ],
       },
     }],
+  }],
+});
+```
+
+A multiview: the content and three videos of the ad in the four quarters of
+the picture, which needs four media elements. The other videos follow the
+pauses and seeks of the content, and are muted unless they have a `volume`.
+On devices with fewer media elements, the next layout, here a double box like
+the one above, is presented instead:
+
+```js
+const quarter = (viewport) => ({
+  type: 'application/x-mpegurl',
+  uri: 'YOUR_VIDEO_URL',
+  viewport,
+  zDepth: 1,
+});
+adManager.addCustomAdBreak({
+  startTime: 10,
+  ads: [{
+    duration: 15,
+    layouts: [
+      {
+        type: 'multiView',
+        layout: {
+          primaryContent: {
+            viewport: '0 50 50 0', // The top left quarter.
+            zDepth: 1,
+          },
+          assets: [
+            quarter('0 0 50 50'),
+            quarter('50 50 0 0'),
+            quarter('50 0 0 50'),
+          ],
+        },
+      },
+      YOUR_DOUBLE_BOX_LAYOUT,
+    ],
   }],
 });
 ```

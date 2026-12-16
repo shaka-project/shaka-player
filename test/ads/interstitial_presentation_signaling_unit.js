@@ -74,7 +74,7 @@ describe('Interstitial presentation signaling', () => {
                 /* readSvta= */ true),
         });
     const config = shaka.util.PlayerConfiguration.createDefault().ads;
-    config.supportsMultipleMediaElements = true;
+    config.maxConcurrentMediaElements = 4;
     manager.configure(config);
 
     regions = [];
