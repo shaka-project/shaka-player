@@ -196,7 +196,7 @@ describe('Ads', () => {
         const traceStart = Date.now();
         const record = (event) => {
           trace.push(event.type + '@' + video.currentTime.toFixed(2) +
-              ' rs' + video.readyState + ' +' + (Date.now() - traceStart));
+              ' +' + (Date.now() - traceStart));
         };
         for (const type of ['seeking', 'seeked', 'playing', 'ended',
           'emptied', 'loadedmetadata']) {
@@ -232,54 +232,33 @@ describe('Ads', () => {
       }
 
       /**
-       * Waits for the content to end.  The post-roll plays in the media
-       * element of the content, and its own 'ended' can be delivered after
-       * AD_STOPPED, while the content is being loaded again (e.g. on Tizen),
-       * so an 'ended' that leaves the media element not ended is ignored.
+       * Waits for the content to end.  Its 'ended' is not waited for: some
+       * devices (like Tizen 3) deliver the 'ended' of the post-roll, and of
+       * the content, only once the media element is unloaded.
        *
-       * TODO: Remove the diagnostics once Tizen 3 is understood.
+       * TODO: Remove the diagnostics once Tizen 3 passes.
        *
        * @return {!Promise}
        */
       async function waitForContentEnd() {
-        const seen = [];
-        const describeState = () => JSON.stringify({
-          t: Date.now(),
-          ended: video.ended,
-          currentTime: video.currentTime,
-          duration: video.duration,
-          readyState: video.readyState,
-          paused: video.paused,
-          src: video.src,
-          asset: player.getAssetUri(),
-          loadMode: player.getLoadMode(),
-          ad: !!adManager.getCurrentAd(),
-          adsStarted: onAdStarted.calls.count(),
-        });
         const deadline = Date.now() + 10000;
-        while (Date.now() < deadline) {
-          let ended = false;
+        while (!video.ended && Date.now() < deadline) {
           // eslint-disable-next-line no-await-in-loop
-          await waiter.failOnTimeout(false)
-              .timeoutAfter(Math.max(0.1, (deadline - Date.now()) / 1000))
-              .waitForPromise(new Promise((resolve) => {
-                eventManager.listenOnce(video, 'ended', () => {
-                  ended = true;
-                  resolve();
-                });
-              }), '\'ended\'');
-          waiter.failOnTimeout(true);
-          if (!ended) {
-            break;
-          }
-          seen.push(describeState());
-          if (video.ended) {
-            return;
-          }
+          await shaka.test.Util.shortDelay();
         }
-        fail('The content did not end. \'ended\' events: [' +
-            seen.join(', ') + '], now: ' + describeState() +
-            ', trace: ' + trace.join(', '));
+        if (!video.ended) {
+          const state = {
+            currentTime: video.currentTime,
+            duration: video.duration,
+            readyState: video.readyState,
+            paused: video.paused,
+            asset: player.getAssetUri(),
+            ad: !!adManager.getCurrentAd(),
+            adsStarted: onAdStarted.calls.count(),
+          };
+          fail('The content did not end. Trace: ' + trace.join(', ') +
+              ', now: ' + JSON.stringify(state));
+        }
       }
 
       it('ends the content after it', async () => {
