@@ -272,10 +272,12 @@ describe('Ads', () => {
 
         expect(video.ended).toBe(true);
         expect(video.currentTime).toBeCloseTo(video.duration, 1);
-        expect(onComplete).toHaveBeenCalled();
 
         // The post-roll is not played again.
         await shaka.test.Util.delay(1);
+        // 'complete' is sent on the last 'timeupdate', which can come after
+        // the media element is ended.
+        expect(onComplete).toHaveBeenCalled();
         expect(onAdStarted).toHaveBeenCalledTimes(1);
         expect(adManager.getCurrentAd()).toBeNull();
       });
