@@ -181,35 +181,10 @@ describe('Ads', () => {
       /** @type {!jasmine.Spy} */
       let onAdStarted;
 
-      /**
-       * TODO: Remove the diagnostics once Tizen 3 is understood.
-       * @type {!Array<string>}
-       */
-      let trace;
-
       beforeEach(async () => {
         player.configure('ads.supportsMultipleMediaElements', false);
 
         adManager.setContainers(adContainer, adContainer);
-
-        trace = [];
-        const traceStart = Date.now();
-        const record = (event) => {
-          trace.push(event.type + '@' + video.currentTime.toFixed(2) +
-              ' +' + (Date.now() - traceStart));
-        };
-        for (const type of ['seeking', 'seeked', 'playing', 'ended',
-          'emptied', 'loadedmetadata']) {
-          eventManager.listen(video, type, record);
-        }
-        for (const type of [
-          shaka.ads.Utils.AD_STARTED,
-          shaka.ads.Utils.AD_STOPPED,
-          shaka.ads.Utils.AD_CONTENT_PAUSE_REQUESTED,
-          shaka.ads.Utils.AD_CONTENT_RESUME_REQUESTED,
-        ]) {
-          eventManager.listen(adManager, type, record);
-        }
 
         onAdStarted = jasmine.createSpy('onAdStarted');
         eventManager.listen(adManager, shaka.ads.Utils.AD_STARTED,
@@ -236,8 +211,6 @@ describe('Ads', () => {
        * devices (like Tizen 3) deliver the 'ended' of the post-roll, and of
        * the content, only once the media element is unloaded.
        *
-       * TODO: Remove the diagnostics once Tizen 3 passes.
-       *
        * @return {!Promise}
        */
       async function waitForContentEnd() {
@@ -246,19 +219,7 @@ describe('Ads', () => {
           // eslint-disable-next-line no-await-in-loop
           await shaka.test.Util.shortDelay();
         }
-        if (!video.ended) {
-          const state = {
-            currentTime: video.currentTime,
-            duration: video.duration,
-            readyState: video.readyState,
-            paused: video.paused,
-            asset: player.getAssetUri(),
-            ad: !!adManager.getCurrentAd(),
-            adsStarted: onAdStarted.calls.count(),
-          };
-          fail('The content did not end. Trace: ' + trace.join(', ') +
-              ', now: ' + JSON.stringify(state));
-        }
+        expect(video.ended).toBe(true);
       }
 
       it('ends the content after it', async () => {
@@ -270,7 +231,6 @@ describe('Ads', () => {
         // The content is loaded again, and ends.
         await waitForContentEnd();
 
-        expect(video.ended).toBe(true);
         expect(video.currentTime).toBeCloseTo(video.duration, 1);
 
         // The post-roll is not played again.
