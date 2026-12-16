@@ -206,6 +206,21 @@ describe('Ads', () => {
             .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
       }
 
+      /**
+       * Waits for the content to end.  The post-roll plays in the media
+       * element of the content, and its own 'ended' can be delivered after
+       * AD_STOPPED, while the content is being loaded again (e.g. on Tizen),
+       * so an 'ended' that leaves the media element not ended is ignored.
+       *
+       * @return {!Promise}
+       */
+      async function waitForContentEnd() {
+        do {
+          // eslint-disable-next-line no-await-in-loop
+          await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        } while (!video.ended);
+      }
+
       it('ends the content after it', async () => {
         await waitForPostRoll();
 
@@ -213,7 +228,7 @@ describe('Ads', () => {
         eventManager.listen(player, 'complete', Util.spyFunc(onComplete));
 
         // The content is loaded again, and ends.
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
         expect(video.ended).toBe(true);
         expect(video.currentTime).toBeCloseTo(video.duration, 1);
@@ -227,7 +242,7 @@ describe('Ads', () => {
 
       it('plays it again when the content ends again', async () => {
         await waitForPostRoll();
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
         video.currentTime = 17;
         video.play();
@@ -235,7 +250,7 @@ describe('Ads', () => {
         await waitForPostRoll();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
 
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
       });
 
