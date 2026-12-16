@@ -206,6 +206,22 @@ describe('Ads', () => {
             .waitForEvent(adManager, shaka.ads.Utils.AD_STOPPED);
       }
 
+      /**
+       * Waits for the content to end.  Its 'ended' is not waited for: some
+       * devices (like Tizen 3) deliver the 'ended' of the post-roll, and of
+       * the content, only once the media element is unloaded.
+       *
+       * @return {!Promise}
+       */
+      async function waitForContentEnd() {
+        const deadline = Date.now() + 10000;
+        while (!video.ended && Date.now() < deadline) {
+          // eslint-disable-next-line no-await-in-loop
+          await shaka.test.Util.shortDelay();
+        }
+        expect(video.ended).toBe(true);
+      }
+
       it('ends the content after it', async () => {
         await waitForPostRoll();
 
@@ -213,21 +229,22 @@ describe('Ads', () => {
         eventManager.listen(player, 'complete', Util.spyFunc(onComplete));
 
         // The content is loaded again, and ends.
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
-        expect(video.ended).toBe(true);
         expect(video.currentTime).toBeCloseTo(video.duration, 1);
-        expect(onComplete).toHaveBeenCalled();
 
         // The post-roll is not played again.
         await shaka.test.Util.delay(1);
+        // 'complete' is sent on the last 'timeupdate', which can come after
+        // the media element is ended.
+        expect(onComplete).toHaveBeenCalled();
         expect(onAdStarted).toHaveBeenCalledTimes(1);
         expect(adManager.getCurrentAd()).toBeNull();
       });
 
       it('plays it again when the content ends again', async () => {
         await waitForPostRoll();
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
 
         video.currentTime = 17;
         video.play();
@@ -235,7 +252,7 @@ describe('Ads', () => {
         await waitForPostRoll();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
 
-        await waiter.timeoutAfter(10).waitForEvent(video, 'ended');
+        await waitForContentEnd();
         expect(onAdStarted).toHaveBeenCalledTimes(2);
       });
 

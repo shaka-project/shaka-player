@@ -93,6 +93,10 @@ const ShakaDemoAssetInfo = class {
     this.extraConfig = null;
     /** @type {?Object} */
     this.extraUiConfig = null;
+    /** @type {?Array<string>} */
+    this.msfNamespaces = null;
+    /** @type {?string} */
+    this.msfCatalogTrackName = null;
     /** @type {?string} */
     this.adTagUri = null;
     /** @type {?string} */
@@ -771,6 +775,21 @@ const ShakaDemoAssetInfo = class {
         }
         config[key] = this.extraConfig[key];
       }
+    }
+
+    if (this.msfNamespaces || this.msfCatalogTrackName) {
+      // Copy the objects, to avoid modifying the extra config.
+      const manifest = /** @type {!Object} */(
+        Object.assign({}, config.manifest));
+      const msf = /** @type {!Object} */(Object.assign({}, manifest['msf']));
+      if (this.msfNamespaces) {
+        msf['namespaces'] = this.msfNamespaces;
+      }
+      if (this.msfCatalogTrackName) {
+        msf['catalogTrackName'] = this.msfCatalogTrackName;
+      }
+      manifest['msf'] = msf;
+      config.manifest = /** @type {?} */(manifest);
     }
 
     let licenseServers = this.licenseServers;
