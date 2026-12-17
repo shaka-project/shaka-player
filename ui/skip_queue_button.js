@@ -122,11 +122,18 @@ shaka.ui.SkipQueueButton.SkipNextFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SkipQueueButton.skipNextFactory_ =
+  new shaka.ui.SkipQueueButton.SkipNextFactory();
+
 shaka.ui.Controls.registerElement(
-    'skip_next', new shaka.ui.SkipQueueButton.SkipNextFactory());
+    'skip_next', shaka.ui.SkipQueueButton.skipNextFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'skip_next', new shaka.ui.SkipQueueButton.SkipNextFactory());
+    'skip_next', shaka.ui.SkipQueueButton.skipNextFactory_);
 
 
 /**
@@ -142,11 +149,18 @@ shaka.ui.SkipQueueButton.SkipNextAlwaysFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SkipQueueButton.skipNextAlwaysFactory_ =
+  new shaka.ui.SkipQueueButton.SkipNextAlwaysFactory();
+
 shaka.ui.Controls.registerElement(
-    'skip_next_always', new shaka.ui.SkipQueueButton.SkipNextAlwaysFactory());
+    'skip_next_always', shaka.ui.SkipQueueButton.skipNextAlwaysFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'skip_next_always', new shaka.ui.SkipQueueButton.SkipNextAlwaysFactory());
+    'skip_next_always', shaka.ui.SkipQueueButton.skipNextAlwaysFactory_);
 
 
 /**
@@ -161,11 +175,18 @@ shaka.ui.SkipQueueButton.SkipPreviousFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SkipQueueButton.skipPreviousFactory_ =
+  new shaka.ui.SkipQueueButton.SkipPreviousFactory();
+
 shaka.ui.Controls.registerElement(
-    'skip_previous', new shaka.ui.SkipQueueButton.SkipPreviousFactory());
+    'skip_previous', shaka.ui.SkipQueueButton.skipPreviousFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'skip_previous', new shaka.ui.SkipQueueButton.SkipPreviousFactory());
+    'skip_previous', shaka.ui.SkipQueueButton.skipPreviousFactory_);
 
 
 /**
@@ -181,10 +202,17 @@ shaka.ui.SkipQueueButton.SkipPreviousAlwaysFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SkipQueueButton.skipPreviousAlwaysFactory_ =
+  new shaka.ui.SkipQueueButton.SkipPreviousAlwaysFactory();
+
 shaka.ui.Controls.registerElement(
     'skip_previous_always',
-    new shaka.ui.SkipQueueButton.SkipPreviousAlwaysFactory());
+    shaka.ui.SkipQueueButton.skipPreviousAlwaysFactory_);
 
 shaka.ui.Controls.registerBigElement(
     'skip_previous_always',
-    new shaka.ui.SkipQueueButton.SkipPreviousAlwaysFactory());
+    shaka.ui.SkipQueueButton.skipPreviousAlwaysFactory_);

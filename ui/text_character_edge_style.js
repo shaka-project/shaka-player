@@ -119,10 +119,15 @@ shaka.ui.TextCharacterEdgeStyle.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextCharacterEdgeStyle.factory_ =
+  new shaka.ui.TextCharacterEdgeStyle.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-character-edge-style',
-    new shaka.ui.TextCharacterEdgeStyle.Factory());
+    'captions-character-edge-style', shaka.ui.TextCharacterEdgeStyle.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-character-edge-style',
-    new shaka.ui.TextCharacterEdgeStyle.Factory());
+    'captions-character-edge-style', shaka.ui.TextCharacterEdgeStyle.factory_);

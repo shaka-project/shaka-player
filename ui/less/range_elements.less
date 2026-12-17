@@ -203,9 +203,22 @@
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
 
-  /* Decrease the z-index of shaka-seek-bar-container to prevent convering the
-   * controls button panel */
-  z-index: -1;
+  /* Keep the seek bar in front of the controls button panel, so that a click
+   * that misses the bar by a few pixels downwards seeks instead of pressing
+   * the button below it (e.g. fullscreen).  The interactive area below the
+   * bar is limited by .shaka-seek-bar below, so it doesn't cover the button
+   * icons. */
+  z-index: 1;
+
+  /* The interactive area keeps the full half touch size above the track, but
+   * only a thumb size below it, which falls in the empty space above the
+   * button icons.  The padding moves the content box (where the browser
+   * draws the track and the thumb) so that it stays centered on the track. */
+  .shaka-seek-bar {
+    box-sizing: border-box;
+    height: calc(var(--shaka-touch-size) / 2 + var(--shaka-thumb-size));
+    padding: calc(var(--shaka-touch-size) / 2 - var(--shaka-thumb-size)) 0 0;
+  }
 }
 
 .shaka-ad-markers,

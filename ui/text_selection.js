@@ -222,8 +222,13 @@ shaka.ui.TextSelection.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'captions', new shaka.ui.TextSelection.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextSelection.factory_ = new shaka.ui.TextSelection.Factory();
 
-shaka.ui.Controls.registerElement(
-    'captions', new shaka.ui.TextSelection.Factory());
+shaka.ui.OverflowMenu.registerElement(
+    'captions', shaka.ui.TextSelection.factory_);
+
+shaka.ui.Controls.registerElement('captions', shaka.ui.TextSelection.factory_);

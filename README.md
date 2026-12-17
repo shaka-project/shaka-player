@@ -221,7 +221,7 @@ Features supported:
  - DRM support for Widevine, PlayReady, FairPlay, WisePlay and ClearKey, using the CMSF ContentProtection
  - MP4 / CMAF support
  - LoC [draft-2](https://datatracker.ietf.org/doc/draft-ietf-moq-loc/02/) support
- - LOCMAF [draft-1](https://datatracker.ietf.org/doc/draft-einarsson-moq-locmaf/01/) support (`locmafVersion` 0.3)
+ - LOCMAF [draft-2](https://datatracker.ietf.org/doc/draft-einarsson-moq-locmaf/02/) support (LOCMAF version 0.4)
  - MPEG-2 TS [draft-gregoire-moq-msfts](https://datatracker.ietf.org/doc/draft-gregoire-moq-msfts/) support
  - Live
  - Media timeline tracks and templates, with DVR and seeking behind the live edge
@@ -544,7 +544,7 @@ to add them to this list, we will gladly approve!
 </picture>
 &nbsp;&nbsp;
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logos/paramout-logo-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/logos/paramout-logo-light.svg">
-  <img alt="Paramount" src="docs/logos/paramout-logo-light.svg" height="55">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logos/paramount-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/logos/paramount-logo-light.svg">
+  <img alt="Paramount" src="docs/logos/paramount-logo-light.svg" height="55">
 </picture>

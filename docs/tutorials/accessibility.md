@@ -27,11 +27,10 @@ By default, this config is **true**, meaning the player will always attempt to p
 
 
 ## Speech to text
-The **Speech-to-Text module** enables real-time transcription of audio streams within a player environment. It leverages the [Web Audio API][] and the [Speech Recognition API] to convert spoken content into text, with optional integration of the [Translator API][] for multilingual support. This feature enhances accessibility and user experience by providing on-screen captions or translated text dynamically.
+The **Speech-to-Text module** enables real-time transcription of audio streams within a player environment. It captures the audio of the media element and uses the [Speech Recognition API][] to convert spoken content into text, with optional integration of the [Translator API][] for multilingual support. This feature enhances accessibility and user experience by providing on-screen captions or translated text dynamically.
 
 ### Requirements
 
- - Use `setVideoContainer` method in the player.
  - [Speech Recognition API][] with support for `start(MediaStreamTrack audioTrack)` method.
 
 **Note:** The required APIs must be available and functional.
@@ -41,7 +40,15 @@ The **Speech-to-Text module** enables real-time transcription of audio streams w
  - [Translator API][].
 
 ### How it Works
-Using the **Web Audio API**, the audio track is passed to the Speech Recognition module, which returns the spoken text in real time.
+The audio of the media element is captured with [captureStream()][] and passed to the Speech Recognition module, which returns the spoken text in real time. The capture copies the audio, so it works even when the media element is muted, and it doesn't change what the user hears.
+
+Browsers don't capture protected (EME) media, so for it the audio is captured with the [Web Audio API][] instead. Then:
+
+- The audio of the media element plays through Web Audio from then on.
+- No text is recognized while the media element is muted.
+- It might work with software DRM, but it will never work with hardware DRM.
+
+Media from another origin needs CORS to be captured.
 
 There are two possible behaviors, depending on the configuration:
 
@@ -50,13 +57,12 @@ There are two possible behaviors, depending on the configuration:
 
 By default, when this module is activated, only **Speech-to-Text** is used. To enable translation, you must specify the target languages in the configuration.
 
-The text is rendered inside a container with the class `shaka-speech-to-text-container`, created within `videoContainer`.
+Transcriptions and translations appear as selectable subtitle tracks.
 
-Text is truncated by default, and the maximum number of characters can be configured using `accessibility.speechToText.maxTextLength`.
+The recognized text is shown in captions of at most two lines that roll up as new lines arrive, like live broadcast captions. A caption ends when the speaker pauses or a phrase is finished, and the next words start a new one.
 
 ### Configuration options
 - `enabled`: Enables or disables this module.
-- `maxTextLength`: Maximum number of characters before truncation.
 - `processLocally`: Indicates whether speech recognition **must** be performed locally on the user’s device. If set to `false`, the user agent may choose between local and remote processing.
   **Note:** Remote processing is handled by the browser, and we have no control over third-party involvement.
 - `languagesToTranslate`: List of target languages for translation.
@@ -76,6 +82,7 @@ The browser must support the [Translator API][]. If it does not, translation tra
 The translation module must support both the input and output languages. If it does not, no translated text will be shown.
 
 
+[captureStream()]: https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/captureStream
 [Web Audio API]: https://webaudio.github.io/web-audio-api/
 [Speech Recognition API]: https://webaudio.github.io/web-speech-api/
 [Translator API]: https://webmachinelearning.github.io/translation-api/

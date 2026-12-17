@@ -5,6 +5,23 @@
  */
 
 describe('Interstitial Ad manager', () => {
+  /**
+   * The tracking events of each type, one for each of its URLs, in any
+   * order.
+   *
+   * @param {!Object<string, !Array<string>>} tracking
+   * @return {?}
+   */
+  function trackingEvents(tracking) {
+    const events = [];
+    for (const type of Object.keys(tracking)) {
+      for (const url of tracking[type]) {
+        events.push({type, urls: [url]});
+      }
+    }
+    return jasmine.arrayWithExactContents(events);
+  }
+
   const TXml = shaka.util.TXml;
 
   /** @type {!shaka.test.FakeNetworkingEngine} */
@@ -45,7 +62,7 @@ describe('Interstitial Ad manager', () => {
     const config = shaka.util.PlayerConfiguration.createDefault().ads;
     // We always support multiple video elements so that we can properly
     // control timing in unit tests.
-    config.supportsMultipleMediaElements = true;
+    config.maxConcurrentMediaElements = 4;
     interstitialAdManager.configure(config);
   });
 
@@ -531,12 +548,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: 'clickThrough',
-        tracking: null,
+        tracking: [],
         adCreativeSignaling: jasmine.objectContaining({
           type: 'linear', duration: 8,
         }),
@@ -574,7 +588,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -593,12 +607,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -633,7 +644,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -652,12 +663,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -688,7 +696,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -707,12 +715,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -743,7 +748,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -762,12 +767,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -798,7 +800,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -817,12 +819,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -853,7 +852,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -872,12 +871,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -908,7 +904,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -927,12 +923,9 @@ describe('Interstitial Ad manager', () => {
         post: true,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -963,7 +956,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST',
         groupId: null,
@@ -982,12 +975,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: true,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -1029,7 +1019,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'TEST_shaka_asset_0',
         groupId: 'TEST',
@@ -1048,12 +1038,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -1997,7 +1984,7 @@ describe('Interstitial Ad manager', () => {
       // DashInterstitialParser's own unit tests.
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: 'PREROLL',
         groupId: null,
@@ -2016,12 +2003,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -2576,7 +2560,7 @@ describe('Interstitial Ad manager', () => {
 
   describe('custom', () => {
     it('basic interstitial support', async () => {
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2595,12 +2579,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -2619,7 +2600,7 @@ describe('Interstitial Ad manager', () => {
     });
 
     it('supports multiple interstitials', async () => {
-      /** @type {!Array<!shaka.extern.AdInterstitial>} */
+      /** @type {!Array<!shaka.ads.Interstitial>} */
       const interstitials = [
         {
           id: null,
@@ -2639,12 +2620,9 @@ describe('Interstitial Ad manager', () => {
           post: false,
           timelineRange: false,
           loop: false,
-          overlay: null,
-          displayOnBackground: false,
-          currentVideo: null,
-          background: null,
+          layouts: [],
           clickThroughUrl: null,
-          tracking: null,
+          tracking: [],
         },
         {
           id: null,
@@ -2664,12 +2642,9 @@ describe('Interstitial Ad manager', () => {
           post: false,
           timelineRange: false,
           loop: false,
-          overlay: null,
-          displayOnBackground: false,
-          currentVideo: null,
-          background: null,
+          layouts: [],
           clickThroughUrl: null,
-          tracking: null,
+          tracking: [],
         },
       ];
       await interstitialAdManager.addInterstitials(interstitials);
@@ -2698,7 +2673,7 @@ describe('Interstitial Ad manager', () => {
     });
 
     it('ignore duplicate interstitial', async () => {
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2717,12 +2692,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       const interstitials = [interstitial, interstitial];
       await interstitialAdManager.addInterstitials(interstitials);
@@ -2743,7 +2715,7 @@ describe('Interstitial Ad manager', () => {
 
     it('ignore invalid interstitial', async () => {
       // It is not valid because it does not have an interstitial URL
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const interstitial = {
         id: null,
         groupId: null,
@@ -2762,12 +2734,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: null,
-        tracking: null,
+        tracking: [],
       };
       await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -2847,7 +2816,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -2866,12 +2835,9 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url', 'impression_url2'],
           clickTracking: ['click_tracking'],
           start: ['start_url', 'start_url2'],
@@ -2885,7 +2851,7 @@ describe('Interstitial Ad manager', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -2938,7 +2904,7 @@ describe('Interstitial Ad manager', () => {
 
       const interstitials = interstitialAdManager.getInterstitials();
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -2971,11 +2937,43 @@ describe('Interstitial Ad manager', () => {
             y: 80,
           },
         },
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [{
+          linear: false,
+          area: shaka.ads.LayoutRenderer.Area.PICTURE,
+          primary: {
+            viewport: null,
+            zDepth: 0,
+          },
+          assets: [{
+            uri: 'test.png',
+            mimeType: 'image/png',
+            viewport: {
+              top: 82.59,
+              right: 36.07,
+              bottom: 10,
+              left: 36.07,
+            },
+            width: 0,
+            height: 0,
+            zDepth: 1,
+            fit: shaka.ads.LayoutRenderer.Fit.SCALE_DOWN,
+            volume: 0,
+            background: null,
+          }],
+        }],
+        layoutOptions: [{
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'test.png',
+              viewport: '82.59 36.07 10 36.07',
+              fit: 'scaleDown',
+            }],
+          },
+        }],
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url'],
           clickTracking: ['click_tracking'],
           start: ['start_url'],
@@ -2989,7 +2987,7 @@ describe('Interstitial Ad manager', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
     });
@@ -3385,7 +3383,7 @@ describe('Interstitial Ad manager', () => {
       const config = shaka.util.PlayerConfiguration.createDefault().ads;
       // We always support multiple video elements so that we can properly
       // control timing in unit tests.
-      config.supportsMultipleMediaElements = true;
+      config.maxConcurrentMediaElements = 4;
       config.interstitialCooldown = cooldown;
       interstitialAdManager.configure(config);
     }
@@ -3523,7 +3521,7 @@ describe('Interstitial Ad manager', () => {
   });
 
   it('don\'t dispatch cue points changed if it is an overlay', async () => {
-    /** @type {!shaka.extern.AdInterstitial} */
+    /** @type {!shaka.ads.Interstitial} */
     const interstitial = {
       id: null,
       groupId: null,
@@ -3542,25 +3540,32 @@ describe('Interstitial Ad manager', () => {
       post: false,
       timelineRange: false,
       loop: false,
-      overlay: {
-        viewport: {
-          x: 1920,
-          y: 1080,
+      layouts: [{
+        linear: false,
+        area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+        primary: {
+          viewport: null,
+          zDepth: 0,
         },
-        topLeft: {
-          x: 960,
-          y: 0,
-        },
-        size: {
-          x: 960,
-          y: 540,
-        },
-      },
-      displayOnBackground: false,
-      currentVideo: null,
-      background: null,
+        assets: [{
+          uri: 'test.mp4',
+          mimeType: null,
+          viewport: {
+            top: 0,
+            right: 0,
+            bottom: 50,
+            left: 50,
+          },
+          width: 0,
+          height: 0,
+          zDepth: 1,
+          fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
+          volume: null,
+          background: null,
+        }],
+      }],
       clickThroughUrl: null,
-      tracking: null,
+      tracking: [],
     };
     await interstitialAdManager.addInterstitials([interstitial]);
 
@@ -3616,7 +3621,7 @@ describe('Interstitial Ad manager', () => {
 
     /**
      * @param {string} clickThroughUrl
-     * @return {!shaka.extern.AdInterstitial}
+     * @return {!shaka.ads.Interstitial}
      */
     function overlayInterstitial(clickThroughUrl) {
       return {
@@ -3637,25 +3642,32 @@ describe('Interstitial Ad manager', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: {
-          viewport: {
-            x: 1920,
-            y: 1080,
+        layouts: [{
+          linear: false,
+          area: shaka.ads.LayoutRenderer.Area.CONTAINER,
+          primary: {
+            viewport: null,
+            zDepth: 0,
           },
-          topLeft: {
-            x: 0,
-            y: 0,
-          },
-          size: {
-            x: 1920,
-            y: 1080,
-          },
-        },
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+          assets: [{
+            uri: 'test.html',
+            mimeType: 'text/html',
+            viewport: {
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+            },
+            width: 0,
+            height: 0,
+            zDepth: 1,
+            fit: shaka.ads.LayoutRenderer.Fit.CONTAIN,
+            volume: null,
+            background: null,
+          }],
+        }],
         clickThroughUrl: clickThroughUrl,
-        tracking: null,
+        tracking: [],
       };
     }
 
@@ -3711,6 +3723,531 @@ describe('Interstitial Ad manager', () => {
       };
       expect(onEventSpy).toHaveBeenCalledWith(
           jasmine.objectContaining(eventValue));
+    });
+  });
+
+  describe('SVTA concurrent presentations', () => {
+    /** @type {number} */
+    let currentTime;
+
+    beforeEach(() => {
+      // Playback is in the window of the slot.
+      currentTime = 1;
+      Object.defineProperty(video, 'currentTime', {
+        get: () => currentTime,
+        configurable: true,
+      });
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+    });
+
+    /**
+     * @param {!Array<!Object>} layoutOptions
+     * @param {!Object=} fields
+     */
+    async function addConcurrentSlot(layoutOptions, fields = {}) {
+      const envelope = {
+        version: 2,
+        type: 'pod',
+        features: {concurrentPresentation: true},
+        payload: [{
+          duration: 12,
+          slots: [Object.assign({
+            start: 0,
+            duration: 12,
+            identifiers: [{
+              scheme: 'test',
+              value: 'creative',
+            }],
+            layoutOptions,
+          }, fields)],
+        }],
+      };
+      const eventNode = TXml.parseXmlString(
+          '<Event>' + JSON.stringify(envelope) + '</Event>', 'Event');
+      goog.asserts.assert(eventNode, 'Should have an event node!');
+      const result = shaka.ads.SvtaInterstitialParser.parseRegion({
+        schemeIdUri: 'urn:svta:advertising-wg:ad-creative-signaling',
+        value: '',
+        startTime: 0,
+        endTime: 12,
+        id: 'CONCURRENT',
+        timescale: 1,
+        eventNode,
+      });
+      await interstitialAdManager.addInterstitials(result.interstitials);
+    }
+
+    /** @return {?shaka.ads.Interstitial} */
+    function startedInterstitial() {
+      const call = onEventSpy.calls.allArgs().find((args) =>
+        args[0].type == shaka.ads.Utils.AD_STARTED);
+      return call ? call[0]['interstitial'] : null;
+    }
+
+    // Escaped, since the envelope is the text of an XML Event.
+    const bannerUri = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const banner = {
+      type: 'lowerThirdOverlay',
+      layout: {
+        assets: [{
+          type: 'image/svg+xml',
+          uri: bannerUri,
+          viewport: '70 0 0 0',
+        }],
+      },
+    };
+
+    it('presents the option of the slot that fits', async () => {
+      // A video besides the one of the primary content.
+      const config = shaka.util.PlayerConfiguration.createDefault().ads;
+      config.maxConcurrentMediaElements = 2;
+      interstitialAdManager.configure(config);
+      const twoBars = {
+        type: 'squeezebackLShape',
+        layout: {
+          assets: [
+            {
+              type: 'application/dash+xml',
+              uri: 'test:v.mpd',
+            },
+            {
+              type: 'application/dash+xml',
+              uri: 'test:h.mpd',
+            },
+          ],
+        },
+      };
+      await addConcurrentSlot([twoBars, banner]);
+      expect(interstitialAdManager.getInterstitials().length).toBe(1);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      const element = adContainer.querySelector('img');
+      expect(element).not.toBeNull();
+      const interstitial = startedInterstitial();
+      expect(interstitial).not.toBeNull();
+      expect(interstitial.uri).toBe(bannerUri);
+      // The signaling of the slot is given as it was signaled.
+      expect(interstitial.adCreativeSignaling.layoutOptions.length).toBe(2);
+    });
+
+    it('measures an image on the playback of the primary content',
+        async () => {
+          const tracker = new shaka.ads.SvtaInterstitialTracker();
+          interstitialAdManager.release();
+          interstitialAdManager = new shaka.ads.InterstitialAdManager(
+              adContainer, player, shaka.test.Util.spyFunc(onEventSpy),
+              undefined, (...args) => tracker.create(...args));
+          interstitialAdManager.configure(
+              shaka.util.PlayerConfiguration.createDefault().ads);
+          Object.defineProperty(video, 'readyState', {
+            get: () => 4,
+            configurable: true,
+          });
+          await addConcurrentSlot([banner], {
+            tracking: [
+              {
+                type: 'impression',
+                urls: ['test:impression'],
+              },
+              {
+                type: 'progress',
+                offset: 6,
+                urls: ['test:six'],
+              },
+              {
+                type: 'complete',
+                urls: ['test:complete'],
+              },
+            ],
+          });
+          const RequestType = shaka.net.NetworkingEngine.RequestType;
+
+          video.dispatchEvent(new Event('timeupdate'));
+          await shaka.test.Util.shortDelay();
+          expect(adContainer.querySelector('img')).not.toBeNull();
+          // The asset has no media of its own, so it is measured on the
+          // playback of the primary content.
+          video.dispatchEvent(new Event('timeupdate'));
+          networkingEngine.expectRequest('test:impression', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:six', RequestType.ADS);
+
+          currentTime = 7;
+          video.dispatchEvent(new Event('timeupdate'));
+          networkingEngine.expectRequest('test:six', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:complete', RequestType.ADS);
+
+          currentTime = 12.1;
+          video.dispatchEvent(new Event('timeupdate'));
+          // The presentation checks the end of its window on a timer.
+          await shaka.test.Util.delay(0.1);
+          networkingEngine.expectRequest('test:complete', RequestType.ADS);
+          expect(adContainer.querySelector('img')).toBeNull();
+          tracker.release();
+        });
+
+    it('follows the pauses and the volume of the primary content',
+        async () => {
+          const tracker = new shaka.ads.SvtaInterstitialTracker();
+          interstitialAdManager.release();
+          interstitialAdManager = new shaka.ads.InterstitialAdManager(
+              adContainer, player, shaka.test.Util.spyFunc(onEventSpy),
+              undefined, (...args) => tracker.create(...args));
+          interstitialAdManager.configure(
+              shaka.util.PlayerConfiguration.createDefault().ads);
+          Object.defineProperty(video, 'readyState', {
+            get: () => 4,
+            configurable: true,
+          });
+          // The primary content starts unmuted, at full volume.
+          video.muted = false;
+          video.volume = 1;
+          await shaka.test.Util.shortDelay();
+          await addConcurrentSlot([banner], {
+            tracking: [
+              {
+                type: 'pause',
+                urls: ['test:pause'],
+              },
+              {
+                type: 'resume',
+                urls: ['test:resume'],
+              },
+              {
+                type: 'mute',
+                urls: ['test:mute'],
+              },
+              {
+                type: 'unmute',
+                urls: ['test:unmute'],
+              },
+            ],
+          });
+          const RequestType = shaka.net.NetworkingEngine.RequestType;
+
+          video.dispatchEvent(new Event('timeupdate'));
+          await shaka.test.Util.shortDelay();
+          video.dispatchEvent(new Event('timeupdate'));
+          expect(adContainer.querySelector('img')).not.toBeNull();
+
+          // An image has no playback of its own: it is paused, resumed,
+          // muted and unmuted with the primary content.
+          video.dispatchEvent(new Event('pause'));
+          networkingEngine.expectRequest('test:pause', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:resume', RequestType.ADS);
+          video.dispatchEvent(new Event('play'));
+          networkingEngine.expectRequest('test:resume', RequestType.ADS);
+
+          // The browser reports each change in a volumechange event of its
+          // own.
+          const changeVolume = async (change) => {
+            const changed = new Promise((resolve) => {
+              video.addEventListener('volumechange', resolve, {once: true});
+            });
+            change();
+            await changed;
+          };
+          // A change of volume is neither a mute nor an unmute.
+          await changeVolume(() => {
+            video.volume = 0.5;
+          });
+          networkingEngine.expectNoRequest('test:mute', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:unmute', RequestType.ADS);
+
+          await changeVolume(() => {
+            video.muted = true;
+          });
+          networkingEngine.expectRequest('test:mute', RequestType.ADS);
+          networkingEngine.expectNoRequest('test:unmute', RequestType.ADS);
+
+          await changeVolume(() => {
+            video.muted = false;
+          });
+          networkingEngine.expectRequest('test:unmute', RequestType.ADS);
+          tracker.release();
+        });
+
+    it('presents every image of an option', async () => {
+      const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" id="background"/>');
+      await addConcurrentSlot([{
+        type: 'squeezebackDoubleBox',
+        layout: {
+          primaryContent: {
+            viewport: '25 50 25 0',
+            zDepth: 1,
+          },
+          assets: [
+            {
+              type: 'image/svg+xml',
+              uri: bannerUri,
+              viewport: '25 0 25 50',
+              zDepth: 2,
+            },
+            {
+              type: 'image/svg+xml',
+              uri: backgroundUri,
+              viewport: '0 0 0 0',
+              zDepth: 0,
+            },
+          ],
+        },
+      }]);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      // In the order they are stacked: the background below the primary
+      // content, and the box over it.
+      const images = Array.from(adContainer.querySelectorAll('img'));
+      expect(images.map((image) => image.src))
+          .toEqual([backgroundUri, bannerUri]);
+      expect(images[0].style.zIndex).toBe('-1');
+      expect(images[1].style.zIndex).toBe('');
+    });
+
+    describe('with an option whose assets do not load', () => {
+      /** @type {!jasmine.Spy} */
+      let preloadSpy;
+
+      /** @type {!jasmine.Spy} */
+      let loadSpy;
+
+      const cornerVideo = {
+        type: 'cornerOverlay',
+        layout: {
+          assets: [{
+            type: 'video/mp4',
+            uri: 'test:ad.mp4',
+            viewport: '0 50 50 0',
+          }],
+        },
+      };
+
+      beforeEach(() => {
+        const adPlayer = interstitialAdManager.getPlayer();
+        preloadSpy = spyOn(adPlayer, 'preload')
+            .and.returnValue(Promise.resolve(null));
+        loadSpy = spyOn(adPlayer, 'load')
+            .and.returnValue(Promise.resolve());
+      });
+
+      it('presents the next option when an image does not load',
+          async () => {
+            const broken = {
+              type: 'lowerThirdOverlay',
+              layout: {
+                assets: [{
+                  type: 'image/png',
+                  uri: 'data:image/png,broken',
+                  viewport: '70 0 0 0',
+                }],
+              },
+            };
+            await addConcurrentSlot([broken, banner]);
+
+            video.dispatchEvent(new Event('timeupdate'));
+            await shaka.test.Util.delay(0.2);
+
+            expect(startedInterstitial().uri).toBe(bannerUri);
+            expect(adContainer.querySelectorAll('img').length).toBe(1);
+          });
+
+      it('presents the next option when its media does not preload',
+          async () => {
+            preloadSpy.and.returnValue(Promise.reject(new shaka.util.Error(
+                shaka.util.Error.Severity.CRITICAL,
+                shaka.util.Error.Category.NETWORK,
+                shaka.util.Error.Code.BAD_HTTP_STATUS)));
+            await addConcurrentSlot([cornerVideo, banner]);
+
+            video.dispatchEvent(new Event('timeupdate'));
+            await shaka.test.Util.delay(0.2);
+
+            expect(preloadSpy).toHaveBeenCalledWith(
+                'test:ad.mp4', null, 'video/mp4');
+            expect(loadSpy).not.toHaveBeenCalled();
+            expect(startedInterstitial().uri).toBe(bannerUri);
+          });
+
+      it('presents media that has nothing to preload', async () => {
+        // A media file played from its URL has no preload manager.
+        await addConcurrentSlot([cornerVideo, banner]);
+
+        video.dispatchEvent(new Event('timeupdate'));
+        await shaka.test.Util.delay(0.2);
+
+        expect(preloadSpy).toHaveBeenCalledTimes(1);
+        expect(loadSpy).toHaveBeenCalledWith(
+            'test:ad.mp4', jasmine.anything(), 'video/mp4');
+        expect(startedInterstitial().uri).toBe('test:ad.mp4');
+        expect(adContainer.querySelector('img')).toBeNull();
+      });
+
+      it('is not presented when no option loads', async () => {
+        preloadSpy.and.returnValue(Promise.reject(new shaka.util.Error(
+            shaka.util.Error.Severity.CRITICAL,
+            shaka.util.Error.Category.NETWORK,
+            shaka.util.Error.Code.BAD_HTTP_STATUS)));
+        const broken = {
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'data:image/png,broken',
+              viewport: '70 0 0 0',
+            }],
+          },
+        };
+        await addConcurrentSlot([cornerVideo, broken]);
+
+        video.dispatchEvent(new Event('timeupdate'));
+        await shaka.test.Util.delay(0.2);
+
+        expect(startedInterstitial()).toBeNull();
+        const types = onEventSpy.calls.allArgs().map((args) => args[0].type);
+        // The ad break that was started while they were loaded ends.
+        expect(types).toContain(shaka.ads.Utils.AD_BREAK_STARTED);
+        expect(types).toContain(shaka.ads.Utils.AD_BREAK_ENDED);
+      });
+    });
+
+    it('skips a slot without an option that fits or media', async () => {
+      // A video besides the one of the primary content.
+      const config = shaka.util.PlayerConfiguration.createDefault().ads;
+      config.maxConcurrentMediaElements = 2;
+      interstitialAdManager.configure(config);
+      const twoBars = {
+        type: 'squeezebackLShape',
+        layout: {
+          assets: [
+            {
+              type: 'application/dash+xml',
+              uri: 'test:v.mpd',
+            },
+            {
+              type: 'application/dash+xml',
+              uri: 'test:h.mpd',
+            },
+          ],
+        },
+      };
+      await addConcurrentSlot([twoBars]);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      expect(adContainer.querySelector('img')).toBeNull();
+      expect(startedInterstitial()).toBeNull();
+    });
+  });
+
+  describe('image preload', () => {
+    // A 1x1 PNG image.
+    const imageUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' +
+        'CAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const backgroundUri = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+    /** @type {!jasmine.Spy} */
+    let createElement;
+
+    beforeEach(() => {
+      createElement = spyOn(document, 'createElement').and.callThrough();
+      // Playback is in the window of the interstitial.
+      Object.defineProperty(video, 'currentTime', {
+        get: () => 1,
+        configurable: true,
+      });
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+    });
+
+    /** @return {!Array<!Element>} The image elements created. */
+    function createdImages() {
+      return createElement.calls.all()
+          .filter((call) => call.args[0] == 'img')
+          .map((call) => call.returnValue);
+    }
+
+    /** @return {!Array<?string>} The URIs of the image elements created. */
+    function preloadedUris() {
+      return createdImages().map((image) => image.getAttribute('src'));
+    }
+
+    /**
+     * @param {!Object} fields
+     * @return {shaka.ads.Interstitial}
+     */
+    function overlay(fields) {
+      return shaka.ads.PublicInterstitial.toInternal(
+          /** @type {shaka.extern.AdInterstitial} */ (Object.assign({
+            id: 'overlay',
+            startTime: 0,
+            endTime: 10,
+            canJump: false,
+            overlay: {
+              viewport: {
+                x: 1920,
+                y: 1080,
+              },
+              topLeft: {
+                x: 0,
+                y: 0,
+              },
+              size: {
+                x: 960,
+                y: 540,
+              },
+            },
+          }, fields)));
+    }
+
+    it('preloads the image and the background of an interstitial',
+        async () => {
+          await interstitialAdManager.addInterstitials([overlay({
+            uri: imageUri,
+            mimeType: 'image/png',
+            background: 'url("' + backgroundUri + '")',
+          })]);
+
+          expect(preloadedUris().sort())
+              .toEqual([imageUri, backgroundUri].sort());
+          // Nothing is added to the document to preload them.
+          expect(document.head.querySelector('link[rel="preload"]'))
+              .toBeNull();
+        });
+
+    it('presents the preloaded image element', async () => {
+      await interstitialAdManager.addInterstitials([overlay({
+        uri: imageUri,
+        mimeType: 'image/png',
+      })]);
+      expect(createdImages().length).toBe(1);
+
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+
+      // The element created to preload the image is the one presented.
+      const image = adContainer.querySelector('img');
+      expect(image).not.toBeNull();
+      expect(createdImages()).toEqual([image]);
+    });
+
+    it('does not preload the media of an interstitial', async () => {
+      await interstitialAdManager.addInterstitials([overlay({
+        uri: 'test:overlay.mp4',
+        mimeType: 'video/mp4',
+      })]);
+
+      expect(preloadedUris()).toEqual([]);
     });
   });
 });

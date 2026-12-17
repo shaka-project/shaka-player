@@ -118,11 +118,18 @@ shaka.ui.TrickPlayButton.FastForwardFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TrickPlayButton.fastForwardFactory_ =
+  new shaka.ui.TrickPlayButton.FastForwardFactory();
+
 shaka.ui.Controls.registerElement(
-    'fast_forward', new shaka.ui.TrickPlayButton.FastForwardFactory());
+    'fast_forward', shaka.ui.TrickPlayButton.fastForwardFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'fast_forward', new shaka.ui.TrickPlayButton.FastForwardFactory());
+    'fast_forward', shaka.ui.TrickPlayButton.fastForwardFactory_);
 
 
 /**
@@ -137,8 +144,15 @@ shaka.ui.TrickPlayButton.RewindFactory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TrickPlayButton.rewindFactory_ =
+  new shaka.ui.TrickPlayButton.RewindFactory();
+
 shaka.ui.Controls.registerElement(
-    'rewind', new shaka.ui.TrickPlayButton.RewindFactory());
+    'rewind', shaka.ui.TrickPlayButton.rewindFactory_);
 
 shaka.ui.Controls.registerBigElement(
-    'rewind', new shaka.ui.TrickPlayButton.RewindFactory());
+    'rewind', shaka.ui.TrickPlayButton.rewindFactory_);

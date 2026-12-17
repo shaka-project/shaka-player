@@ -2,6 +2,7 @@
 abrstatuschanged
 abrtest
 haspopup
+labelledby
 menuitemcheckbox
 menuitemradio
 adblocker
@@ -333,7 +334,9 @@ dvvc
 ebml
 ebsp
 ebutts
+edts
 edtyp
+elst
 emsg
 enca
 encv
@@ -447,6 +450,7 @@ smhd
 smpte
 sntp
 soun
+squeezeback
 srcs
 ssai
 ssim

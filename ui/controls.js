@@ -28,6 +28,7 @@ goog.require('shaka.ui.MediaSession');
 goog.require('shaka.ui.SeekBar');
 goog.require('shaka.ui.SkipAdButton');
 goog.require('shaka.ui.TextStylePreview');
+goog.require('shaka.ui.UpNext');
 goog.require('shaka.ui.Utils');
 goog.require('shaka.ui.VRManager');
 goog.require('shaka.ui.VRPad');
@@ -420,8 +421,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
      */
     this.textContainerObserver_ = new MutationObserver((mutations) => {
       const isTextContainer = (node) => node instanceof HTMLElement &&
-          (node.classList.contains('shaka-text-container') ||
-           node.classList.contains('shaka-speech-to-text-container'));
+          node.classList.contains('shaka-text-container');
       const added = mutations.some(
           (mutation) => Array.from(mutation.addedNodes).some(isTextContainer));
       if (added) {
@@ -455,6 +455,46 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
      * @private {boolean}
      */
     this.wasOpaqueOnPointerDown_ = false;
+
+    /**
+     * The pointer held down on the video to speed up the playback, or null.
+     * See shaka.ui.HoldToSpeedUp.
+     * @private {?number}
+     */
+    this.holdPointerId_ = null;
+
+    /** @private {string} */
+    this.holdPointerType_ = '';
+
+    /** @private {number} */
+    this.holdStartX_ = 0;
+
+    /** @private {number} */
+    this.holdStartY_ = 0;
+
+    /**
+     * Set when a pointer hold is released after it sped up the playback, so
+     * that its click does not play or pause the presentation.  The click does
+     * not always come (e.g. after a long touch on iOS), so the next press
+     * resets it as well.
+     * @private {boolean}
+     */
+    this.swallowHoldClick_ = false;
+
+    /**
+     * Set when the click of a pointer hold is swallowed, so that a click right
+     * after it does not make a double click with it.
+     * @private {boolean}
+     */
+    this.ignoreHoldDblclick_ = false;
+
+    /**
+     * Set when a finger hold that sped up the playback is released.  Windows
+     * fires the 'contextmenu' of a long-press when the finger is lifted, which
+     * must not open a menu.  The next press or key resets it.
+     * @private {boolean}
+     */
+    this.ignoreHoldContextMenu_ = false;
 
     /** @private {!Array<!shaka.extern.IUIElement>} */
     this.elements_ = [];
@@ -840,6 +880,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       this.localVideo_.controls = false;
     } else {
       this.videoContainer_.removeAttribute('shaka-controls');
+      this.holdPointerId_ = null;
       this.holdToSpeedUp_?.end();
     }
 
@@ -1673,6 +1714,12 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
     this.addControlsButtonPanel_();
 
+    if (this.config_.showUpNext) {
+      goog.asserts.assert(
+          this.controlsContainer_, 'Should have a controlsContainer_!');
+      this.elements_.push(new shaka.ui.UpNext(this.controlsContainer_, this));
+    }
+
     if (this.config_.customContextMenu) {
       this.addContextMenu_();
     }
@@ -1715,6 +1762,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       // A fresh press starts a new gesture; forget any previous long-press
       // that opened the context menu.
       this.contextMenuOpenedByTouch_ = false;
+      this.onHoldPointerDown_(/** @type {!PointerEvent} */ (e));
     }, {capture: true, passive: true});
     if (hasTouchEvents) {
       // The touchstart is the first event of a touch everywhere.  With the
@@ -1725,14 +1773,45 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
         this.wasOpaqueOnPointerDown_ = this.isOpaque();
       }, {capture: true, passive: true});
     }
-    this.eventManager_.listen(this.controlsContainer_, 'contextmenu', () => {
+    this.eventManager_.listen(this.controlsContainer_, 'contextmenu', (e) => {
       // A long-press fires 'contextmenu' while the finger is still down.
       // Remember it so the tap that ends the press keeps the menu open (see
       // onContainerTap_).
       if (this.lastPointerType_ == 'touch') {
         this.contextMenuOpenedByTouch_ = true;
       }
+      if (this.holdPointerId_ != null && this.holdPointerType_ == 'touch') {
+        if (this.config_.customContextMenu) {
+          // The context menu wins over the hold.
+          this.endPointerHold_();
+        } else {
+          // Keep the browser from cancelling the hold with its own long-press
+          // behavior.
+          e.preventDefault();
+        }
+      }
     });
+
+    // Captured, so that it comes before the context menu opens.
+    this.eventManager_.listen(this.controlsContainer_, 'contextmenu', (e) => {
+      if (this.ignoreHoldContextMenu_) {
+        this.ignoreHoldContextMenu_ = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, {capture: true});
+
+    // The click that ends a hold that sped up the playback does nothing else.
+    this.eventManager_.listen(this.controlsContainer_, 'click', (e) => {
+      if (this.swallowHoldClick_) {
+        this.swallowHoldClick_ = false;
+        this.ignoreHoldDblclick_ = true;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else if (/** @type {!MouseEvent} */ (e).detail <= 1) {
+        this.ignoreHoldDblclick_ = false;
+      }
+    }, {capture: true});
 
     // A tap on the hidden controls only shows them: it does not press the
     // control under the finger, even if the controls are already showing
@@ -1766,8 +1845,11 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
     this.eventManager_.listen(this.controlsContainer_, 'dblclick', () => {
       // A double tap is handled by its taps.  Moving the view of VR content is
-      // not a double click on the video.
-      if (this.lastPointerType_ == 'touch' ||
+      // not a double click on the video, and neither is a hold followed by a
+      // click.
+      const afterHold = this.ignoreHoldDblclick_;
+      this.ignoreHoldDblclick_ = false;
+      if (afterHold || this.lastPointerType_ == 'touch' ||
           (this.isPlayingVR() && this.vr_.isDoubleClickFromGesture())) {
         return;
       }
@@ -2137,17 +2219,38 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     /** @private {shaka.ui.HoldToSpeedUp} */
     this.holdToSpeedUp_ = new shaka.ui.HoldToSpeedUp(this);
 
+    // The pointer of a hold may be moved or released anywhere.  Captured, so
+    // that the hold is over before the listeners below see the event.
+    this.eventManager_.listen(window, 'pointermove', (e) => {
+      this.onHoldPointerMove_(/** @type {!PointerEvent} */ (e));
+    }, {capture: true, passive: true});
+    this.eventManager_.listenMulti(window, ['pointerup', 'pointercancel'],
+        (e) => {
+          if (/** @type {!PointerEvent} */ (e).pointerId ==
+              this.holdPointerId_) {
+            this.endPointerHold_();
+          }
+        }, {capture: true, passive: true});
+
     this.eventManager_.listen(this.videoContainer_, 'pointermove', (e) => {
-      const isTouch = /** @type {!PointerEvent} */ (e).pointerType == 'touch';
+      const event = /** @type {!PointerEvent} */ (e);
+      const isTouch = event.pointerType == 'touch';
+      // A finger held still to speed up the playback does not show the
+      // controls, even if it shakes a little.
+      if (isTouch && event.pointerId == this.holdPointerId_) {
+        return;
+      }
       this.onUserInput_(
           /* mouseMoved= */ !isTouch, /* fingerMoving= */ isTouch);
     });
 
     // The end of a touch.  The browser cancels the pointer of a finger that
-    // pans or zooms the page.
+    // pans or zooms the page.  A finger that sped up the playback does not
+    // show the controls.
     this.eventManager_.listenMulti(
         this.videoContainer_, ['pointerup', 'pointercancel'], (e) => {
-          if (/** @type {!PointerEvent} */ (e).pointerType == 'touch') {
+          if (/** @type {!PointerEvent} */ (e).pointerType == 'touch' &&
+              !this.swallowHoldClick_) {
             this.onUserInput_();
           }
         });
@@ -2192,6 +2295,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     this.eventManager_.listen(window, 'keydown', () => {
       this.lastInputWasKeyboard_ = true;
       this.lastPointerType_ = '';
+      this.ignoreHoldContextMenu_ = false;
     }, {capture: true, passive: true});
     const onPointerInput = () => {
       this.lastInputWasKeyboard_ = false;
@@ -2377,34 +2481,20 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
    * @private
    */
   computeShakaTextContainerSize_(animate = true) {
-    const elements = [];
-    const shakaTextContainer = this.videoContainer_.getElementsByClassName(
+    const element = this.videoContainer_.getElementsByClassName(
         'shaka-text-container')[0];
-    const shakaSpeechToTextContainer =
-        this.videoContainer_.getElementsByClassName(
-            'shaka-speech-to-text-container')[0];
-    if (shakaTextContainer) {
-      elements.push(shakaTextContainer);
+    if (!element) {
+      return;
     }
-    if (shakaSpeechToTextContainer) {
-      elements.push(shakaSpeechToTextContainer);
-    }
-    if (elements.length) {
-      let bottom = '0px';
-      if (this.isOpaque()) {
-        bottom = this.bottomControls_.clientHeight + 'px';
-      }
-      for (const element of elements) {
-        if (animate) {
-          element.style.bottom = bottom;
-        } else {
-          element.style.transition = 'none';
-          element.style.bottom = bottom;
-          // Apply the position before the transition comes back.
-          element.getBoundingClientRect();
-          element.style.transition = '';
-        }
-      }
+    const bottom = this.isOpaque() ? this.bottomControls_.clientHeight : 0;
+    if (animate) {
+      element.style.bottom = bottom + 'px';
+    } else {
+      element.style.transition = 'none';
+      element.style.bottom = bottom + 'px';
+      // Apply the position before the transition comes back.
+      element.getBoundingClientRect();
+      element.style.transition = '';
     }
   }
 
@@ -3044,7 +3134,97 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
       this.playPausePresentation();
     }
     this.spaceKeyHeld_ = true;
+    this.holdPointerId_ = null;
     this.holdToSpeedUp_.begin(wasPaused);
+  }
+
+  /**
+   * Starts a hold to speed up the playback when a pointer is pressed on the
+   * video.  See shaka.ui.HoldToSpeedUp.
+   *
+   * @param {!PointerEvent} event
+   * @private
+   */
+  onHoldPointerDown_(event) {
+    if (!event.isPrimary) {
+      // Another finger, e.g. to pinch.  The browser does not cancel the first
+      // one (iOS), so end the hold now.
+      this.endPointerHold_();
+      return;
+    }
+    this.endPointerHold_();
+    this.swallowHoldClick_ = false;
+    this.ignoreHoldContextMenu_ = false;
+
+    const target = /** @type {!Element} */ (event.target);
+    if (!this.enabled_ || !this.holdToSpeedUp_.isEnabled() ||
+        !this.video_.duration ||
+        (event.pointerType != 'touch' && event.button != 0) ||
+        target.closest('button, input, .shaka-no-propagation') ||
+        this.anySettingsMenusAreOpen() || this.anyContextMenusAreOpen()) {
+      return;
+    }
+
+    this.holdPointerId_ = event.pointerId;
+    this.holdPointerType_ = event.pointerType;
+    this.holdStartX_ = event.clientX;
+    this.holdStartY_ = event.clientY;
+    this.spaceKeyHeld_ = false;
+    // The press does not play or pause the presentation, its click does.  So
+    // a hold plays a paused presentation once it speeds it up, and pauses it
+    // again when it ends.
+    this.holdToSpeedUp_.begin(
+        this.presentationIsPaused(), /* playIfPaused= */ true);
+  }
+
+  /**
+   * @param {!PointerEvent} event
+   * @private
+   */
+  onHoldPointerMove_(event) {
+    if (event.pointerId != this.holdPointerId_) {
+      return;
+    }
+    const isTouch = event.pointerType == 'touch';
+    if (!isTouch && !(event.buttons & 1)) {
+      // The button was released where we could not see it.
+      this.endPointerHold_();
+      return;
+    }
+    if (this.holdToSpeedUp_.isSpedUp()) {
+      // Once sped up, the pointer may move freely.
+      return;
+    }
+    // Moving before the hold speeds up the playback makes a drag, e.g. of the
+    // view of VR content.
+    const slop = isTouch ? 10 : 4;
+    if (Math.abs(event.clientX - this.holdStartX_) > slop ||
+        Math.abs(event.clientY - this.holdStartY_) > slop) {
+      this.endPointerHold_();
+    }
+  }
+
+  /**
+   * Ends the hold of a pointer, if any.  If the hold sped up the playback, or
+   * something else ended it meanwhile, its click does nothing.
+   *
+   * @private
+   */
+  endPointerHold_() {
+    if (this.holdPointerId_ == null) {
+      return;
+    }
+    this.holdPointerId_ = null;
+    const holding = this.holdToSpeedUp_.isHolding();
+    const spedUp = this.holdToSpeedUp_.end();
+    if (!holding || spedUp) {
+      this.swallowHoldClick_ = true;
+      if (this.holdPointerType_ == 'touch') {
+        // The next tap does not make a double tap with this one.
+        this.resetLastTouchEventTime();
+        this.ignoreHoldContextMenu_ = spedUp;
+      }
+    }
   }
 
   /**
@@ -3105,13 +3285,25 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   }
 
   /**
+   * Saves the current video frame as an image.
+   * When <code>format</code> or <code>imageQuality</code> are not given, the
+   * <code>saveScreenshotFormat</code> and <code>saveScreenshotQuality</code>
+   * UI configurations are used.  The file name always comes from the
+   * <code>saveScreenshotName</code> UI configuration.
+   *
    * @param {string=} format
    * @param {number=} imageQuality
    * @export
    */
-  takeScreenshot(format = 'png', imageQuality = 1) {
+  takeScreenshot(format, imageQuality) {
     if (!this.canTakeScreenshot()) {
       return;
+    }
+    if (!format) {
+      format = this.config_.saveScreenshotFormat;
+    }
+    if (imageQuality == null) {
+      imageQuality = this.config_.saveScreenshotQuality;
     }
     const mimeType = `image/${format === 'jpg' ? 'jpeg' : format}`;
     const canvas = /** @type {!HTMLCanvasElement}*/ (
@@ -3130,8 +3322,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     const downloadLink = /** @type {!HTMLAnchorElement}*/ (
       document.createElement('a'));
     downloadLink.href = dataURL;
-    downloadLink.download =
-        'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+    downloadLink.download = this.config_.saveScreenshotName(video, format);
     downloadLink.click();
   }
 

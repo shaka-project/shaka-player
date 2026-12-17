@@ -14,6 +14,7 @@ goog.require('shakaDemo.BoolInput');
 goog.require('shakaDemo.Icons');
 goog.require('shakaDemo.Input');
 goog.require('shakaDemo.InputContainer');
+goog.require('shakaDemo.SelectInput');
 goog.require('shakaDemo.TextInput');
 
 /** @type {?shakaDemo.Custom} */
@@ -1106,10 +1107,13 @@ shakaDemo.Custom = class {
    * @param {!ShakaDemoAssetInfo} assetInProgress
    * @param {!Array<!HTMLInputElement>} inputsToCheck
    * @param {!Element} iconDiv
+   * @param {function(boolean)} onMsfSelectedChange Called with whether the MSF
+   *   content type is selected, on creation and whenever the type changes.
    * @return {!Element} div
    * @private
    */
-  makeAssetDialogContentsMain_(assetInProgress, inputsToCheck, iconDiv) {
+  makeAssetDialogContentsMain_(
+      assetInProgress, inputsToCheck, iconDiv, onMsfSelectedChange) {
     const mainDiv = document.createElement('div');
     const containerStyle = shakaDemo.InputContainer.Style.VERTICAL;
     const container = new shakaDemo.InputContainer(
@@ -1196,28 +1200,144 @@ shakaDemo.Custom = class {
     };
     this.makeField_(container, 'Icon URL', iconSetup, iconOnChange);
 
-    // Make the MIME type field.
-    const mimeTypeSetup = (input, container) => {
-      if (assetInProgress.mimeType) {
-        input.value = assetInProgress.mimeType;
-      }
-    };
-
-    const mimeTypeOnChange = (input) => {
-      assetInProgress.mimeType = input.value || null;
-    };
-    this.makeField_(container, 'MIME Type', mimeTypeSetup, mimeTypeOnChange);
-
-    // Toggle: when enabled, |manifestUri| is treated as an M3U
-    // playlist URL rather than a single-stream manifest.  The queue
-    // manager will fetch the playlist and populate the queue from it.
-    const isPlaylistOnChange = (input) => {
-      assetInProgress.isPlaylist = input.checked;
-    };
-    this.makeBoolInput_(container, 'Is M3U Playlist',
-        isPlaylistOnChange, assetInProgress.isPlaylist);
+    this.makeContentTypeFields_(
+        container, assetInProgress, onMsfSelectedChange);
 
     return mainDiv;
+  }
+
+  /**
+   * Makes the MSF tab, with the most common MSF settings, so that they don't
+   * have to be written by hand as extra config JSON.  The values are only
+   * applied to the asset while the MSF content type is selected.
+   * @param {!ShakaDemoAssetInfo} assetInProgress
+   * @return {{div: !Element, setEnabled: function(boolean)}}
+   * @private
+   */
+  makeAssetDialogContentsMsf_(assetInProgress) {
+    const msfDiv = document.createElement('div');
+    const containerStyle = shakaDemo.InputContainer.Style.VERTICAL;
+    const container = new shakaDemo.InputContainer(
+        msfDiv, /* headerText= */ null, containerStyle,
+        /* docLink= */ null);
+
+    let enabled = false;
+    let namespaces = assetInProgress.msfNamespaces || [];
+    let catalogTrackName = assetInProgress.msfCatalogTrackName || '';
+
+    const apply = () => {
+      assetInProgress.msfNamespaces =
+          enabled && namespaces.length ? namespaces : null;
+      assetInProgress.msfCatalogTrackName =
+          enabled && catalogTrackName ? catalogTrackName : null;
+    };
+
+    const namespacesSetup = (input, container) => {
+      input.value = namespaces.join(', ');
+    };
+    const namespacesOnChange = (input) => {
+      namespaces = input.value.split(',')
+          .map((namespace) => namespace.trim())
+          .filter((namespace) => namespace);
+      apply();
+    };
+    const namespacesLabel = 'Namespaces (comma-separated)';
+    this.makeField_(
+        container, namespacesLabel, namespacesSetup, namespacesOnChange);
+
+    const catalogSetup = (input, container) => {
+      input.value = catalogTrackName;
+    };
+    const catalogOnChange = (input) => {
+      catalogTrackName = input.value.trim();
+      apply();
+    };
+    this.makeField_(
+        container, 'Catalog track name (default: catalog)', catalogSetup,
+        catalogOnChange);
+
+    return {
+      div: msfDiv,
+      setEnabled: (value) => {
+        enabled = value;
+        apply();
+      },
+    };
+  }
+
+  /**
+   * Makes the content type selector, plus the MIME type field that is only
+   * shown for the "Other" type.  The selected type is translated internally
+   * to the MIME type (or to the M3U playlist flag) of the asset.
+   * @param {!shakaDemo.InputContainer} container
+   * @param {!ShakaDemoAssetInfo} assetInProgress
+   * @param {function(boolean)} onMsfSelectedChange
+   * @private
+   */
+  makeContentTypeFields_(container, assetInProgress, onMsfSelectedChange) {
+    const Type = shakaDemo.Custom.ContentType_;
+    const mimeTypes = shakaDemo.Custom.CONTENT_TYPE_MIME_TYPES_;
+
+    // Work out the type from the saved asset.
+    let initialType = Type.AUTO;
+    if (assetInProgress.isPlaylist) {
+      initialType = Type.M3U;
+    } else if (assetInProgress.mimeType) {
+      initialType = Type.OTHER;
+      for (const type in mimeTypes) {
+        if (mimeTypes[type] == assetInProgress.mimeType.toLowerCase()) {
+          initialType = type;
+          break;
+        }
+      }
+    }
+
+    /** @type {?shakaDemo.TextInput} */
+    let mimeTypeField = null;
+    let otherMimeType = initialType == Type.OTHER ?
+        assetInProgress.mimeType : null;
+
+    const applyType = (type) => {
+      assetInProgress.isPlaylist = type == Type.M3U;
+      if (type == Type.OTHER) {
+        assetInProgress.mimeType = otherMimeType;
+      } else {
+        assetInProgress.mimeType = mimeTypes[type] || null;
+      }
+      if (mimeTypeField) {
+        const row = mimeTypeField.container().parentElement.parentElement;
+        row.style.display = type == Type.OTHER ? '' : 'none';
+      }
+      onMsfSelectedChange(type == Type.MSF);
+    };
+
+    container.addRow(/* labelString= */ null, /* tooltipString= */ null);
+    const typeNames = {
+      [Type.AUTO]: 'Not set (auto-detect)',
+      [Type.HLS]: 'HLS',
+      [Type.DASH]: 'DASH',
+      [Type.MSF]: 'MSF',
+      [Type.MKV]: 'MKV',
+      [Type.M3U]: 'M3U playlist',
+      [Type.OTHER]: 'Other',
+    };
+    const typeInput = new shakaDemo.SelectInput(
+        container, 'Content type', (input) => applyType(input.value),
+        typeNames);
+    typeInput.input().value = initialType;
+
+    const mimeTypeSetup = (input, container) => {
+      if (otherMimeType) {
+        input.value = otherMimeType;
+      }
+    };
+    const mimeTypeOnChange = (input) => {
+      otherMimeType = input.value || null;
+      assetInProgress.mimeType = otherMimeType;
+    };
+    mimeTypeField = this.makeField_(
+        container, 'MIME Type', mimeTypeSetup, mimeTypeOnChange);
+    applyType(initialType);
   }
 
   /**
@@ -1278,8 +1398,17 @@ shakaDemo.Custom = class {
 
     // Make the contents divs.
     const iconDiv = document.createElement('div');
+    // The MSF tab is created after the main tab, so the main tab reports the
+    // selected type through this function.
+    let isMsfSelected = false;
+    /** @type {function()} */
+    let updateMsfTab = () => {};
     const mainDiv = this.makeAssetDialogContentsMain_(
-        assetInProgress, inputsToCheck, iconDiv);
+        assetInProgress, inputsToCheck, iconDiv, (isMsf) => {
+          isMsfSelected = isMsf;
+          updateMsfTab();
+        });
+    const msf = this.makeAssetDialogContentsMsf_(assetInProgress);
     const drmDiv = this.makeAssetDialogContentsDrm_(
         assetInProgress, inputsToCheck);
     const headersDiv = this.makeAssetDialogContentsHeaders_(
@@ -1319,8 +1448,18 @@ shakaDemo.Custom = class {
       } else {
         tabToShow.classList.add('hidden');
       }
+      return button;
     };
-    addTabButton('Main', mainDiv, /* startOn= */ true);
+    const mainButton = addTabButton('Main', mainDiv, /* startOn= */ true);
+    const msfButton = addTabButton('MSF', msf.div, /* startOn= */ false);
+    updateMsfTab = () => {
+      msf.setEnabled(isMsfSelected);
+      msfButton.classList.toggle('hidden', !isMsfSelected);
+      if (!isMsfSelected && !msf.div.classList.contains('hidden')) {
+        mainButton.click();
+      }
+    };
+    updateMsfTab();
     addTabButton('Drm', drmDiv, /* startOn= */ false);
     addTabButton('Headers', headersDiv, /* startOn= */ false);
     addTabButton('Ads', adsDiv, /* startOn= */ false);
@@ -1331,6 +1470,7 @@ shakaDemo.Custom = class {
     // Append the divs in the desired order.
     this.dialog_.appendChild(tabDiv);
     this.dialog_.appendChild(mainDiv);
+    this.dialog_.appendChild(msf.div);
     this.dialog_.appendChild(drmDiv);
     this.dialog_.appendChild(headersDiv);
     this.dialog_.appendChild(adsDiv);
@@ -1482,6 +1622,35 @@ shakaDemo.Custom = class {
       this.updateSelected_();
     }
   }
+};
+
+
+/**
+ * The content types offered in the custom asset dialog.
+ * @enum {string}
+ * @private
+ */
+shakaDemo.Custom.ContentType_ = {
+  AUTO: 'auto',
+  HLS: 'hls',
+  DASH: 'dash',
+  MSF: 'msf',
+  MKV: 'mkv',
+  M3U: 'm3u',
+  OTHER: 'other',
+};
+
+
+/**
+ * The MIME type each content type is translated to.  M3U playlists use the
+ * playlist flag instead, and "Other" uses the user-provided MIME type.
+ * @private {!Object<string, string>}
+ */
+shakaDemo.Custom.CONTENT_TYPE_MIME_TYPES_ = {
+  [shakaDemo.Custom.ContentType_.HLS]: 'application/x-mpegurl',
+  [shakaDemo.Custom.ContentType_.DASH]: 'application/dash+xml',
+  [shakaDemo.Custom.ContentType_.MSF]: 'application/msf',
+  [shakaDemo.Custom.ContentType_.MKV]: 'video/x-matroska',
 };
 
 

@@ -175,6 +175,21 @@ describe('Ad manager', () => {
     });
   });
 
+  it('adds the ads of a custom break as interstitials', () => {
+    Object.assign(mockVideo, {style: document.createElement('video').style});
+    const translate = spyOn(shaka.ads.PublicInterstitial, 'fromAdBreak')
+        .and.callThrough();
+    const adBreak = {
+      id: 'break',
+      startTime: 10,
+      ads: [{uri: 'first.mp4'}, {uri: 'second.mp4'}],
+    };
+    adManager.addCustomAdBreak(adBreak);
+    expect(translate).toHaveBeenCalledOnceWith(adBreak);
+    expect(translate.calls.mostRecent().returnValue.map((i) => i.uri))
+        .toEqual(['first.mp4', 'second.mp4']);
+  });
+
   it('routes native HLS creative metadata to the SVTA parser', async () => {
     Object.assign(mockVideo, {style: document.createElement('video').style});
     const parse = spyOn(shaka.ads.SvtaInterstitialParser, 'parseMetadata')

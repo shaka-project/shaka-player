@@ -68,6 +68,19 @@ msfCatalog.InitDataList;
 
 
 /**
+ * One type of Event Message box (emsg) that a CMAF track may carry
+ * (draft-ietf-moq-cmsf, "Inband event messages").  The value is optional: an
+ * entry without one matches every value of its scheme.
+ *
+ * @typedef {{
+ *   schemeIdUri: string,
+ *   value: (string|undefined),
+ * }}
+ */
+msfCatalog.Emsg;
+
+
+/**
  * Describes a single accessibility descriptor within a Track entry
  * (draft-ietf-moq-msf-01 5.2.44).  The scheme identifies the accessibility
  * scheme (e.g. CEA-608, CEA-708), and the value carries the scheme-specific
@@ -91,6 +104,7 @@ msfCatalog.Accessibility;
  *   namespace: (string|undefined),
  *   name: string,
  *   packaging: string,
+ *   packagingMetadata: (string|undefined),
  *   role: (string|undefined),
  *   isLive: boolean,
  *   label: (string|undefined),
@@ -103,7 +117,6 @@ msfCatalog.Accessibility;
  *   temporalId: (number|undefined),
  *   spatialId: (number|undefined),
  *   codec: (string|undefined),
- *   locmafVersion: (string|undefined),
  *   mimeType: (string|undefined),
  *   framerate: (number|undefined),
  *   timescale: (number|undefined),
@@ -124,6 +137,7 @@ msfCatalog.Accessibility;
  *   parentNamespace: (string|undefined),
  *   contentProtectionRefIDs: (Array<string>|undefined),
  *   accessibility: (Array<!msfCatalog.Accessibility>|undefined),
+ *   emsg: (Array<!msfCatalog.Emsg>|undefined),
  *   mpeg2tsMode: (string|undefined),
  *   mpeg2tsPacketSize: (number|undefined),
  *   mpeg2tsEsPid: (number|undefined),

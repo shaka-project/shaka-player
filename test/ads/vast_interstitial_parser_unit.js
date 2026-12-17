@@ -5,6 +5,23 @@
  */
 
 describe('VastInterstitialParser', () => {
+  /**
+   * The tracking events of each type, one for each of its URLs, in any
+   * order.
+   *
+   * @param {!Object<string, !Array<string>>} tracking
+   * @return {?}
+   */
+  function trackingEvents(tracking) {
+    const events = [];
+    for (const type of Object.keys(tracking)) {
+      for (const url of tracking[type]) {
+        events.push({type, urls: [url]});
+      }
+    }
+    return jasmine.arrayWithExactContents(events);
+  }
+
   const TXml = shaka.util.TXml;
   const VastInterstitialParser = shaka.ads.VastInterstitialParser;
 
@@ -70,7 +87,7 @@ describe('VastInterstitialParser', () => {
           .parseVastToInterstitials(parseVast(linearVast), null);
 
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -89,12 +106,9 @@ describe('VastInterstitialParser', () => {
         post: false,
         timelineRange: false,
         loop: false,
-        overlay: null,
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        layouts: [],
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url', 'impression_url2'],
           clickTracking: ['click_tracking'],
           start: ['start_url', 'start_url2'],
@@ -108,9 +122,51 @@ describe('VastInterstitialParser', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
+    });
+
+    it('parses every tracking event, with the offset of progress', async () => {
+      const vast = [
+        '<VAST version="4.0">',
+        '<Ad id="1">',
+        '<InLine>',
+        '<Creatives>',
+        '<Creative>',
+        '<Linear>',
+        '<Duration>00:00:20.000</Duration>',
+        '<TrackingEvents>',
+        '<Tracking event="creativeView">creative_view_url</Tracking>',
+        '<Tracking event="loaded">loaded_url</Tracking>',
+        '<Tracking event="progress" offset="00:00:05">five_url</Tracking>',
+        '<Tracking event="progress" offset="25%">quarter_url</Tracking>',
+        '<Tracking event="progress">no_offset_url</Tracking>',
+        '<Tracking event="progress" offset="bad">bad_offset_url</Tracking>',
+        '<Tracking>no_event_url</Tracking>',
+        '</TrackingEvents>',
+        '<MediaFiles>',
+        '<MediaFile delivery="progressive" type="video/mp4">',
+        '<![CDATA[test.mp4]]>',
+        '</MediaFile>',
+        '</MediaFiles>',
+        '</Linear>',
+        '</Creative>',
+        '</Creatives>',
+        '</InLine>',
+        '</Ad>',
+        '</VAST>',
+      ].join('');
+      const interstitials = await VastInterstitialParser
+          .parseVastToInterstitials(parseVast(vast), null);
+
+      expect(interstitials.length).toBe(1);
+      expect(interstitials[0].tracking).toEqual([
+        {type: 'creativeView', urls: ['creative_view_url']},
+        {type: 'loaded', urls: ['loaded_url']},
+        {type: 'progress', offset: 5, urls: ['five_url']},
+        {type: 'progress', offset: 5, urls: ['quarter_url']},
+      ]);
     });
 
     it('uses currentTime as the start time for a mid-roll', async () => {
@@ -176,7 +232,7 @@ describe('VastInterstitialParser', () => {
           .parseVastToInterstitials(parseVast(vast), null);
 
       expect(interstitials.length).toBe(1);
-      /** @type {!shaka.extern.AdInterstitial} */
+      /** @type {!shaka.ads.Interstitial} */
       const expectedInterstitial = {
         id: '5925573263',
         groupId: null,
@@ -209,11 +265,45 @@ describe('VastInterstitialParser', () => {
             y: 80,
           },
         },
-        displayOnBackground: false,
-        currentVideo: null,
-        background: null,
+        // A banner of 535x80 pixels of a 1920x1080 picture, centered across
+        // the bottom.
+        layouts: [{
+          linear: false,
+          area: shaka.ads.LayoutRenderer.Area.PICTURE,
+          primary: {
+            viewport: null,
+            zDepth: 0,
+          },
+          assets: [{
+            uri: 'test.png',
+            mimeType: 'image/png',
+            viewport: {
+              top: 82.59,
+              right: 36.07,
+              bottom: 10,
+              left: 36.07,
+            },
+            width: 0,
+            height: 0,
+            zDepth: 1,
+            fit: shaka.ads.LayoutRenderer.Fit.SCALE_DOWN,
+            volume: 0,
+            background: null,
+          }],
+        }],
+        layoutOptions: [{
+          type: 'lowerThirdOverlay',
+          layout: {
+            assets: [{
+              type: 'image/png',
+              uri: 'test.png',
+              viewport: '82.59 36.07 10 36.07',
+              fit: 'scaleDown',
+            }],
+          },
+        }],
         clickThroughUrl: 'foo.bar',
-        tracking: {
+        tracking: trackingEvents({
           impression: ['impression_url'],
           clickTracking: ['click_tracking'],
           start: ['start_url'],
@@ -227,15 +317,22 @@ describe('VastInterstitialParser', () => {
           pause: ['pause_url'],
           mute: ['mute_url'],
           unmute: ['unmute_url'],
-        },
+        }),
       };
       expect(interstitials[0]).toEqual(expectedInterstitial);
+
+      // The application is given the banner as its layout, which is not
+      // played in place of the content.
+      const adBreak = shaka.ads.PublicInterstitial.toAdBreak(interstitials[0]);
+      const ad = adBreak.ads[0];
+      expect(ad.uri).toBeNull();
+      expect(ad.layouts).toEqual(expectedInterstitial.layoutOptions);
     });
 
     describe('non-linear resource selection', () => {
       /**
        * @param {string} resources
-       * @return {!Promise<!Array<shaka.extern.AdInterstitial>>}
+       * @return {!Promise<!Array<shaka.ads.Interstitial>>}
        */
       function parseResources(resources) {
         const vast = '<VAST><Ad><InLine><Creatives><Creative><NonLinearAds>' +

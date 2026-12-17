@@ -8,7 +8,7 @@
 describe('InterstitialAdSession', () => {
   /** @type {!shaka.test.FakeVideo} */
   let video;
-  /** @type {!shaka.extern.AdInterstitial} */
+  /** @type {!shaka.ads.Interstitial} */
   let interstitial;
   /** @type {!shaka.ads.InterstitialAdSession} */
   let session;
@@ -94,6 +94,20 @@ describe('InterstitialAdSession', () => {
     session.update();
     expect(onTracking).not.toHaveBeenCalledWith('five');
     expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps measuring across buffering', () => {
+    session.update();
+    video.currentTime = 104.9;
+    session.update();
+    // The player sets the rate to 0 while it buffers.
+    video.playbackRate = 0;
+    session.update();
+    video.playbackRate = 1;
+    video.currentTime = 105.2;
+    session.update();
+    expect(onTracking).toHaveBeenCalledWith('five');
+    expect(onEvent).toHaveBeenCalledWith(shaka.ads.Utils.AD_FIRST_QUARTILE);
   });
 
   it('completes when the media ends before the signaled duration', () => {

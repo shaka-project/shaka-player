@@ -53,10 +53,14 @@ shaka.ui.TextWindowOpacity.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextWindowOpacity.factory_ = new shaka.ui.TextWindowOpacity.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-window-opacity',
-    new shaka.ui.TextWindowOpacity.Factory());
+    'captions-window-opacity', shaka.ui.TextWindowOpacity.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-window-opacity',
-    new shaka.ui.TextWindowOpacity.Factory());
+    'captions-window-opacity', shaka.ui.TextWindowOpacity.factory_);

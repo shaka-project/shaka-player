@@ -249,8 +249,14 @@ shaka.ui.ChapterSelection.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.ChapterSelection.factory_ = new shaka.ui.ChapterSelection.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'chapter', new shaka.ui.ChapterSelection.Factory());
+    'chapter', shaka.ui.ChapterSelection.factory_);
 
 shaka.ui.Controls.registerElement(
-    'chapter', new shaka.ui.ChapterSelection.Factory());
+    'chapter', shaka.ui.ChapterSelection.factory_);

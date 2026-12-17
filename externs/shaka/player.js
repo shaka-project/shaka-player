@@ -2031,7 +2031,6 @@ shaka.extern.LiveSyncConfiguration;
 /**
  * @typedef {{
  *   enabled: boolean,
- *   maxTextLength: number,
  *   processLocally: boolean,
  *   languagesToTranslate: !Array<string>,
  * }}
@@ -2045,8 +2044,7 @@ shaka.extern.LiveSyncConfiguration;
  *   <br>
  *   This can be useful if your stream doesn't have subtitles and you want them.
  *   <br>
- *   This feature creates a text track that works like any other, but only
- *   renders when a <code>videoContainer</code> is provided to the player.
+ *   The player displays the generated text like any other subtitle track.
  *   You can recognize this track by its originalLanguage which is
  *   'speech-to-text'.
  *   <br>
@@ -2056,12 +2054,6 @@ shaka.extern.LiveSyncConfiguration;
  *   This feature is experimental and may not work properly.
  *   <br>
  *   Defaults to <code>false</code>.
- * @property {number} maxTextLength
- *   Indicates the limit of characters in the text rendered, ensuring that
- *   only complete words are included. If a word is cut at the limit, it is
- *   included in text rendered. Adds '...' at the start if truncation occurs.
- *   <br>
- *   Defaults to <code>140</code>.
  * @property {boolean} processLocally
  *   When set to true, indicates a requirement that the speech recognition
  *   process MUST be performed locally on the user’s device. If set to false,
@@ -2234,7 +2226,8 @@ shaka.extern.SpeechToTextConfiguration;
  * @property {number} stallSkip
  *   The number of seconds that the player will skip forward when a stall has
  *   been detected.  If 0, the player will pause and immediately play instead of
- *   seeking.  A value of 0 is recommended and provided as default on TV
+ *   seeking, and will only seek (by 0.1 seconds) on its last attempt to break
+ *   the same stall.  A value of 0 is recommended and provided as default on TV
  *   platforms (WebOS, Tizen, Chromecast, etc).
  *   <br>
  *   Defaults to <code>0.1</code>  except on Tizen, WebOS, Chromecast,
@@ -2647,11 +2640,10 @@ shaka.extern.AccessibilityConfiguration;
  * @typedef {{
  *   customPlayheadTracker: boolean,
  *   skipPlayDetection: boolean,
- *   supportsMultipleMediaElements: boolean,
+ *   maxConcurrentMediaElements: number,
  *   disableHLSInterstitial: boolean,
  *   disableDASHInterstitial: boolean,
  *   disableSVTA: boolean,
- *   allowPreloadOnDomElements: boolean,
  *   allowStartInMiddleOfInterstitial: boolean,
  *   disableTrackingEvents: boolean,
  *   disableSnapback: boolean,
@@ -2679,13 +2671,20 @@ shaka.extern.AccessibilityConfiguration;
  *   Defaults to <code>false</code> except on Tizen, WebOS, Chromecast,
  *   Hisense, PlayStation 4, PlayStation5, Xbox, Vizio whose default value is
  *   <code>true</code>.
- * @property {boolean} supportsMultipleMediaElements
- *   If this is true, the browser supports multiple media elements, the ad
- *   manager will use another video element to render the ad.
+ * @property {number} maxConcurrentMediaElements
+ *   The number of media elements the device can play at the same time,
+ *   counting the one of the content. With <code>1</code>, ads reuse the media
+ *   element of the content, which is detached while they play, and no video
+ *   is presented with the content. With more, ads play in media elements of
+ *   their own, and videos can be presented with the content, as in SVTA2053
+ *   concurrent presentations.
  *   <br>
- *   Defaults to <code>true</code> except on Tizen, WebOS, Chromecast,
- *   Hisense, PlayStation 4, PlayStation5, Xbox, Vizio whose default value is
- *   <code>false</code>.
+ *   It replaces the deprecated <code>supportsMultipleMediaElements</code>:
+ *   <code>false</code> is <code>1</code>, and <code>true</code> is
+ *   <code>4</code>.
+ *   <br>
+ *   Defaults to <code>4</code>, except on TVs, consoles and cast devices,
+ *   where it defaults to <code>1</code>.
  * @property {boolean} disableHLSInterstitial
  *   If this is true, we ignore HLS interstitial events.
  *   <br>
@@ -2699,10 +2698,6 @@ shaka.extern.AccessibilityConfiguration;
  *   tracking events are not sent.
  *   <br>
  *   Defaults to <code>false</code>.
- * @property {boolean} allowPreloadOnDomElements
- *   If this is true, we will use HTMLLinkElement to preload some resources.
- *   <br>
- *   Defaults to <code>true</code>.
  * @property {boolean} allowStartInMiddleOfInterstitial
  *   If this is true, we will allow start in the middle of an interstitial.
  *   <br>
@@ -3669,7 +3664,16 @@ shaka.extern.PlayerConfiguration;
  *   also cancels it.  It does not apply when the current item is repeated.
  *   If the value is 0, the queue advances immediately.
  *   <br>
- *   Defaults to <code>0</code>.
+ *   Defaults to <code>NaN</code>, which means a default delay that depends on
+ *   the <code>showUpNext</code> option of the UI configuration:
+ *   <ul>
+ *     <li>If <code>showUpNext</code> is <code>true</code>, the UI modifies the
+ *       player configuration to set a default delay of 10.</li>
+ *     <li>If <code>showUpNext</code> is <code>false</code>, or the UI is not
+ *       used, the default delay is 0.</li>
+ *     <li>A delay set explicitly in the player configuration, 0 included,
+ *       always takes precedence.</li>
+ *   </ul>
  * @exportDoc
  */
 shaka.extern.QueueConfiguration;

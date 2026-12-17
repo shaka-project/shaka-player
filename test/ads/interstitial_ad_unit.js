@@ -16,7 +16,7 @@ describe('InterstitialAd', () => {
    * @param {boolean} skippable
    * @param {?number} skipOffset
    * @param {?number=} skipFor
-   * @return {shaka.extern.AdInterstitial}
+   * @return {shaka.ads.Interstitial}
    */
   function makeInterstitial(skippable, skipOffset, skipFor = null) {
     return {
@@ -37,17 +37,14 @@ describe('InterstitialAd', () => {
       post: false,
       timelineRange: false,
       loop: false,
-      overlay: null,
-      displayOnBackground: false,
-      currentVideo: null,
-      background: null,
+      layouts: [],
       clickThroughUrl: null,
-      tracking: null,
+      tracking: [],
     };
   }
 
   /**
-   * @param {shaka.extern.AdInterstitial} interstitial
+   * @param {shaka.ads.Interstitial} interstitial
    * @return {!shaka.ads.InterstitialAd}
    */
   function makeAd(interstitial) {

@@ -145,6 +145,8 @@ describe('Player', () => {
         getBufferedInfo: () => bufferedInfo,
         ended: jasmine.createSpy('ended').and.returnValue(false),
         addSecondarySource: jasmine.createSpy('addSecondarySource'),
+        bufferedAheadOf:
+            jasmine.createSpy('bufferedAheadOf').and.returnValue(0),
       };
 
       player.createDrmEngine = () => {
@@ -1488,6 +1490,27 @@ describe('Player', () => {
       expect(newConfig.manifest.retryParameters.backoffFactor).not.toBe(5);
     });
 
+    it('translates the deprecated supportsMultipleMediaElements', () => {
+      player.configure('ads.supportsMultipleMediaElements', false);
+      let ads = player.getConfiguration().ads;
+      expect(ads.maxConcurrentMediaElements).toBe(1);
+      expect('supportsMultipleMediaElements' in ads).toBe(false);
+
+      player.configure({ads: {supportsMultipleMediaElements: true}});
+      expect(player.getConfiguration().ads.maxConcurrentMediaElements)
+          .toBe(4);
+
+      // The new configuration wins over the deprecated one.
+      player.configure({
+        ads: {
+          supportsMultipleMediaElements: true,
+          maxConcurrentMediaElements: 2,
+        },
+      });
+      ads = player.getConfiguration().ads;
+      expect(ads.maxConcurrentMediaElements).toBe(2);
+    });
+
     it('reverts to defaults when undefined is given', () => {
       expect(onConfigurationChanged).not.toHaveBeenCalled();
 
@@ -2391,6 +2414,57 @@ describe('Player', () => {
     });
   });
 
+  describe('configuration changes during MediaSource init', () => {
+    /** @type {!Promise.PromiseWithResolvers} */
+    let open;
+    /** @type {shaka.extern.TextDisplayer} */
+    let engineDisplayer;
+
+    beforeEach(async () => {
+      await player.detach();
+      open = Promise.withResolvers();
+      mediaSourceEngine.open.and.returnValue(open.promise);
+      mediaSourceEngine.configure.calls.reset();
+      mediaSourceEngine.getTextDisplayer = () => engineDisplayer;
+      mediaSourceEngine.setTextDisplayer.and.callFake((displayer) => {
+        engineDisplayer = displayer;
+      });
+      player.createMediaSourceEngine = (video, displayer) => {
+        engineDisplayer = displayer;
+        return /** @type {?} */ (mediaSourceEngine);
+      };
+    });
+
+    // https://github.com/shaka-project/shaka-player/issues/11160
+    it('uses a text displayer replaced while opening', async () => {
+      const newDisplayer = createTextDisplayer();
+      const attach = player.attach(video);
+      // MediaSourceEngine.open() is still pending.
+      await shaka.test.Util.shortDelay();
+      expect(mediaSourceEngine.open).toHaveBeenCalled();
+      expect(engineDisplayer).toBe(textDisplayer);
+
+      player.configure('textDisplayFactory', () => newDisplayer);
+      expect(player.getTextDisplayer()).toBe(newDisplayer);
+
+      open.resolve();
+      await attach;
+      expect(engineDisplayer).toBe(newDisplayer);
+    });
+
+    it('applies a mediaSource config changed while opening', async () => {
+      const attach = player.attach(video);
+      await shaka.test.Util.shortDelay();
+      expect(mediaSourceEngine.open).toHaveBeenCalled();
+
+      player.configure('mediaSource.forceTransmux', true);
+      open.resolve();
+      await attach;
+      expect(mediaSourceEngine.configure).toHaveBeenCalledWith(
+          jasmine.objectContaining({forceTransmux: true}));
+    });
+  });
+
   describe('AdaptationSetCriteria.Factory', () => {
     it('uses the provided Factory method', async () => {
       const preferenceBasedCriteria = new shaka.media.PreferenceBasedCriteria();
@@ -2504,12 +2578,14 @@ describe('Player', () => {
   });
 
   describe('filterTracks', () => {
-    it('retains only video+audio variants if they exist', async () => {
+    it('retains every variant for manual selection', async () => {
       manifest = shaka.test.ManifestGenerator.generate((manifest) => {
         manifest.addVariant(10, (variant) => {
+          variant.bandwidth = 1e5;
           variant.addAudio(1);
         });
         manifest.addVariant(11, (variant) => {
+          variant.bandwidth = 1e6;
           variant.addAudio(2);
           variant.addVideo(3);
         });
@@ -2518,17 +2594,13 @@ describe('Player', () => {
         });
       });
 
-      const variantTracks = [
-        jasmine.objectContaining({
-          id: 11,
-          active: true,
-          type: 'variant',
-        }),
-      ];
-
       await player.load(fakeManifestUri, 0, fakeMimeType);
-      const actualVariantTracks = player.getVariantTracks();
-      expect(actualVariantTracks).toEqual(variantTracks);
+      const tracks = player.getVariantTracks();
+      expect(tracks.map((t) => t.id).sort()).toEqual([10, 11, 12]);
+      // Audio-video variants are preferred.
+      expect(tracks.find((t) => t.active).id).toBe(11);
+      // Adaptation doesn't fall back to the audio-only variant either.
+      expect(abrManager.variants.map((v) => v.id)).toEqual([11]);
     });
 
     it('reports null audio/videoLanguage when the stream is absent',
@@ -2590,6 +2662,164 @@ describe('Player', () => {
         });
   });
 
+  describe('selected audio-only variant', () => {
+    beforeEach(async () => {
+      manifest = shaka.test.ManifestGenerator.generate((manifest) => {
+        manifest.addVariant(1, (variant) => {
+          variant.bandwidth = 1e6;
+          variant.addAudio(10);
+          variant.addVideo(11, (stream) => {
+            stream.size(640, 360);
+          });
+        });
+        manifest.addVariant(2, (variant) => {
+          variant.bandwidth = 2e6;
+          variant.addAudio(10);
+          variant.addVideo(21, (stream) => {
+            stream.size(1280, 720);
+          });
+        });
+        manifest.addVariant(3, (variant) => {
+          variant.bandwidth = 1e5;
+          variant.addAudio(30);
+        });
+      });
+      await player.load(fakeManifestUri, 0, fakeMimeType);
+    });
+
+    it('is never chosen by adaptation', () => {
+      expect(abrManager.variants.map((v) => v.id)).toEqual([1, 2]);
+      expect(getCurrentId()).toBe(1);
+    });
+
+    it('reports that only the audio is played', () => {
+      expect(player.isPlayingAudioOnly()).toBe(false);
+      selectAudioOnly();
+      expect(player.isPlayingAudioOnly()).toBe(true);
+      expect(player.isPlayingVideoOnly()).toBe(false);
+      expect(player.isAudioOnly()).toBe(false);
+    });
+
+    it('offers the video qualities to go back to', () => {
+      selectAudioOnly();
+      const videoTracks = player.getVideoTracks();
+      expect(videoTracks.map((t) => t.height).sort()).toEqual([360, 720]);
+      expect(videoTracks.some((t) => t.active)).toBe(false);
+      expect(player.getAudioTracks().length).toBe(1);
+      expect(player.getAudioTracks()[0].active).toBe(true);
+
+      const track720 = videoTracks.find((t) => t.height == 720);
+      goog.asserts.assert(track720, 'Must have a 720p track');
+      player.selectVideoTrack(track720);
+      expect(getCurrentId()).toBe(2);
+    });
+
+    function selectAudioOnly() {
+      player.configure('abr.enabled', false);
+      const track = player.getVariantTracks().find((t) => t.id == 3);
+      goog.asserts.assert(track, 'Must have the audio-only track');
+      player.selectVariantTrack(track);
+      expect(getCurrentId()).toBe(3);
+    }
+
+    /** @return {number} */
+    function getCurrentId() {
+      const getCurrentVariant =
+          shaka.test.Util.spyFunc(streamingEngine.getCurrentVariant);
+      return getCurrentVariant().id;
+    }
+  });
+
+  describe('variants without audio or video', () => {
+    beforeEach(async () => {
+      player.configure('abr.enabled', false);
+      manifest = shaka.test.ManifestGenerator.generate((manifest) => {
+        for (const [id, language, label] of [
+          [1, 'en', 'main'], [2, 'es', 'main'],
+          [3, 'en', 'alt'], [4, 'es', 'alt'],
+        ]) {
+          manifest.addVariant(id, (variant) => {
+            variant.language = language;
+            variant.bandwidth = 1e6;
+            variant.addAudio(language == 'en' ? 10 : 20, (stream) => {
+              stream.language = language;
+            });
+            variant.addVideo(label == 'main' ? 30 : 40, (stream) => {
+              stream.label = label;
+              stream.size(640, 360);
+            });
+          });
+        }
+        manifest.addVariant(5, (variant) => {
+          variant.bandwidth = 9e5;
+          variant.addVideo(40, (stream) => {
+            stream.label = 'alt';
+            stream.size(640, 360);
+          });
+        });
+        manifest.addVariant(6, (variant) => {
+          variant.language = 'es';
+          variant.bandwidth = 1e5;
+          variant.addAudio(20, (stream) => {
+            stream.language = 'es';
+          });
+        });
+      });
+      await player.load(fakeManifestUri, 0, fakeMimeType);
+    });
+
+    it('keep the audio played before a video-only variant', () => {
+      selectVariant(4);
+      selectVariant(5);
+      expect(getCurrentId()).toBe(5);
+      // Adaptation goes back to the Spanish audio, not to any audio.
+      expect(abrManager.variants.map((v) => v.id)).toEqual([4]);
+    });
+
+    it('keep the video played before an audio-only variant', () => {
+      selectVariant(4);
+      selectVariant(6);
+      expect(getCurrentId()).toBe(6);
+      // Adaptation goes back to the alternative video.
+      expect(abrManager.variants.map((v) => v.id)).toEqual([4]);
+    });
+
+    it('go back to the audio played before from a video-only variant',
+        () => {
+          selectVariant(4);
+          selectVariant(5);
+          const videoTracks = player.getVideoTracks();
+          const alt = videoTracks.find((t) => t.label == 'alt');
+          goog.asserts.assert(alt, 'Must have the alternative video');
+          player.selectVideoTrack(alt);
+          expect(getCurrentId()).toBe(4);
+        });
+
+    it('go back to audio-video with the same video for an audio track',
+        () => {
+          selectVariant(4);
+          selectVariant(5);
+          const english = player.getAudioTracks().find(
+              (t) => t.language == 'en');
+          goog.asserts.assert(english, 'Must have English audio');
+          player.selectAudioTrack(english);
+          // English with the alternative video of the video-only variant.
+          expect(getCurrentId()).toBe(3);
+        });
+
+    /** @param {number} id */
+    function selectVariant(id) {
+      const track = player.getVariantTracks().find((t) => t.id == id);
+      goog.asserts.assert(track, 'Must have variant ' + id);
+      player.selectVariantTrack(track);
+    }
+
+    /** @return {number} */
+    function getCurrentId() {
+      return shaka.test.Util.spyFunc(streamingEngine.getCurrentVariant)().id;
+    }
+  });
+
   describe('isPlayingAudioOnly and isPlayingVideoOnly', () => {
     it('are false before loading', () => {
       expect(player.isPlayingAudioOnly()).toBe(false);
@@ -2645,12 +2875,45 @@ describe('Player', () => {
       expect(player.isVideoOnly()).toBe(false);
     });
 
+    it('report a video-only variant mixed with audio-video ones',
+        async () => {
+          manifest = shaka.test.ManifestGenerator.generate((manifest) => {
+            manifest.addVariant(1, (variant) => {
+              variant.bandwidth = 1e6;
+              variant.addAudio(10);
+              variant.addVideo(11);
+            });
+            manifest.addVariant(2, (variant) => {
+              variant.bandwidth = 9e5;
+              variant.addVideo(21);
+            });
+          });
+          await player.load(fakeManifestUri, 0, fakeMimeType);
+          player.configure('abr.enabled', false);
+          expect(player.isPlayingVideoOnly()).toBe(false);
+
+          const tracks = player.getVariantTracks();
+          const track2 = tracks.find((t) => t.id == 2);
+          goog.asserts.assert(track2, 'Must have variant 2');
+          player.selectVariantTrack(track2);
+          expect(player.isPlayingVideoOnly()).toBe(true);
+          expect(player.isPlayingAudioOnly()).toBe(false);
+
+          const track1 = tracks.find((t) => t.id == 1);
+          goog.asserts.assert(track1, 'Must have variant 1');
+          player.selectVariantTrack(track1);
+          expect(player.isPlayingVideoOnly()).toBe(false);
+        });
+
     it('consider audio muxed into the video', async () => {
       manifest = shaka.test.ManifestGenerator.generate((manifest) => {
         manifest.addVariant(1, (variant) => {
           variant.addVideo(11, (stream) => {
             stream.codecs = 'avc1.4d401f,mp4a.40.2';
           });
+        });
+        manifest.addVariant(2, (variant) => {
+          variant.addAudio(20);
         });
       });
       await player.load(fakeManifestUri, 0, fakeMimeType);
@@ -3565,6 +3828,55 @@ describe('Player', () => {
       expect(player.getImageTracks()).toEqual(imageTracks);
     });
 
+    it('keeps the speech track when switching text displayers', () => {
+      const supported = spyOn(
+          shaka.text.SpeechToText.isMediaStreamTrackSupported, 'value')
+          .and.returnValue(true);
+      player.setVideoContainer(shaka.util.Dom.createHTMLElement('div'));
+      player.configure('accessibility.speechToText.enabled', true);
+      expect(supported).toHaveBeenCalled();
+
+      const useUi = () => player.configure('textDisplayFactory',
+          (p) => new shaka.text.UITextDisplayer(p));
+      const getSpeechTrack = () => player.getTextTracks().find(
+          (t) => t.originalLanguage == 'speech-to-text');
+      expect(getSpeechTrack().active).toBe(false);
+      video.paused = true;
+      player.selectTextTrack(getSpeechTrack());
+      expect(getSpeechTrack().active).toBe(true);
+      expect(player.getTextDisplayer().isTextVisible()).toBe(true);
+      expect(streamingEngine.switchTextStream).not.toHaveBeenCalled();
+      expect(streamingEngine.unloadTextStream).toHaveBeenCalled();
+      expect(player.getTextTracks().filter((t) => t.active))
+          .toEqual([getSpeechTrack()]);
+
+      player.selectTextTrack(textTracks[0]);
+      expect(getSpeechTrack().active).toBe(false);
+      expect(streamingEngine.switchTextStream).toHaveBeenCalled();
+      expect(player.getTextDisplayer().isTextVisible()).toBe(true);
+
+      player.selectTextTrack(getSpeechTrack());
+      useUi();
+      expect(getSpeechTrack().active).toBe(true);
+      expect(player.getTextDisplayer().isTextVisible()).toBe(true);
+      player.configure('textDisplayFactory',
+          (p) => new shaka.text.NativeTextDisplayer(p));
+      expect(getSpeechTrack().active).toBe(true);
+      expect(video.textTracks.filter((t) => t.mode == 'showing').length)
+          .toBe(1);
+      player.selectTextTrack(textTracks[0]);
+      expect(getSpeechTrack().active).toBe(false);
+      player.selectTextTrack(getSpeechTrack());
+      useUi();
+      expect(getSpeechTrack().active).toBe(true);
+      player.configure('accessibility.speechToText.enabled', false);
+      expect(getSpeechTrack()).toBeUndefined();
+      expect(player.getTextDisplayer().isTextVisible()).toBe(false);
+      supported.and.returnValue(false);
+      player.configure('accessibility.speechToText.enabled', true);
+      expect(getSpeechTrack()).toBeUndefined();
+    });
+
     it('returns empty arrays before tracks can be determined', async () => {
       const parser = new shaka.test.FakeManifestParser(manifest);
 
@@ -4286,6 +4598,55 @@ describe('Player', () => {
       expect(getActiveVariantTrack().label).toBe('es-label');
     });
   });  // describe('tracks')
+
+  it('switches between speech and native tracks in src= mode', async () => {
+    spyOn(shaka.text.SpeechToText.isMediaStreamTrackSupported, 'value')
+        .and.returnValue(true);
+    player.setVideoContainer(shaka.util.Dom.createHTMLElement('div'));
+    player.configure({
+      textDisplayFactory: (p) => new shaka.text.UITextDisplayer(p),
+      accessibility: {speechToText: {enabled: true}},
+    });
+    video.paused = true;
+    video.canPlayType.and.returnValue('maybe');
+    spyOn(shaka.util.Dom, 'anyMediaElement').and.returnValue(video);
+    spyOn(shaka.util.MediaReadyState, 'waitForReadyState').and.callFake(
+        (mediaElement, readyState, eventManager, callback) => callback());
+    await player.load(fakeManifestUri, 0, 'video/mp4');
+
+    const trackNode = shaka.util.Dom.createHTMLElement('track');
+    const nativeTrack = /** @type {HTMLTrackElement} */(trackNode).track;
+    nativeTrack.mode = 'disabled';
+    video.textTracks.push(nativeTrack);
+    const tracks = player.getTextTracks();
+    const ordinary = tracks.find((t) => t.originalLanguage != 'speech-to-text');
+    const speech = tracks.find((t) => t.originalLanguage == 'speech-to-text');
+    player.selectTextTrack(ordinary);
+    expect(nativeTrack.mode).toBe('hidden');
+    player.selectTextTrack(speech);
+    expect(nativeTrack.mode).toBe('disabled');
+    expect(player.getTextTracks().filter((t) => t.active)).toEqual([speech]);
+    player.selectTextTrack(ordinary);
+    expect(nativeTrack.mode).toBe('hidden');
+    expect(player.getTextDisplayer().isTextVisible()).toBe(true);
+
+    player.selectTextTrack(speech);
+    player.configure('textDisplayFactory',
+        (p) => new shaka.text.NativeTextDisplayer(p));
+    expect(player.getTextTracks().map((t) => t.id))
+        .toEqual([ordinary.id, speech.id]);
+    expect(player.getTextTracks().filter((t) => t.active)).toEqual([speech]);
+    expect(video.textTracks.length).toBe(2);
+    expect(video.textTracks[1].mode).toBe('showing');
+    player.selectTextTrack(ordinary);
+    expect(nativeTrack.mode).toBe('showing');
+    expect(video.textTracks[1].mode).toBe('disabled');
+    player.configure('accessibility.speechToText.enabled', false);
+    // The displayer removes the track when the player announces the change.
+    await shaka.test.Util.shortDelay();
+    expect(video.textTracks).toContain(nativeTrack);
+    expect(video.textTracks.length).toBe(1);
+  });
 
   describe('HTML5 audio tracks in src= mode', () => {
     let trackEn1;
