@@ -81,13 +81,14 @@ describe('ProtobufParser', () => {
     const parsed = ProtobufParser.parseProto(buffer, MainDef);
     expect(parsed).not.toBeNull();
 
-    expect(ArrayBuffer.isView(parsed[9])).toEqual(true);
-    let nested = ProtobufParser.parseProto(parsed[9], SubDef);
+    expect(ArrayBuffer.isView(parsed[9])).toBe(true);
+    let nested = ProtobufParser.parseProto(
+        /** @type {!Uint8Array} */ (parsed[9]), SubDef);
     expect(nested[1]).toBe(BigInt(201));
     expect(nested[2]).toBe(BigInt(202));
 
     expect(Array.isArray(parsed[11])).toBe(true);
-    expect(parsed[11].length).toBe(2);
+    expect((/** @type {!Uint8Array} */ (parsed[11])).length).toBe(2);
     nested = ProtobufParser.parseProto(parsed[11][0], SubDef);
     expect(nested[1]).toBe(BigInt(21));
     expect(nested[2]).toBe(BigInt(22));
