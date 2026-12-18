@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.16.60](https://github.com/shaka-project/shaka-player/compare/v4.16.59...v4.16.60) (2026-12-18)
+
+
+### Bug Fixes
+
+* Avoid duplicate update chains and stalls when segment index creation races a switch ([#11181](https://github.com/shaka-project/shaka-player/issues/11181)) ([db3f687](https://github.com/shaka-project/shaka-player/commit/db3f6872a7bb99e3b6b18f994a10dec313d09245)), closes [#11154](https://github.com/shaka-project/shaka-player/issues/11154)
+
 ## [4.16.59](https://github.com/shaka-project/shaka-player/compare/v4.16.58...v4.16.59) (2026-12-04)
 
 
