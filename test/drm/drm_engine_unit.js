@@ -3202,6 +3202,11 @@ describe('DrmEngine', () => {
       expect(failureCallback).toHaveBeenCalled();
       // onError should not be called when error.handled is true
       expect(onErrorSpy).not.toHaveBeenCalled();
+
+      // A later usable key must not surface the handled failure again.
+      session1.keyStatuses = new Map([[makeKeyId(1), 'usable']]);
+      session1.on['keystatuseschange']({target: session1});
+      await expectAsync(drmEngine.waitForActiveRequests()).toBeResolved();
     });
   });
 
