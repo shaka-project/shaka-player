@@ -697,10 +697,10 @@ window.isDecompressionStreamSupported = () => {
 };
 
 /**
- * Check if BigInt is supported.
+ * Check if ReadableStream is supported.
  * @return {boolean}
  */
-window.isBigIntSupported = () => {
+function isBigIntSupported() {
   let supported = false;
   try {
     supported = typeof window.BigInt === 'function';
@@ -709,7 +709,7 @@ window.isBigIntSupported = () => {
     // Ignore errors
   }
   return supported;
-};
+}
 
 /**
  * Check if ReadableStream is supported.

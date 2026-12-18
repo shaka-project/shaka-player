@@ -171,7 +171,6 @@ preloaders
 prio
 programinformation
 seekbar
-sfixed
 statelessly
 stringifiers
 styleable
