@@ -452,11 +452,12 @@ describe('SVTA interstitial playback', () => {
   });
 
   it('expands a remote pod into slots without loading new media', async () => {
-    networking.setResponseText('slots', JSON.stringify({version: 2,
+    const slots = 'https://example.com/slots';
+    networking.setResponseText(slots, JSON.stringify({version: 2,
       type: 'slot', payload: [slot()]}));
     const result = shaka.ads.SvtaInterstitialParser.parseInterstitials({
       version: 2, type: 'pod', features: {remoteFields: true}, payload: [
-        {duration: 10, $remote: {slots: 'slots'}},
+        {duration: 10, $remote: {slots}},
       ]}, 100, 'id', networking);
     expect(result.interstitials).toEqual([]);
     expect(result.deferred.length).toBe(1);
@@ -465,7 +466,7 @@ describe('SVTA interstitial playback', () => {
     await manager.addDeferredInterstitial(result.deferred[0]);
     expect(networking.request).toHaveBeenCalledWith(
         shaka.net.NetworkingEngine.RequestType.ADS,
-        jasmine.objectContaining({uris: ['slots']}), undefined);
+        jasmine.objectContaining({uris: [slots]}), undefined);
     expect(manager.getInterstitials().length).toBe(1);
     expect(manager.getInterstitials()[0].groupId).toBe('id_pod_0');
     advance(100);
@@ -474,7 +475,8 @@ describe('SVTA interstitial playback', () => {
       type: shaka.ads.Utils.AD_STARTED,
     }));
     await shaka.test.Util.shortDelay(realSetTimeout);
-    networking.expectRequest('impression',
+    // Relative to the envelope of the remote slots.
+    networking.expectRequest('https://example.com/impression',
         shaka.net.NetworkingEngine.RequestType.ADS);
   });
 
