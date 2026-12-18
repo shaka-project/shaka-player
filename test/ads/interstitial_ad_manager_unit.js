@@ -1590,6 +1590,55 @@ describe('Interstitial Ad manager', () => {
             'test:/test.json?_HLS_primary_id=1&_HLS_start_offset=15',
             shaka.net.NetworkingEngine.RequestType.ADS);
       });
+
+      it('re-requests the asset list after seeking inside ' +
+          'a playout limit added later', async () => {
+        spyOn(window.crypto, 'randomUUID').and.returnValue('1');
+        spyOn(player, 'isLive').and.returnValue(true);
+        spyOn(player, 'getLoadMode').and.returnValue(
+            shaka.Player.LoadMode.MEDIA_SOURCE);
+        spyOn(player, 'seekRange').and.returnValue({start: 0, end: Infinity});
+
+        const assetsList = JSON.stringify({
+          ASSETS: [{URI: 'ad.m3u8'}],
+        });
+        networkingEngine.setResponseText(
+            'test:/test.json?_HLS_primary_id=1', assetsList);
+        networkingEngine.setResponseText(
+            'test:/test.json?_HLS_primary_id=1&_HLS_start_offset=10',
+            assetsList);
+
+        fakeCurrentTime = 10;
+        const metadata = {
+          type: 'com.apple.quicktime.HLS',
+          startTime: 10,
+          endTime: 40,
+          values: [
+            {key: 'ID', data: 'MID'},
+            {key: 'X-ASSET-LIST', data: 'test:/test.json'},
+          ],
+        };
+        await addMetadata(metadata);
+        networkingEngine.expectRequest(
+            'test:/test.json?_HLS_primary_id=1',
+            shaka.net.NetworkingEngine.RequestType.ADS);
+
+        video.play();
+        video.dispatchEvent(new Event('timeupdate'));
+        video.pause();
+
+        // The break is shortened to 15 seconds, but 20 is still inside it.
+        interstitialAdManager.updateInterstitial('MID', 15);
+        fakeCurrentTime = 20;
+        video.dispatchEvent(new Event('seeked'));
+        expect(interstitialAdManager.getInterstitials().length).toBe(0);
+        await shaka.test.Util.delay(1.5);
+
+        expect(interstitialAdManager.getInterstitials().length).toBe(1);
+        networkingEngine.expectRequest(
+            'test:/test.json?_HLS_primary_id=1&_HLS_start_offset=10',
+            shaka.net.NetworkingEngine.RequestType.ADS);
+      });
     });
 
     describe('deferred X-ASSET-LIST resolution', () => {
