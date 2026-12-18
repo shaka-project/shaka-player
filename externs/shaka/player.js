@@ -1470,7 +1470,8 @@ shaka.extern.PersistentSessionMetadata;
  *   Defaults to a no-op function.
  * @property {boolean} useSessionLocator
  *   If <code>true</code>, uses the session locator to map new
- *   initialization data to existing EME sessions.
+ *   initialization data to existing EME sessions.  Ignored on platforms
+ *   without <code>BigInt</code>.
  *   <br>
  *   Defaults to <code>false</code>.
  * @exportDoc

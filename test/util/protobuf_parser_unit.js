@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-describe('ProtobufParser', () => {
+filterDescribe('ProtobufParser', isBigIntSupported, () => {
   const ProtobufParser = shaka.util.ProtobufParser;
   const MainDef = {
     1: 'int64',

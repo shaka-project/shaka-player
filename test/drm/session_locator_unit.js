@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-describe('SessionLocator', () => {
+filterDescribe('SessionLocator', isBigIntSupported, () => {
   const SessionLocator = shaka.drm.SessionLocator;
   // cspell:disable
   const widevineEntitledPssh = shaka.util.Uint8ArrayUtils.fromBase64(

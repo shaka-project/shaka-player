@@ -3334,7 +3334,7 @@ describe('DrmEngine', () => {
     });
   });
 
-  describe('session locator', () => {
+  filterDescribe('session locator', isBigIntSupported, () => {
     it('creates a new session when defaultSessionLocator returns null',
         async () => {
           const locatorSpy = spyOn(
@@ -3423,6 +3423,22 @@ describe('DrmEngine', () => {
       expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
       expect(session1.update).toHaveBeenCalledWith(initData2);
     });
+  });
+
+  it('ignores the session locator on platforms without BigInt', async () => {
+    spyOn(shaka.drm.SessionLocator, 'isSupported').and.returnValue(false);
+    const locatorSpy = spyOn(shaka.drm.SessionLocator, 'defaultSessionLocator');
+    config.useSessionLocator = true;
+    drmEngine.configure(config);
+
+    await initAndAttach();
+
+    const initData1 = new Uint8Array([1, 2, 3]);
+    await sendEncryptedEvent('cenc', initData1);
+
+    expect(locatorSpy).not.toHaveBeenCalled();
+    expect(mockMediaKeys.createSession).toHaveBeenCalledTimes(1);
+    expect(session1.generateRequest).toHaveBeenCalledWith('cenc', initData1);
   });
 
   async function initAndAttach() {
