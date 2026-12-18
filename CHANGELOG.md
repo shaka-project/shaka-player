@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.2.22](https://github.com/shaka-project/shaka-player/compare/v5.2.21...v5.2.22) (2026-12-18)
+
+
+### Bug Fixes
+
+* Avoid duplicate update chains and stalls when segment index creation races a switch ([#11181](https://github.com/shaka-project/shaka-player/issues/11181)) ([0882162](https://github.com/shaka-project/shaka-player/commit/0882162fd7d54db890e8a4eb58e1d908c0a74bd3)), closes [#11154](https://github.com/shaka-project/shaka-player/issues/11154)
+* Break stalls on TVs that pausing and playing can't break ([#11187](https://github.com/shaka-project/shaka-player/issues/11187)) ([4df9b62](https://github.com/shaka-project/shaka-player/commit/4df9b6298e37f10c6ed126bb58339ce5d818f157))
+
 ## [5.2.21](https://github.com/shaka-project/shaka-player/compare/v5.2.20...v5.2.21) (2026-12-11)
 
 
