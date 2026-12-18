@@ -172,9 +172,7 @@ shakaDemo.Config = class {
         .addArrayStringInput_('preferredKeySystems',
             'drm.preferredKeySystems')
         .addBoolInput_('Keep DRM engine on detach',
-            'drm.keepDrmEngineOnDetach')
-        .addBoolInput_('Use session locator',
-            'drm.useSessionLocator');
+            'drm.keepDrmEngineOnDetach');
     const advanced = shakaDemoMain.getConfiguration().drm.advanced || {};
     const addDRMAdvancedField = (name, valueName, suggestions,
         arrayString = false) => {
