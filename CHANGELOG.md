@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.3.9](https://github.com/shaka-project/shaka-player/compare/v5.3.8...v5.3.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* Avoid duplicate update chains and stalls when segment index creation races a switch ([#11181](https://github.com/shaka-project/shaka-player/issues/11181)) ([a95ecf1](https://github.com/shaka-project/shaka-player/commit/a95ecf18ff0ad50efcf229fbeb3d43c9ade11c78)), closes [#11154](https://github.com/shaka-project/shaka-player/issues/11154)
+* Break stalls on TVs that pausing and playing can't break ([#11187](https://github.com/shaka-project/shaka-player/issues/11187)) ([acf100d](https://github.com/shaka-project/shaka-player/commit/acf100deab8ee577b5c10e29e1aeb3608db0c6a3))
+* **Transmuxer:** Avoid stuck seeks on Safari after a quality switch ([#11174](https://github.com/shaka-project/shaka-player/issues/11174)) ([5f0bb94](https://github.com/shaka-project/shaka-player/commit/5f0bb94f9b2ab24cd83e73f77c507b9a6ded2bc0))
+
 ## [5.3.8](https://github.com/shaka-project/shaka-player/compare/v5.3.7...v5.3.8) (2026-12-11)
 
 
