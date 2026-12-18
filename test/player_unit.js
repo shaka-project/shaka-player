@@ -2247,6 +2247,25 @@ describe('Player', () => {
   });
 
   describe('preload', () => {
+    it('rejects pending waits when the preload is destroyed', async () => {
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.start.and.returnValue(new Promise(() => {}));
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = await player.preload(fakeManifestUri, 0, fakeMimeType);
+      const manifestWait = preload.waitForManifest();
+      const finishWait = preload.waitForFinish();
+      await preload.destroy();
+
+      const expected = Util.jasmineError(new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.PLAYER,
+          shaka.util.Error.Code.PRELOAD_DESTROYED));
+      await expectAsync(manifestWait).toBeRejectedWith(expected);
+      await expectAsync(finishWait).toBeRejectedWith(expected);
+    });
+
     it('performs tasks during preload and not load', async () => {
       const preloadManager = await player.preload(
           fakeManifestUri, 0, fakeMimeType);
