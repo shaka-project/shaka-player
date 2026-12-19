@@ -332,8 +332,8 @@ describe('VideoWrapper', () => {
     expect(video.currentTimeSetter).toHaveBeenCalledTimes(1);
     expect(video.currentTimeSetter).toHaveBeenCalledWith(42);
     expect(wrapper.getTime()).toBe(42);
-    expectCompletionCleared(getStartupMover());
     jasmine.clock().tick(2000);
+    expectCompletionCleared(getStartupMover());
     expect(onStarted).toHaveBeenCalledTimes(1);
     expect(onSeek).not.toHaveBeenCalled();
     dispatch('loadedmetadata');
@@ -583,9 +583,9 @@ describe('VideoWrapper', () => {
       mover.moveTo(30, shaka.test.Util.spyFunc(complete));
       jasmine.clock().tick(100);
       mover.moveTo(42);
-      expectCompletionCleared(mover);
       video.advanceClock(0.25);
       jasmine.clock().tick(2000);
+      expectCompletionCleared(mover);
       expect(complete).toHaveBeenCalledTimes(1);
       expect(video.currentTimeSetter).toHaveBeenCalledTimes(3);
       expect(video.currentTimeSetter.calls.mostRecent().args).toEqual([42]);
