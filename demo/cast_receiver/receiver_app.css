@@ -78,5 +78,5 @@ body:after {
   height: 0;
   overflow: hidden;
   z-index: -1;
-  content: url("shaka-player-logo.png");
+  content: url("shaka-player-logo-light.png");
 }
