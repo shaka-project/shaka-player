@@ -5076,7 +5076,7 @@ describe('UI', () => {
 
       beforeEach(async () => {
         await UiUtils.createUIThroughAPI(videoContainer, video, {
-          controlPanelElements: ['play_pause', 'mute', 'overflow_menu'],
+          controlPanelElements: ['play_pause', 'mute_volume', 'overflow_menu'],
           overflowMenuButtons: ['loop'],
           customContextMenu: false,
           enableTooltips: true,
@@ -5109,6 +5109,11 @@ describe('UI', () => {
 
         muteButton.dispatchEvent(new Event('focusin', {bubbles: true}));
         expect(tooltipsDismissed()).toBe(false);
+      });
+
+      it('show on the mute button of the mute and volume control', () => {
+        const tooltip = window.getComputedStyle(muteButton, '::after');
+        expect(tooltip.content).not.toBe('none');
       });
 
       it('are not dismissed by other keys', () => {
