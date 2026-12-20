@@ -5136,6 +5136,30 @@ describe('UI', () => {
           });
     });
 
+    describe('volume bar', () => {
+      it('keeps the volume to restore on unmute when moved to zero',
+          async () => {
+            await UiUtils.createUIThroughAPI(videoContainer, video, {
+              controlPanelElements: ['mute_volume'],
+            });
+            video.muted = false;
+            video.volume = 0.25;
+            const volumeBar = /** @type {!HTMLInputElement} */ (
+              videoContainer.querySelector('.shaka-volume-bar'));
+            const muteButton = /** @type {!HTMLElement} */ (
+              videoContainer.querySelector('.shaka-mute-button'));
+
+            volumeBar.value = '0';
+            volumeBar.dispatchEvent(new Event('input'));
+            volumeBar.dispatchEvent(new Event('blur'));
+            expect(video.muted).toBe(true);
+
+            muteButton.click();
+            expect(video.muted).toBe(false);
+            expect(video.volume).toBe(0.25);
+          });
+    });
+
     describe('in forced colors mode', () => {
       /** @type {boolean} */
       let forcedColorsActive;
