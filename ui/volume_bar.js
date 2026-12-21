@@ -37,7 +37,7 @@ shaka.ui.VolumeBar = class extends shaka.ui.RangeElement {
      * The video volume when the user started changing it with the bar.
      * @private {number}
      */
-    this.volumeBeforeChange_ = 0;
+    this.volumeBeforeChange_ = this.video.volume;
 
     if (!this.config_.alwaysShowVolumeBar) {
       this.container.classList.add('shaka-volume-bar-container-allow-hiding');
@@ -102,6 +102,9 @@ shaka.ui.VolumeBar = class extends shaka.ui.RangeElement {
 
   /** @override */
   onChangeStart() {
+    if (this.ad && this.ad.isLinear()) {
+      return;
+    }
     this.volumeBeforeChange_ = this.video.volume;
   }
 
@@ -127,8 +130,9 @@ shaka.ui.VolumeBar = class extends shaka.ui.RangeElement {
     if (this.ad && this.ad.isLinear()) {
       return;
     }
-    // Dragging the bar to zero mutes, and keeps the volume from before the
-    // drag, so the mute button restores it instead of full volume.
+    // Changing the volume with the bar down to zero mutes, and keeps the
+    // volume from before the change, so the mute button restores it instead
+    // of full volume.
     if (this.video.volume == 0 && this.volumeBeforeChange_ > 0) {
       this.video.muted = true;
       this.video.volume = this.volumeBeforeChange_;

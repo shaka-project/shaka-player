@@ -451,18 +451,15 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
 
     event.preventDefault();
 
-    const min = parseFloat(this.bar.min);
-    const max = parseFloat(this.bar.max);
     const step = parseFloat(this.bar.step) || 1;
 
-    let newValue = this.getValue() + (event.deltaY > 0 ? -step : step);
+    // The pointer decides the value while it drags the bar.
+    if (this.pointerId_ != null) {
+      return;
+    }
 
-    // Clamp value between min and max
-    newValue = Math.max(min, Math.min(max, newValue));
-
-    this.setValue(newValue);
-
-    // Apply the change immediately
-    this.onChange();
+    // Like the keyboard, go through changeTo() so that the wheel also starts
+    // and ends a change.  It clamps the value and applies it right away.
+    this.changeTo(this.getValue() + (event.deltaY > 0 ? -step : step));
   }
 };
