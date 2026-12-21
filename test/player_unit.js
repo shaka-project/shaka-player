@@ -2272,6 +2272,36 @@ describe('Player', () => {
   });
 
   describe('preload', () => {
+    for (const [method, destroy] of Object.entries({
+      destroyAllPreloads: () => player.destroyAllPreloads(),
+      destroy: () => player.destroy(),
+    })) {
+      it(method + ' waits for ongoing preload cleanup', async () => {
+        const parser = new shaka.test.FakeManifestParser(manifest);
+        const stopped = Promise.withResolvers();
+        parser.stop.and.returnValue(stopped.promise);
+        shaka.media.ManifestParser.registerParserByMime(
+            fakeMimeType, () => parser);
+
+        const preload = await player.preload(fakeManifestUri, 0, fakeMimeType);
+        await preload.waitForFinish();
+        const cleanup = preload.destroy();
+        expect(parser.stop).toHaveBeenCalledTimes(1);
+
+        const done = new shaka.test.StatusPromise(destroy().then(() => {
+          expect(drmEngine.destroy).toHaveBeenCalledTimes(1);
+        }));
+        await Util.delay(0.1);
+        expect(done.status).toBe('pending');
+
+        stopped.resolve();
+        await Util.shortDelay();
+        expect(done.status).toBe('resolved');
+        await Promise.all([cleanup, done]);
+        expect(parser.stop).toHaveBeenCalledTimes(1);
+      });
+    }
+
     it('stops the parser only once across repeated destroy calls', async () => {
       const parser = new shaka.test.FakeManifestParser(manifest);
       const stopped = Promise.withResolvers();
