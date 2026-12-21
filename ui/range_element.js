@@ -451,12 +451,12 @@ shaka.ui.RangeElement = class extends shaka.ui.Element {
 
     event.preventDefault();
 
-    const step = parseFloat(this.bar.step) || 1;
-
     // The pointer decides the value while it drags the bar.
     if (this.pointerId_ != null) {
       return;
     }
+
+    const step = parseFloat(this.bar.step) || 1;
 
     // Like the keyboard, go through changeTo() so that the wheel also starts
     // and ends a change.  It clamps the value and applies it right away.
