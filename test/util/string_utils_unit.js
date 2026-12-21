@@ -147,6 +147,19 @@ function defineStringUtilTests() {
     });
   });
 
+  describe('detach', () => {
+    it('returns an equal string', () => {
+      const text = '#EXTM3U\n#EXTINF:2,\nsegment-00001.ts\n';
+      const uri = text.split('\n')[2];
+      expect(StringUtils.detach(uri)).toBe('segment-00001.ts');
+    });
+
+    it('handles empty and non-ASCII strings', () => {
+      expect(StringUtils.detach('')).toBe('');
+      expect(StringUtils.detach('Xe\u4524\u1952')).toBe('Xe\u4524\u1952');
+    });
+  });
+
   it('converts toUTF8', () => {
     const str = 'Xe\u4524\u1952';
     const arr = [0x58, 0x65, 0xe4, 0x94, 0xa4, 0xe1, 0xa5, 0x92];
