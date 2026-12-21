@@ -47,4 +47,7 @@ var offlineSupported = function() {};
 var isMSFSupported = function() {};
 
 /** @return {boolean} */
+var isBigIntSupported = function() {};
+
+/** @return {boolean} */
 var isDecompressionStreamSupported = function() {};

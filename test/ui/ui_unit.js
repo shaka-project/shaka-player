@@ -5076,7 +5076,7 @@ describe('UI', () => {
 
       beforeEach(async () => {
         await UiUtils.createUIThroughAPI(videoContainer, video, {
-          controlPanelElements: ['play_pause', 'mute', 'overflow_menu'],
+          controlPanelElements: ['play_pause', 'mute_volume', 'overflow_menu'],
           overflowMenuButtons: ['loop'],
           customContextMenu: false,
           enableTooltips: true,
@@ -5111,6 +5111,11 @@ describe('UI', () => {
         expect(tooltipsDismissed()).toBe(false);
       });
 
+      it('show on the mute button of the mute and volume control', () => {
+        const tooltip = window.getComputedStyle(muteButton, '::after');
+        expect(tooltip.content).not.toBe('none');
+      });
+
       it('are not dismissed by other keys', () => {
         playButton.dispatchEvent(createKeydownEvent('Shift'));
         expect(tooltipsDismissed()).toBe(false);
@@ -5134,6 +5139,104 @@ describe('UI', () => {
             expect(focus).toHaveBeenCalledTimes(1);
             expect(tooltipsDismissed()).toBe(true);
           });
+    });
+
+    describe('volume bar', () => {
+      /** @type {!HTMLInputElement} */
+      let volumeBar;
+      /** @type {!HTMLElement} */
+      let muteButton;
+
+      beforeEach(async () => {
+        await UiUtils.createUIThroughAPI(videoContainer, video, {
+          controlPanelElements: ['mute_volume'],
+        });
+        video.muted = false;
+        video.volume = 0.25;
+        volumeBar = /** @type {!HTMLInputElement} */ (
+          videoContainer.querySelector('.shaka-volume-bar'));
+        muteButton = /** @type {!HTMLElement} */ (
+          videoContainer.querySelector('.shaka-mute-button'));
+      });
+
+      /**
+       * Sends a mouse 'pointer' + |type| event to the volume bar.
+       *
+       * @param {string} type 'down', 'move' or 'up'
+       * @param {number} fraction Where on the bar, from 0 to 1.
+       */
+      function pointerEvent(type, fraction) {
+        const rect = volumeBar.getBoundingClientRect();
+        volumeBar.dispatchEvent(new PointerEvent('pointer' + type, {
+          // Past the ends of the bar for 0 and 1, to reach its min and max.
+          clientX: rect.left - 50 + (rect.width + 100) * fraction,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: type == 'move' ? -1 : 0,
+          bubbles: true,
+          cancelable: true,
+        }));
+      }
+
+      /** @param {number} deltaY */
+      function scroll(deltaY) {
+        volumeBar.dispatchEvent(new WheelEvent('wheel', {
+          deltaY,
+          bubbles: true,
+          cancelable: true,
+        }));
+      }
+
+      it('keeps the volume to restore on unmute when moved to zero', () => {
+        volumeBar.value = '0';
+        volumeBar.dispatchEvent(new Event('input'));
+        volumeBar.dispatchEvent(new Event('blur'));
+        expect(video.muted).toBe(true);
+
+        muteButton.click();
+        expect(video.muted).toBe(false);
+        expect(video.volume).toBe(0.25);
+      });
+
+      it('keeps the volume to restore on unmute when dragged to zero', () => {
+        pointerEvent('down', 0.5);
+        pointerEvent('move', 0);
+        pointerEvent('up', 0);
+        expect(video.muted).toBe(true);
+
+        muteButton.click();
+        expect(video.muted).toBe(false);
+        expect(video.volume).toBe(0.25);
+      });
+
+      it('keeps the volume to restore on unmute when scrolled to zero',
+          async () => {
+            video.volume = 0.02;
+            // volumechange fires asynchronously, so sync the bar before the
+            // wheel reads its value.
+            video.dispatchEvent(new Event('volumechange'));
+            expect(volumeBar.value).toBe('2');
+
+            scroll(100);
+            scroll(100);
+            expect(volumeBar.value).toBe('0');
+            // The wheel ends its change like the keyboard, after a delay.
+            await Util.delay(0.6);
+            expect(video.muted).toBe(true);
+
+            muteButton.click();
+            expect(video.muted).toBe(false);
+            expect(video.volume).toBe(0.02);
+          });
+
+      it('stays muted and keeps the volume when already muted', () => {
+        video.muted = true;
+        pointerEvent('down', 0);
+        pointerEvent('up', 0);
+        expect(video.muted).toBe(true);
+        expect(video.volume).toBe(0.25);
+      });
     });
 
     describe('in forced colors mode', () => {

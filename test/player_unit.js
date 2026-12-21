@@ -272,24 +272,49 @@ describe('Player', () => {
     it('completes when another operation is wedged holding the mutex',
         async () => {
           const wedgedParser = new shaka.test.FakeManifestParser(manifest);
-          // Never settles, so load() holds the mutex indefinitely.
-          wedgedParser.start.and.returnValue(new Promise(() => {}));
+          const started = Promise.withResolvers();
+          wedgedParser.start.and.callFake(() => {
+            started.resolve();
+            return new Promise(() => {});
+          });
           shaka.media.ManifestParser.registerParserByMime(
               fakeMimeType, () => wedgedParser);
 
           const loadPromise = player.load(fakeManifestUri, 0, fakeMimeType);
-          // The abandoned load rejects once the player is torn down.
-          loadPromise.catch(() => {});
+          await started.promise;
 
-          // Let load() acquire the mutex and reach the wedged parser.
-          await shaka.test.Util.shortDelay();
-
+          const interrupted = expectAsync(loadPromise).toBeRejectedWith(
+              jasmine.objectContaining({
+                code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+              }));
+          const done = Promise.all([player.destroy(), interrupted]);
           const outcome = await Promise.race([
-            player.destroy().then(() => 'destroyed'),
+            done.then(() => 'destroyed'),
             shaka.test.Util.delay(5).then(() => 'timed out'),
           ]);
           expect(outcome).toBe('destroyed');
+          expect(wedgedParser.stop).toHaveBeenCalledTimes(1);
         });
+
+    it('interrupts a load when DRM initialization stalls', async () => {
+      const started = Promise.withResolvers();
+      drmEngine.initForPlayback.and.callFake(() => {
+        started.resolve();
+        return new Promise(() => {});
+      });
+
+      const loadPromise = player.load(fakeManifestUri, 0, fakeMimeType);
+      await started.promise;
+      // Let load() reach waitForFinish() after receiving the manifest.
+      await Util.shortDelay();
+
+      const interrupted = expectAsync(loadPromise).toBeRejectedWith(
+          jasmine.objectContaining({
+            code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+          }));
+      await Promise.all([player.destroy(), interrupted]);
+      expect(drmEngine.destroy).toHaveBeenCalledTimes(1);
+    });
 
     it('destroys drmEngine before mediaSourceEngine with webkit polyfill',
         async () => {
@@ -2270,6 +2295,80 @@ describe('Player', () => {
   });
 
   describe('preload', () => {
+    it('stops the parser only once across repeated destroy calls', async () => {
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      const stopped = Promise.withResolvers();
+      parser.stop.and.returnValue(stopped.promise);
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = await player.preload(fakeManifestUri, 0, fakeMimeType);
+      await preload.waitForFinish();
+
+      const first = preload.destroy();
+      const second = new shaka.test.StatusPromise(preload.destroy());
+      await Util.shortDelay();
+      expect(second.status).toBe('pending');
+      stopped.resolve();
+      await Promise.all([first, second]);
+
+      await preload.destroy();
+      expect(parser.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the parser once if the app destroys a preload during load',
+        async () => {
+          const parser = new shaka.test.FakeManifestParser(manifest);
+          parser.start.and.returnValue(new Promise(() => {}));
+          shaka.media.ManifestParser.registerParserByMime(
+              fakeMimeType, () => parser);
+
+          const preload = await player.preload(fakeManifestUri, 0,
+              fakeMimeType);
+          const load = player.load(preload);
+          // Let load() start waiting for the stalled manifest.
+          await Util.shortDelay();
+          const rejected = expectAsync(load).toBeRejectedWith(
+              jasmine.objectContaining({
+                code: shaka.util.Error.Code.PRELOAD_DESTROYED,
+              }));
+          await preload.destroy();
+          await rejected;
+          expect(parser.stop).toHaveBeenCalledTimes(1);
+        });
+
+    it('destroys the DRM engine even if parser.stop() fails', async () => {
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.stop.and.callFake(() => Promise.reject(new Error('stop failed')));
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = await player.preload(fakeManifestUri, 0, fakeMimeType);
+      await preload.waitForFinish();
+      await preload.destroy();
+
+      expect(drmEngine.destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects pending waits when the preload is destroyed', async () => {
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.start.and.returnValue(new Promise(() => {}));
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = await player.preload(fakeManifestUri, 0, fakeMimeType);
+      const manifestWait = preload.waitForManifest();
+      const finishWait = preload.waitForFinish();
+      await preload.destroy();
+
+      const expected = Util.jasmineError(new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.PLAYER,
+          shaka.util.Error.Code.PRELOAD_DESTROYED));
+      await expectAsync(manifestWait).toBeRejectedWith(expected);
+      await expectAsync(finishWait).toBeRejectedWith(expected);
+    });
+
     it('performs tasks during preload and not load', async () => {
       const preloadManager = await player.preload(
           fakeManifestUri, 0, fakeMimeType);
