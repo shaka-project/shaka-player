@@ -1534,6 +1534,10 @@ describe('HlsParser live', () => {
 
         const manifest = await testInitialManifest(master, mediaInitial);
         const timeline = manifest.presentationTimeline;
+
+        // main2 (post-discontinuity) sits at presentation time 2.
+        expect(timeline.getProgramDateTimeForTime(2)).toBe(pdtB);
+
         await testUpdate(manifest, mediaAfterDisconnect);
 
         const byUri = new Map();
@@ -1544,7 +1548,6 @@ describe('HlsParser live', () => {
             byUri.set(ref.getUris()[0], ref);
           }
         }
-        const main2 = byUri.get('test:/main2.mp4');
         const main3 = byUri.get('test:/main3.mp4');
         const main4 = byUri.get('test:/main4.mp4');
 
@@ -1556,8 +1559,10 @@ describe('HlsParser live', () => {
         expect(main3.startTime).toBe(12);
         expect(main4.startTime).toBe(14);
 
+        // main2 is no longer listed, so it has been evicted.
+        expect(byUri.has('test:/main2.mp4')).toBe(false);
+
         // And every segment's date still reflects its own PROGRAM-DATE-TIME.
-        expect(timeline.getProgramDateTimeForTime(main2.startTime)).toBe(pdtB);
         expect(timeline.getProgramDateTimeForTime(main3.startTime))
             .toBe(pdtB + 10);
         expect(timeline.getProgramDateTimeForTime(main4.startTime))
@@ -1622,6 +1627,75 @@ describe('HlsParser live', () => {
             expect(main3.startTime).toBeCloseTo(4.1, 5);
             expect(timeline.getProgramDateTimeForTime(main3.startTime))
                 .toBeCloseTo(pdtA + 4.1, 5);
+          });
+
+      // https://github.com/shaka-project/shaka-player/issues/11214
+      it('keeps the live edge moving with a discontinuity in the window',
+          async () => {
+            const createSegmentReferenceSpy =
+                spyOn(parser, 'createSegmentReference_').and.callThrough();
+
+            // 2000-01-01T00:00:00Z
+            const pdt0 = 946684800;
+            const discontinuityAt = 4;
+            const windowSize = 6;
+            const durationOf = (n) => n % 2 ? 2.016 : 1.984;
+
+            // The PROGRAM-DATE-TIME tags are rounded to whole seconds, so the
+            // segments' synced start times differ slightly from their EXTINF
+            // chain.  The discontinuity jumps the PROGRAM-DATE-TIME forward by
+            // 2 seconds.
+            const makeMedia = (firstSegment) => {
+              const lines = [
+                '#EXTM3U\n',
+                '#EXT-X-TARGETDURATION:3\n',
+                '#EXT-X-MAP:URI="init.mp4",BYTERANGE="616@0"\n',
+                `#EXT-X-MEDIA-SEQUENCE:${firstSegment}\n`,
+              ];
+              for (let n = firstSegment; n < firstSegment + windowSize; n++) {
+                if (n == discontinuityAt) {
+                  lines.push('#EXT-X-DISCONTINUITY\n');
+                }
+                const jump = n >= discontinuityAt ? 2 : 0;
+                const pdt = new Date((pdt0 + 2 * n + jump) * 1000);
+                lines.push(
+                    `#EXT-X-PROGRAM-DATE-TIME:${pdt.toISOString()}\n`,
+                    `#EXTINF:${durationOf(n)},\n`,
+                    `seg${n}.mp4\n`);
+              }
+              return lines.join('');
+            };
+            for (let n = 0; n < 10; n++) {
+              fakeNetEngine.setResponseValue(`test:/seg${n}.mp4`, segmentData);
+            }
+
+            const manifest = await testInitialManifest(master, makeMedia(0));
+            const segmentIndex = /** @type {!shaka.media.SegmentIndex} */ (
+              manifest.variants[0].video.segmentIndex);
+            const getLastReference = () => {
+              const references = Array.from(segmentIndex).filter((r) => r);
+              return references[references.length - 1];
+            };
+
+            for (let firstSegment = 1; firstSegment <= 3; firstSegment++) {
+              const previousEnd = getLastReference().endTime;
+              createSegmentReferenceSpy.calls.reset();
+
+              // eslint-disable-next-line no-await-in-loop
+              await testUpdate(manifest, makeMedia(firstSegment));
+
+              // Only the new segment is built: the known ones are found again
+              // after their start times were synced to the PDT.
+              expect(createSegmentReferenceSpy).toHaveBeenCalledTimes(1);
+              // The new segment follows the previous live edge, instead of
+              // being pulled back by the discontinuity's gap on every update.
+              const last = getLastReference();
+              const n = firstSegment + windowSize - 1;
+              expect(last.getUris()).toEqual([`test:/seg${n}.mp4`]);
+              expect(last.startTime).toBeCloseTo(previousEnd, 1);
+              expect(last.endTime - previousEnd)
+                  .toBeCloseTo(durationOf(n), 1);
+            }
           });
 
       it('anchors a new post-discontinuity segment by its own PDT',
