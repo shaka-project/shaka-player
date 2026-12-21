@@ -5208,8 +5208,14 @@ describe('UI', () => {
       it('keeps the volume to restore on unmute when scrolled to zero',
           async () => {
             video.volume = 0.02;
+            // volumechange fires asynchronously, so sync the bar before the
+            // wheel reads its value.
+            video.dispatchEvent(new Event('volumechange'));
+            expect(volumeBar.value).toBe('2');
+
             scroll(100);
             scroll(100);
+            expect(volumeBar.value).toBe('0');
             // The wheel ends its change like the keyboard, after a delay.
             await Util.delay(0.6);
             expect(video.muted).toBe(true);
