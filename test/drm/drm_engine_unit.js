@@ -2008,7 +2008,7 @@ describe('DrmEngine', () => {
       describe('FairPlay with a silent session', () => {
         async function setup({keyIds = ['01'], keySystem = 'com.apple.fps',
           initDataType = 'sinf', sessionType = 'temporary',
-          silent = session2} = {}) {
+          silent = session2, device = new shaka.device.AppleBrowser()} = {}) {
           config.servers[keySystem] = 'https://example.com/license';
           setDecodingInfoSpy([keySystem]);
           tweakDrmInfos((infos) => {
@@ -2017,6 +2017,8 @@ describe('DrmEngine', () => {
             infos[0].sessionType = sessionType;
           });
           await initAndAttach();
+          spyOn(shaka.device.DeviceFactory, 'getDevice')
+              .and.returnValue(device);
           silent.generateRequest.and.returnValue(new Promise(() => {}));
           await sendEncryptedEvent(initDataType, new Uint8Array([1]));
           await sendEncryptedEvent(initDataType, new Uint8Array([2]));
@@ -2058,6 +2060,7 @@ describe('DrmEngine', () => {
         });
 
         for (const [name, options] of Object.entries({
+          'a default browser': {device: new shaka.device.DefaultBrowser()},
           'multiple keys': {keyIds: ['01', '02']},
           'an unknown key': {keyIds: []},
           'a mismatched key': {keyIds: ['02']},
