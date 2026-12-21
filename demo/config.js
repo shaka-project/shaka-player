@@ -172,7 +172,9 @@ shakaDemo.Config = class {
         .addArrayStringInput_('preferredKeySystems',
             'drm.preferredKeySystems')
         .addBoolInput_('Keep DRM engine on detach',
-            'drm.keepDrmEngineOnDetach');
+            'drm.keepDrmEngineOnDetach')
+        .addBoolInput_('Use session locator',
+            'drm.useSessionLocator');
     const advanced = shakaDemoMain.getConfiguration().drm.advanced || {};
     const addDRMAdvancedField = (name, valueName, suggestions,
         arrayString = false) => {
@@ -572,8 +574,8 @@ shakaDemo.Config = class {
             'ads.customPlayheadTracker')
         .addBoolInput_('Skip play detection',
             'ads.skipPlayDetection')
-        .addBoolInput_('Supports multiple media elements',
-            'ads.supportsMultipleMediaElements')
+        .addNumberInput_('Max concurrent media elements',
+            'ads.maxConcurrentMediaElements')
         .addBoolInput_('Ignore HLS Interstitial',
             'ads.disableHLSInterstitial')
         .addBoolInput_('Ignore DASH Interstitial',
@@ -626,7 +628,8 @@ shakaDemo.Config = class {
         .addNumberInput_('Delay before auto playing next item',
             'queue.autoPlayNextDelay',
             /* canBeDecimal= */ true,
-            /* canBeZero= */ true);
+            /* canBeZero= */ true,
+            /* canBeUnset= */ true);
   }
 
   /** @private */
@@ -1356,7 +1359,13 @@ shakaDemo.Config = class {
             'captionsFontScaleFactors')
         .addUIArrayStringInput_('Captions Style Elements',
             'captionsStyleElements')
-        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner');
+        .addUIBoolInput_('Show buffering spinner', 'showBufferingSpinner')
+        .addUIBoolInput_('Show up next', 'showUpNext')
+        .addUITextInput_('Save Screenshot Format',
+            'saveScreenshotFormat')
+        .addUINumberInput_('Save Screenshot Quality',
+            'saveScreenshotQuality',
+            /* canBeDecimal= */ true);
   }
 
   /** @private */

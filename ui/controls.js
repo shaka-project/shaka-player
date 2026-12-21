@@ -28,6 +28,7 @@ goog.require('shaka.ui.MediaSession');
 goog.require('shaka.ui.SeekBar');
 goog.require('shaka.ui.SkipAdButton');
 goog.require('shaka.ui.TextStylePreview');
+goog.require('shaka.ui.UpNext');
 goog.require('shaka.ui.Utils');
 goog.require('shaka.ui.VRManager');
 goog.require('shaka.ui.VRPad');
@@ -1713,6 +1714,12 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
 
     this.addControlsButtonPanel_();
 
+    if (this.config_.showUpNext) {
+      goog.asserts.assert(
+          this.controlsContainer_, 'Should have a controlsContainer_!');
+      this.elements_.push(new shaka.ui.UpNext(this.controlsContainer_, this));
+    }
+
     if (this.config_.customContextMenu) {
       this.addContextMenu_();
     }
@@ -3278,13 +3285,25 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
   }
 
   /**
+   * Saves the current video frame as an image.
+   * When <code>format</code> or <code>imageQuality</code> are not given, the
+   * <code>saveScreenshotFormat</code> and <code>saveScreenshotQuality</code>
+   * UI configurations are used.  The file name always comes from the
+   * <code>saveScreenshotName</code> UI configuration.
+   *
    * @param {string=} format
    * @param {number=} imageQuality
    * @export
    */
-  takeScreenshot(format = 'png', imageQuality = 1) {
+  takeScreenshot(format, imageQuality) {
     if (!this.canTakeScreenshot()) {
       return;
+    }
+    if (!format) {
+      format = this.config_.saveScreenshotFormat;
+    }
+    if (imageQuality == null) {
+      imageQuality = this.config_.saveScreenshotQuality;
     }
     const mimeType = `image/${format === 'jpg' ? 'jpeg' : format}`;
     const canvas = /** @type {!HTMLCanvasElement}*/ (
@@ -3303,8 +3322,7 @@ shaka.ui.Controls = class extends shaka.util.FakeEventTarget {
     const downloadLink = /** @type {!HTMLAnchorElement}*/ (
       document.createElement('a'));
     downloadLink.href = dataURL;
-    downloadLink.download =
-        'videoframe_' + video.currentTime.toFixed(3) + '.' + format;
+    downloadLink.download = this.config_.saveScreenshotName(video, format);
     downloadLink.click();
   }
 

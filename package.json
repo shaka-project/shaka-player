@@ -35,7 +35,7 @@
     "color-themes-for-google-code-prettify": "^2.0.4",
     "core-js": "^3.21.1",
     "cspell": "^8.17.1",
-    "cssnano": "^8.0.1",
+    "cssnano": "^10.1.1",
     "dialog-polyfill": "^0.5.6",
     "es6-promise-polyfill": "^1.2.0",
     "eslint": "^9.18.0",
@@ -56,8 +56,7 @@
     "karma-coverage": "^2.2.0",
     "karma-jasmine": "^4.0.1",
     "karma-jasmine-ajax": "^0.1.13",
-    "karma-local-wd-launcher": "^1.7.2",
-    "karma-opera-launcher": "^1.0.0",
+    "karma-local-wd-launcher": "^1.9.1",
     "karma-sourcemap-loader": "^0.3.8",
     "karma-spec-reporter": "^0.0.34",
     "karma-webdriver-launcher": "^1.0.8",
@@ -80,6 +79,7 @@
     "which": "^2.0.2"
   },
   "overrides": {
+    "lodash": "^4.18.0",
     "karma": {
       "ua-parser-js": "github:joeyparrish/ua-parser-js#preview"
     }

@@ -203,11 +203,17 @@ shaka.ui.PipButton.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.PipButton.factory_ = new shaka.ui.PipButton.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'picture_in_picture', new shaka.ui.PipButton.Factory());
+    'picture_in_picture', shaka.ui.PipButton.factory_);
 
 shaka.ui.Controls.registerElement(
-    'picture_in_picture', new shaka.ui.PipButton.Factory());
+    'picture_in_picture', shaka.ui.PipButton.factory_);
 
 shaka.ui.Controls.registerBigElement(
-    'picture_in_picture', new shaka.ui.PipButton.Factory());
+    'picture_in_picture', shaka.ui.PipButton.factory_);

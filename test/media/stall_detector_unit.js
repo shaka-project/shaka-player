@@ -19,6 +19,8 @@ describe('StallDetector', () => {
       this.presentationSeconds = 0;
       /** @type {number} */
       this.wallSeconds = 0;
+      /** @type {number} */
+      this.playbackRate = 1;
     }
 
     /** @override */
@@ -29,6 +31,9 @@ describe('StallDetector', () => {
 
     /** @override */
     getWallSeconds() { return this.wallSeconds; }
+
+    /** @override */
+    getPlaybackRate() { return this.playbackRate; }
 
     /** @override */
     release() {}
@@ -220,5 +225,137 @@ describe('StallDetector', () => {
       /* stallDurationSeconds= */ 1,
       /* retryNumber= */ 0,
     ]);
+  });
+
+  /**
+   * Stalls at |position| from wall time 0, and polls until all the attempts
+   * to break the stall have been made, at wall times 1, 2 and 3.
+   *
+   * @param {number} position
+   */
+  function exhaustAttempts(position) {
+    implementation.presentationSeconds = position;
+    implementation.wallSeconds = 0;
+    detector.poll();
+    for (const time of [1, 2, 3]) {
+      implementation.wallSeconds = time;
+      detector.poll();
+    }
+    expect(onStall).toHaveBeenCalledTimes(
+        1 + shaka.media.StallDetector.MAX_STALL_RETRIES);
+    onStall.calls.reset();
+  }
+
+  it('does not reset the retry limit for moves short of the stall', () => {
+    // Some platforms snap back to a key frame after a seek, and some go back
+    // and forth around the stall, without ever getting past it.
+    exhaustAttempts(8.1);
+
+    let time = 3;
+    for (const position of [8, 8.1, 8.002, 8.1, 8.05]) {
+      implementation.presentationSeconds = position;
+      for (let i = 0; i < 4; i++) {
+        time += 1;
+        implementation.wallSeconds = time;
+        detector.poll();
+      }
+    }
+    expect(onStall).not.toHaveBeenCalled();
+  });
+
+  it('keeps retrying while the playhead moves short of the stall', () => {
+    implementation.presentationSeconds = 8.1;
+    implementation.wallSeconds = 0;
+    detector.poll();
+
+    implementation.wallSeconds = 1;
+    detector.poll();
+    expect(onStall).toHaveBeenCalledOnceMoreWith([
+      /* stalledWith= */ 8.1,
+      /* stallDurationSeconds= */ 1,
+      /* retryNumber= */ 0,
+    ]);
+
+    // Snapping back restarts the stall timer, but it is the same stall.
+    implementation.presentationSeconds = 8;
+    implementation.wallSeconds = 1.5;
+    detector.poll();
+    implementation.wallSeconds = 2.5;
+    detector.poll();
+    expect(onStall).toHaveBeenCalledOnceMoreWith([
+      /* stalledWith= */ 8,
+      /* stallDurationSeconds= */ 1,
+      /* retryNumber= */ 1,
+    ]);
+  });
+
+  it('resets the retry limit when playback in reverse gets past the stall',
+      () => {
+        implementation.playbackRate = -1;
+        exhaustAttempts(5);
+
+        // Moving forward is short of the stall when playing in reverse.
+        implementation.presentationSeconds = 5.1;
+        implementation.wallSeconds = 4;
+        detector.poll();
+        implementation.wallSeconds = 5;
+        detector.poll();
+        expect(onStall).not.toHaveBeenCalled();
+
+        implementation.presentationSeconds = 4.9;
+        implementation.wallSeconds = 6;
+        detector.poll();
+        implementation.wallSeconds = 7;
+        detector.poll();
+        expect(onStall).toHaveBeenCalledOnceMoreWith([
+          /* stalledWith= */ 4.9,
+          /* stallDurationSeconds= */ 1,
+          /* retryNumber= */ 0,
+        ]);
+      });
+
+  it('resets the retry limit on a seek it did not cause', () => {
+    exhaustAttempts(8.1);
+
+    // A seek back by the user, which is short of the stall.
+    implementation.presentationSeconds = 2;
+    detector.onSeeking();
+    implementation.wallSeconds = 4;
+    detector.poll();
+    implementation.wallSeconds = 5;
+    detector.poll();
+    expect(onStall).toHaveBeenCalledOnceMoreWith([
+      /* stalledWith= */ 2,
+      /* stallDurationSeconds= */ 1,
+      /* retryNumber= */ 0,
+    ]);
+  });
+
+  it('does not reset the retry limit on a seek it caused', () => {
+    // Break each stall by seeking forward, like stallSkip does.
+    let seeked = false;
+    onStall.and.callFake(() => {
+      implementation.presentationSeconds += 0.1;
+      seeked = true;
+    });
+    implementation.presentationSeconds = 8.1;
+    implementation.wallSeconds = 0;
+    detector.poll();
+
+    let time = 0;
+    for (let i = 0; i < 10; i++) {
+      time += 1;
+      implementation.wallSeconds = time;
+      detector.poll();
+      if (seeked) {
+        // The seeking event comes after the seek, then the platform snaps
+        // back to the stall.
+        seeked = false;
+        detector.onSeeking();
+        implementation.presentationSeconds = 8.1;
+      }
+    }
+    expect(onStall).toHaveBeenCalledTimes(
+        1 + shaka.media.StallDetector.MAX_STALL_RETRIES);
   });
 });

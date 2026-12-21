@@ -468,6 +468,9 @@ describe('StreamingEngine', () => {
       // Device-specific config may change the tolerance (Apple sets it to
       // 0), but these tests expect the default.
       config.inaccurateManifestTolerance = 2;
+      // Device-specific config may set a gap padding (Tizen sets it to 2),
+      // which detaches SourceBuffers earlier while the element can't play.
+      config.gapPadding = 0;
     }
 
     if (defaultConfig.segmentPrefetchLimit == config.segmentPrefetchLimit) {
@@ -519,6 +522,250 @@ describe('StreamingEngine', () => {
 
   afterAll(() => {
     jasmine.clock().uninstall();
+  });
+
+  describe('variants without video', () => {
+    /** @type {!jasmine.Spy} */
+    let supportsSourceBufferRemovalSpy;
+    /** @type {shaka.extern.Variant} */
+    let audioOnlyVariant;
+
+    beforeEach(() => {
+      // Do not depend on the browser running the tests.
+      supportsSourceBufferRemovalSpy = spyOn(
+          shaka.device.DeviceFactory.getDevice(),
+          'supportsSourceBufferRemoval').and.returnValue(true);
+      setupVod();
+      audioOnlyVariant = {
+        audio: audioStream,
+        video: null,
+        id: 100,
+        language: 'und',
+        disabledUntilTime: 0,
+        primary: false,
+        bandwidth: 0,
+        allowedByApplication: true,
+        allowedByKeySystem: true,
+        decodingInfos: [],
+      };
+      manifest.variants.push(audioOnlyVariant);
+      mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+      createStreamingEngine();
+    });
+
+    /**
+     * @param {shaka.extern.Variant} initialVariant
+     * @return {!Promise}
+     */
+    async function start(initialVariant) {
+      streamingEngine.switchVariant(initialVariant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+      playing = true;
+    }
+
+    it('plays out the video, then detaches it', async () => {
+      await start(variant);
+
+      /** @type {?number} */
+      let videoBufferEnd = null;
+      /** @type {?number} */
+      let detachedAt = null;
+      mediaSourceEngine.removeSourceBuffer.and.callFake(() => {
+        detachedAt = presentationTimeInSeconds;
+        return Promise.resolve();
+      });
+      await runTest(() => {
+        if (presentationTimeInSeconds == 6 && videoBufferEnd == null) {
+          videoBufferEnd = Util.spyFunc(mediaSourceEngine.bufferEnd)(
+              ContentType.VIDEO);
+          streamingEngine.switchVariant(audioOnlyVariant);
+        }
+      });
+
+      goog.asserts.assert(videoBufferEnd != null, 'Must have switched');
+      expect(videoBufferEnd).toBeGreaterThan(6);
+      expect(detachedAt).toBe(videoBufferEnd);
+      expect(mediaSourceEngine.removeSourceBuffer)
+          .toHaveBeenCalledOnceWith(ContentType.VIDEO);
+      expect(mediaSourceEngine.segments[ContentType.AUDIO])
+          .toEqual([true, true, true, true]);
+      expect(mediaSourceEngine.segments[ContentType.VIDEO])
+          .toContain(false);
+      expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+      expect(mediaSourceEngine.reset).not.toHaveBeenCalled();
+    });
+
+    it('detaches the video within the gap padding if playback stops',
+        /** @suppress {accessControls} */ async () => {
+          // Like Tizen, which stalls before the end of a buffered range.  The
+          // video element of the tests never has enough data to play.
+          streamingEngine.config_.gapPadding = 2;
+          await start(variant);
+
+          /** @type {?number} */
+          let videoBufferEnd = null;
+          /** @type {?number} */
+          let detachedAt = null;
+          mediaSourceEngine.removeSourceBuffer.and.callFake(() => {
+            detachedAt = presentationTimeInSeconds;
+            return Promise.resolve();
+          });
+          await runTest(() => {
+            if (presentationTimeInSeconds == 6 && videoBufferEnd == null) {
+              videoBufferEnd = Util.spyFunc(mediaSourceEngine.bufferEnd)(
+                  ContentType.VIDEO);
+              streamingEngine.switchVariant(audioOnlyVariant);
+            }
+          });
+
+          goog.asserts.assert(videoBufferEnd != null, 'Must have switched');
+          expect(detachedAt).toBe(/** @type {number} */ (videoBufferEnd) - 2);
+          expect(mediaSourceEngine.removeSourceBuffer)
+              .toHaveBeenCalledOnceWith(ContentType.VIDEO);
+        });
+
+    it('detaches the video right away when clearing the buffer', async () => {
+      await start(variant);
+
+      /** @type {?number} */
+      let detachedAt = null;
+      mediaSourceEngine.removeSourceBuffer.and.callFake(() => {
+        detachedAt = presentationTimeInSeconds;
+        return Promise.resolve();
+      });
+      let switched = false;
+      await runTest(() => {
+        if (presentationTimeInSeconds == 6 && !switched) {
+          switched = true;
+          streamingEngine.switchVariant(
+              audioOnlyVariant, /* clearBuffer= */ true);
+        }
+      });
+
+      expect(detachedAt).toBe(6);
+      expect(mediaSourceEngine.reset).not.toHaveBeenCalled();
+    });
+
+    it('recreates the MediaSource without the video if it cannot remove it',
+        async () => {
+          supportsSourceBufferRemovalSpy.and.returnValue(false);
+          await start(variant);
+
+          let switched = false;
+          await runTest(() => {
+            if (presentationTimeInSeconds == 6 && !switched) {
+              switched = true;
+              streamingEngine.switchVariant(audioOnlyVariant);
+            }
+          });
+
+          expect(mediaSourceEngine.removeSourceBuffer).not.toHaveBeenCalled();
+          expect(mediaSourceEngine.reset).toHaveBeenCalledTimes(1);
+          const streamsByType = mediaSourceEngine.reset.calls.argsFor(0)[0];
+          expect(streamsByType.has(ContentType.AUDIO)).toBe(true);
+          expect(streamsByType.has(ContentType.VIDEO)).toBe(false);
+          expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+        });
+
+    it('keeps the video if it comes back before being detached',
+        async () => {
+          await start(variant);
+
+          let switched = false;
+          await runTest(() => {
+            if (presentationTimeInSeconds == 6 && !switched) {
+              switched = true;
+              streamingEngine.switchVariant(audioOnlyVariant);
+            } else if (presentationTimeInSeconds == 7) {
+              streamingEngine.switchVariant(variant);
+            }
+          });
+
+          expect(mediaSourceEngine.removeSourceBuffer).not.toHaveBeenCalled();
+          expect(mediaSourceEngine.reset).not.toHaveBeenCalled();
+          expect(mediaSourceEngine.segments[ContentType.VIDEO])
+              .toEqual([true, true, true, true]);
+          expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+        });
+
+    it('resets the MediaSource to bring the video back', async () => {
+      await start(variant);
+
+      /** @type {?number} */
+      let detachedAt = null;
+      mediaSourceEngine.removeSourceBuffer.and.callFake(() => {
+        detachedAt = presentationTimeInSeconds;
+        return Promise.resolve();
+      });
+      let switched = false;
+      let switchedBack = false;
+      await runTest(() => {
+        if (presentationTimeInSeconds == 6 && !switched) {
+          switched = true;
+          streamingEngine.switchVariant(audioOnlyVariant);
+        } else if (detachedAt != null && !switchedBack &&
+            presentationTimeInSeconds == detachedAt + 2) {
+          switchedBack = true;
+          mediaSourceEngine.segments[ContentType.VIDEO] =
+              [false, false, false, false];
+          streamingEngine.switchVariant(variant);
+          expect(mediaSourceEngine.reset).toHaveBeenCalledTimes(1);
+        }
+      });
+
+      expect(switchedBack).toBe(true);
+      const streamsByType = mediaSourceEngine.reset.calls.argsFor(0)[0];
+      expect(streamsByType.get(ContentType.AUDIO)).toBe(audioStream);
+      expect(streamsByType.get(ContentType.VIDEO)).toBe(videoStream);
+      // The video is buffered again from the playhead.
+      expect(mediaSourceEngine.segments[ContentType.VIDEO])
+          .toEqual([false, false, true, true]);
+      expect(mediaSourceEngine.removeSourceBuffer).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds the video when starting audio-only', async () => {
+      await start(audioOnlyVariant);
+      expect(mediaSourceEngine.init).toHaveBeenCalledTimes(1);
+      const initStreams = mediaSourceEngine.init.calls.argsFor(0)[0];
+      expect(initStreams.has(ContentType.VIDEO)).toBe(false);
+
+      let switched = false;
+      await runTest(() => {
+        if (presentationTimeInSeconds == 6 && !switched) {
+          switched = true;
+          streamingEngine.switchVariant(variant);
+        }
+      });
+
+      expect(mediaSourceEngine.reset).toHaveBeenCalledTimes(1);
+      const streamsByType = mediaSourceEngine.reset.calls.argsFor(0)[0];
+      expect(streamsByType.get(ContentType.VIDEO)).toBe(videoStream);
+      expect(mediaSourceEngine.segments[ContentType.VIDEO])
+          .toEqual([true, true, true, true]);
+      expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+    });
+
+    it('does not bring the video back on a seek', async () => {
+      await start(variant);
+
+      let switched = false;
+      let seeked = false;
+      await runTest(() => {
+        if (presentationTimeInSeconds == 6 && !switched) {
+          switched = true;
+          streamingEngine.switchVariant(audioOnlyVariant);
+        } else if (presentationTimeInSeconds == 30 && !seeked) {
+          seeked = true;
+          presentationTimeInSeconds = 5;
+          streamingEngine.seeked();
+        }
+      });
+
+      expect(seeked).toBe(true);
+      expect(mediaSourceEngine.reset).not.toHaveBeenCalled();
+      expect(mediaSourceEngine.removeSourceBuffer).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('stream ending before the other one', () => {
@@ -2034,6 +2281,84 @@ describe('StreamingEngine', () => {
       expect(initialVariantSegmentIndex.references.length).toBe(0);
     });
 
+    it('runs one update when switching back during segment index creation',
+        async () => {
+          setupVod();
+          mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+          createStreamingEngine();
+
+          await videoStream.createSegmentIndex();
+          const segmentIndex = videoStream.segmentIndex;
+          videoStream.segmentIndex = null;
+          const indexReady = Promise.withResolvers();
+          const createSegmentIndexSpy =
+              Util.funcSpy(videoStream.createSegmentIndex);
+          createSegmentIndexSpy.and.callFake(async () => {
+            await indexReady.promise;
+            videoStream.segmentIndex = segmentIndex;
+          });
+
+          streamingEngine.switchVariant(variant);
+          streamingEngine.switchTextStream(textStream);
+          await streamingEngine.start();
+          playing = true;
+          await Util.fakeEventLoop(1);
+
+          streamingEngine.switchVariant(alternateVariant);
+          streamingEngine.switchVariant(variant);
+          await Util.fakeEventLoop(1);
+          indexReady.resolve();
+          await runTest();
+
+          const appendedVideo = mediaSourceEngine.appendBuffer.calls.allArgs()
+              .filter(([type, , reference]) => type == 'video' && reference)
+              .map(([, , reference]) => reference.startTime);
+          expect(appendedVideo.length).toBeGreaterThan(0);
+          expect(new Set(appendedVideo).size).toBe(appendedVideo.length);
+        });
+
+    it('keeps streaming when an update fires during a buffer clear',
+        async () => {
+          setupVod();
+          mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+          createStreamingEngine();
+
+          await videoStream.createSegmentIndex();
+          const segmentIndex = videoStream.segmentIndex;
+          videoStream.segmentIndex = null;
+          const indexReady = Promise.withResolvers();
+          const createSegmentIndexSpy =
+              Util.funcSpy(videoStream.createSegmentIndex);
+          createSegmentIndexSpy.and.callFake(async () => {
+            await indexReady.promise;
+            videoStream.segmentIndex = segmentIndex;
+          });
+
+          streamingEngine.switchVariant(variant);
+          streamingEngine.switchTextStream(textStream);
+          await streamingEngine.start();
+          playing = true;
+          await Util.fakeEventLoop(1);
+
+          const clearDone = Promise.withResolvers();
+          const clear = mediaSourceEngine.clear;
+          mediaSourceEngine.clear = jasmine.createSpy('clear')
+              .and.callFake(async (type) => {
+                await clearDone.promise;
+                return Util.invokeSpy(clear, type);
+              });
+
+          streamingEngine.switchVariant(
+              alternateVariant, /* clearBuffer= */ true, /* safeMargin= */ 0);
+          streamingEngine.switchVariant(variant);
+          await Util.fakeEventLoop(1);
+          clearDone.resolve();
+          indexReady.resolve();
+          await runTest();
+
+          expect(mediaSourceEngine.endOfStream).toHaveBeenCalled();
+        });
+
     it('defers old stream cleanup on fast switch during update', async () => {
       setupVod();
 
@@ -2939,6 +3264,79 @@ describe('StreamingEngine', () => {
       expect(onError).toHaveBeenCalled();
     });
 
+    it('retries a stream whose segment index failed', async () => {
+      const expectedError = new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.HTTP_ERROR);
+
+      const createSegmentIndexSpy = Util.funcSpy(
+          alternateVideoStream.createSegmentIndex);
+      createSegmentIndexSpy.and.callFake(() => Promise.reject(expectedError));
+
+      onError.and.callFake((error) => {
+        expect(error).toBe(expectedError);
+        createSegmentIndexSpy.and.callFake(async () => {
+          await videoStream.createSegmentIndex();
+          alternateVideoStream.segmentIndex = videoStream.segmentIndex;
+        });
+        expect(streamingEngine.retry(0.1)).toBe(true);
+      });
+
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+      playing = true;
+
+      streamingEngine.switchVariant(
+          alternateVariant, /* clear_buffer= */ true, /* safe_margin= */ 0);
+
+      await runTest();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(createSegmentIndexSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a segment index failure after switching away', async () => {
+      await videoStream.createSegmentIndex();
+      const segmentIndex = videoStream.segmentIndex;
+      videoStream.segmentIndex = null;
+      const indexFailed = Promise.withResolvers();
+      Util.funcSpy(videoStream.createSegmentIndex)
+          .and.callFake(() => indexFailed.promise);
+      Util.funcSpy(alternateVideoStream.createSegmentIndex)
+          .and.callFake(() => {
+            alternateVideoStream.segmentIndex = segmentIndex;
+            return Promise.resolve();
+          });
+
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+      playing = true;
+      await Util.fakeEventLoop(1);
+
+      const clearDone = Promise.withResolvers();
+      const clear = mediaSourceEngine.clear;
+      mediaSourceEngine.clear = jasmine.createSpy('clear')
+          .and.callFake(async (type) => {
+            await clearDone.promise;
+            return Util.invokeSpy(clear, type);
+          });
+
+      streamingEngine.switchVariant(
+          alternateVariant, /* clearBuffer= */ true, /* safeMargin= */ 0);
+      indexFailed.reject(new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.HTTP_ERROR));
+      await Util.fakeEventLoop(1);
+      clearDone.resolve();
+      await runTest();
+
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('from failed init segment append during startup', async () => {
       const expectedError = new shaka.util.Error(
           shaka.util.Error.Severity.CRITICAL,
@@ -3005,6 +3403,29 @@ describe('StreamingEngine', () => {
       playing = true;
       await runTest();
       expect(onError).toHaveBeenCalled();
+    });
+
+    // https://github.com/shaka-project/shaka-player/issues/11140
+    it('does not allow a recovery after the restore seek', async () => {
+      streamingEngine.switchVariant(variant);
+      streamingEngine.switchTextStream(textStream);
+      await streamingEngine.start();
+
+      expect(await streamingEngine.resetMediaSource(/* force= */ true))
+          .toBe(true);
+
+      // The new MediaSource is empty, so the restore seek is unbuffered.
+      mediaSourceEngine.isBuffered.and.returnValue(false);
+      presentationTimeInSeconds = 10;
+      streamingEngine.seeked();
+
+      expect(await streamingEngine.resetMediaSource()).toBe(false);
+
+      // A seek from the user into an unbuffered range still allows one.
+      presentationTimeInSeconds = 20;
+      streamingEngine.seeked();
+
+      expect(await streamingEngine.resetMediaSource()).toBe(true);
     });
 
     describe('when an append fails', () => {

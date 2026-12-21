@@ -72,6 +72,21 @@ describe('Mp4Generator', () => {
     return data.subarray(at + 4, at - 4 + size);
   };
 
+  describe('track IDs', () => {
+    it('writes track ID 1 for video and 2 for audio', () => {
+      // 11 stands for any stream ID: each variant has its own.
+      const video = makeInit(makeInfo(
+          {id: 11, codecs: 'avc1.42e01e'}, ContentType.VIDEO));
+      const audio = makeInit(makeInfo(
+          {id: 11, codecs: 'mp4a.40.2'}, ContentType.AUDIO));
+      // track_ID follows the version, the flags and two 64-bit times.
+      expect(Array.from(readBox(video, 'tkhd').subarray(20, 24)))
+          .toEqual([0, 0, 0, 1]);
+      expect(Array.from(readBox(audio, 'tkhd').subarray(20, 24)))
+          .toEqual([0, 0, 0, 2]);
+    });
+  });
+
   describe('VP9', () => {
     it('writes a vp09 sample entry with the vpcC box', () => {
       const config = shaka.codec.VP9.buildVpcC('vp09.02.40.10.01');

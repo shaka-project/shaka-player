@@ -38,7 +38,7 @@ shaka.ui.SaveVideoFrameButton = class extends shaka.ui.Element {
 
     /** @private {!HTMLButtonElement} */
     this.button_ = shaka.util.Dom.createButton();
-    this.button_.classList.add('shaka-save.video-frame-button');
+    this.button_.classList.add('shaka-save-video-frame-button');
     this.button_.classList.add('shaka-tooltip');
 
     /** @private {!shaka.ui.Icon} */
@@ -136,8 +136,15 @@ shaka.ui.SaveVideoFrameButton.Factory = class {
 };
 
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.SaveVideoFrameButton.factory_ =
+  new shaka.ui.SaveVideoFrameButton.Factory();
+
 shaka.ui.Controls.registerElement(
-    'save_video_frame', new shaka.ui.SaveVideoFrameButton.Factory());
+    'save_video_frame', shaka.ui.SaveVideoFrameButton.factory_);
 
 shaka.ui.OverflowMenu.registerElement(
-    'save_video_frame', new shaka.ui.SaveVideoFrameButton.Factory());
+    'save_video_frame', shaka.ui.SaveVideoFrameButton.factory_);

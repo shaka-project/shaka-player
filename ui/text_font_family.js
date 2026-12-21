@@ -140,8 +140,14 @@ shaka.ui.TextFontFamily.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextFontFamily.factory_ = new shaka.ui.TextFontFamily.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-font-family', new shaka.ui.TextFontFamily.Factory());
+    'captions-font-family', shaka.ui.TextFontFamily.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-font-family', new shaka.ui.TextFontFamily.Factory());
+    'captions-font-family', shaka.ui.TextFontFamily.factory_);

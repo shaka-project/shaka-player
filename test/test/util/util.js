@@ -380,9 +380,10 @@ shaka.test.Util = class {
    * @param {!string} mimetype
    * @param {?number=} width
    * @param {?number=} height
+   * @param {?number=} framerate
    * @return {!Promise<boolean>}
    */
-  static async isTypeSupported(mimetype, width, height) {
+  static async isTypeSupported(mimetype, width, height, framerate) {
     const MimeUtils = shaka.util.MimeUtils;
     const ContentType = shaka.util.ManifestParserUtils.ContentType;
 
@@ -426,7 +427,7 @@ shaka.test.Util = class {
         height: height || 64,
 
         bitrate: 1,
-        framerate: 1,
+        framerate: framerate || 1,
       };
     }
     const result =

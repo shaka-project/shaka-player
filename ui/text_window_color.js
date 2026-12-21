@@ -52,8 +52,14 @@ shaka.ui.TextWindowColor.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextWindowColor.factory_ = new shaka.ui.TextWindowColor.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-window-color', new shaka.ui.TextWindowColor.Factory());
+    'captions-window-color', shaka.ui.TextWindowColor.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-window-color', new shaka.ui.TextWindowColor.Factory());
+    'captions-window-color', shaka.ui.TextWindowColor.factory_);

@@ -51,8 +51,14 @@ shaka.ui.TextFontColor.Factory = class {
   }
 };
 
+/**
+ * @private
+ * @const
+ */
+shaka.ui.TextFontColor.factory_ = new shaka.ui.TextFontColor.Factory();
+
 shaka.ui.OverflowMenu.registerElement(
-    'captions-font-color', new shaka.ui.TextFontColor.Factory());
+    'captions-font-color', shaka.ui.TextFontColor.factory_);
 
 shaka.ui.Controls.registerElement(
-    'captions-font-color', new shaka.ui.TextFontColor.Factory());
+    'captions-font-color', shaka.ui.TextFontColor.factory_);

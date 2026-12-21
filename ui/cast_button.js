@@ -170,8 +170,12 @@ shaka.ui.CastButton.Factory = class {
   }
 };
 
-shaka.ui.OverflowMenu.registerElement(
-    'cast', new shaka.ui.CastButton.Factory());
+/**
+ * @private
+ * @const
+ */
+shaka.ui.CastButton.factory_ = new shaka.ui.CastButton.Factory();
 
-shaka.ui.Controls.registerElement(
-    'cast', new shaka.ui.CastButton.Factory());
+shaka.ui.OverflowMenu.registerElement('cast', shaka.ui.CastButton.factory_);
+
+shaka.ui.Controls.registerElement('cast', shaka.ui.CastButton.factory_);

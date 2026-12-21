@@ -41,7 +41,7 @@ describe('SVTA interstitial playback', () => {
         shaka.test.Util.spyFunc(onEvent), undefined,
         (...args) => tracker.create(...args));
     const config = shaka.util.PlayerConfiguration.createDefault().ads;
-    config.supportsMultipleMediaElements = false;
+    config.maxConcurrentMediaElements = 1;
     config.allowStartInMiddleOfInterstitial = false;
     config.interstitialCooldown = 60;
     manager.configure(config);
@@ -98,7 +98,7 @@ describe('SVTA interstitial playback', () => {
     // The event carries the interstitial that describes the ad, with its
     // signaling.
     expect(started.interstitial).toEqual(
-        shaka.ads.Utils.toCustomInterstitial(ads[0]));
+        shaka.ads.PublicInterstitial.fromInternal(ads[0]));
     expect(started.interstitial.adCreativeSignaling).toBeTruthy();
     expect(started.ad.getDuration()).toBe(10);
     expect(started.ad.getRemainingTime()).toBe(5);
