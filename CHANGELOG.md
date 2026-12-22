@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.3.10](https://github.com/shaka-project/shaka-player/compare/v5.3.9...v5.3.10) (2026-12-22)
+
+
+### Bug Fixes
+
+* **Ads:** Don't request the HLS asset list again after a break shortened by X-PLAYOUT-LIMIT ([#11196](https://github.com/shaka-project/shaka-player/issues/11196)) ([bf11190](https://github.com/shaka-project/shaka-player/commit/bf11190a9211d9689e7e81b56a1a3dd50efd5866))
+* **DRM:** Ignore server certificate responses after destruction ([#11201](https://github.com/shaka-project/shaka-player/issues/11201)) ([856926b](https://github.com/shaka-project/shaka-player/commit/856926b56fcc95fe599ccc24fb5ee8c1721c0ee9))
+* **DRM:** Prevent handled license errors from failing preloads ([#11179](https://github.com/shaka-project/shaka-player/issues/11179)) ([254beee](https://github.com/shaka-project/shaka-player/commit/254beee421749a5e5281ecd7b223f5beebd1c120))
+* **HLS:** Fix memory leak on live playlist updates ([#11218](https://github.com/shaka-project/shaka-player/issues/11218)) ([5d0d82f](https://github.com/shaka-project/shaka-player/commit/5d0d82facfad0f1d93959e223ad214329bbd3fbe))
+* **HLS:** Keep the live edge moving with a PDT discontinuity in the window ([#11217](https://github.com/shaka-project/shaka-player/issues/11217)) ([14818df](https://github.com/shaka-project/shaka-player/commit/14818df2922931744e7adea41983c5f83f32876a)), closes [#11214](https://github.com/shaka-project/shaka-player/issues/11214)
+* **Player:** Prevent repeated cleanup when destroying a preload ([#11221](https://github.com/shaka-project/shaka-player/issues/11221)) ([85be340](https://github.com/shaka-project/shaka-player/commit/85be3403c6af28bd2d313ade9a01ec3ee3277cd8)), closes [#11220](https://github.com/shaka-project/shaka-player/issues/11220)
+* **Player:** Reject interrupted loads and preloads during hardware resolution detection ([#11225](https://github.com/shaka-project/shaka-player/issues/11225)) ([56fa2a4](https://github.com/shaka-project/shaka-player/commit/56fa2a4664b6dcbf062e17f4eece69f27fe7f6a8))
+* **Player:** Reject pending loads when the player is destroyed ([#11203](https://github.com/shaka-project/shaka-player/issues/11203)) ([f42745a](https://github.com/shaka-project/shaka-player/commit/f42745a305c2aeb65db329ed5c93d6cd4f68ce00)), closes [#11206](https://github.com/shaka-project/shaka-player/issues/11206)
+* **Player:** Wait for ongoing cleanup of tracked preloads ([#11223](https://github.com/shaka-project/shaka-player/issues/11223)) ([2cfd248](https://github.com/shaka-project/shaka-player/commit/2cfd248f3b4939e3adfb2772f4ed896233caed02)), closes [#11222](https://github.com/shaka-project/shaka-player/issues/11222)
+* **Preload:** Reject pending waits when a preload is destroyed ([#11202](https://github.com/shaka-project/shaka-player/issues/11202)) ([fb4659e](https://github.com/shaka-project/shaka-player/commit/fb4659e034c6a92c91bf20e0687ec566fd8e4466))
+* **Streaming:** Fix stall when seeking back to a Period with different codecs ([#11227](https://github.com/shaka-project/shaka-player/issues/11227)) ([8efb5f0](https://github.com/shaka-project/shaka-player/commit/8efb5f0dd3ead56c25536761a9080b58e54e55d5)), closes [#11219](https://github.com/shaka-project/shaka-player/issues/11219)
+
 ## [5.3.9](https://github.com/shaka-project/shaka-player/compare/v5.3.8...v5.3.9) (2026-12-18)
 
 
