@@ -15,10 +15,32 @@ Candidate features for future release cycles:
 v6.0
  - Conversion to Typescript (Smaller, more modular binary)
 
-v5.4 - 2027 Q1
+v5.5 - 2027 Q1
  - TBD
 
 =====
+
+v5.4 - 2026 Q4
+ - DRM: Widevine entitlement license support (key rotation without new
+   license requests)
+   https://github.com/shaka-project/shaka-player/pull/11118
+ - Ads: SVTA-2053 ad creative signaling (layouts, concurrent slots, custom ad
+   breaks), ad breaks in events and DASH alternative MPD improvements
+ - UI: VR improvements, including stereoscopic content, Spatial Media metadata
+   and look-around controls (pad, keyboard and pointer)
+ - Offline: Play content while it is being downloaded, and pause/resume downloads
+   https://github.com/shaka-project/shaka-player/issues/6244
+   https://github.com/shaka-project/shaka-player/issues/1301
+ - TTML: Improved IMSC conformance (ruby, regions, animations, unicodeBidi)
+   https://github.com/shaka-project/shaka-player/issues/10700
+ - TS: In-band SCTE-35 support
+ - Support audio-only and video-only variants mixed with audio-video ones
+ - UI: Pointer Events, forced colors mode, hold to speed up playback and
+   queue next-item countdown
+   https://github.com/shaka-project/shaka-player/issues/3146
+   https://github.com/shaka-project/shaka-player/issues/11081
+ - MSF: MoQT draft-23, MSF-02 catalogs, MSFTS-02 and LOCMAF draft-02
+   (experimental build)
 
 v5.3 - 2026 Q4
  - Next-generation audio: IAMF support in CMAF/MP4 and DASH Preselections

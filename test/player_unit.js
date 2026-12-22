@@ -2321,6 +2321,33 @@ describe('Player', () => {
   }
 
   describe('preload', () => {
+    it('interrupts preload during MIME type detection', async () => {
+      const response = networkingEngine.delayNextRequest();
+      networkingEngine.setHeaders(fakeManifestUri, {
+        'content-type': fakeMimeType,
+      });
+      const preload = player.preload(fakeManifestUri);
+      expect(networkingEngine.request).toHaveBeenCalledWith(
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          jasmine.objectContaining({method: 'HEAD'}));
+
+      const interrupted = expectAsync(preload).toBeRejectedWith(
+          jasmine.objectContaining({
+            code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+          }));
+      await player.destroy();
+      response.resolve();
+      await interrupted;
+    });
+
+    it('rejects preload after player destruction', async () => {
+      await player.destroy();
+      await expectAsync(player.preload(fakeManifestUri, 0, fakeMimeType))
+          .toBeRejectedWith(jasmine.objectContaining({
+            code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+          }));
+    });
+
     for (const [method, destroy] of Object.entries({
       destroyAllPreloads: () => player.destroyAllPreloads(),
       destroy: () => player.destroy(),
