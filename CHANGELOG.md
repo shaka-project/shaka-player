@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.2.23](https://github.com/shaka-project/shaka-player/compare/v5.2.22...v5.2.23) (2026-12-22)
+
+
+### Bug Fixes
+
+* **DRM:** Ignore server certificate responses after destruction ([#11201](https://github.com/shaka-project/shaka-player/issues/11201)) ([fb5bdae](https://github.com/shaka-project/shaka-player/commit/fb5bdaeb11bd01abd409246d0ef7bd97802fd1d1))
+* **DRM:** Prevent handled license errors from failing preloads ([#11179](https://github.com/shaka-project/shaka-player/issues/11179)) ([9dc2d45](https://github.com/shaka-project/shaka-player/commit/9dc2d45373dc9da3d4e09b7c0fa25634826c44dd))
+* **HLS:** Keep the live edge moving with a PDT discontinuity in the window ([#11217](https://github.com/shaka-project/shaka-player/issues/11217)) ([2d49685](https://github.com/shaka-project/shaka-player/commit/2d49685baa63ef4bb6e704c7bd15d55da32e82e3)), closes [#11214](https://github.com/shaka-project/shaka-player/issues/11214)
+* **Player:** Reject interrupted loads and preloads during hardware resolution detection ([#11225](https://github.com/shaka-project/shaka-player/issues/11225)) ([40809d5](https://github.com/shaka-project/shaka-player/commit/40809d5a39459aa65806dc9feeda4e43d3ce9b12))
+* **Player:** Reject pending loads when the player is destroyed ([#11203](https://github.com/shaka-project/shaka-player/issues/11203)) ([f480587](https://github.com/shaka-project/shaka-player/commit/f4805879e5771196b031e2d17d3fd447b8e60d1f)), closes [#11206](https://github.com/shaka-project/shaka-player/issues/11206)
+* **Preload:** Reject pending waits when a preload is destroyed ([#11202](https://github.com/shaka-project/shaka-player/issues/11202)) ([713c560](https://github.com/shaka-project/shaka-player/commit/713c560b611b150c52eddab77b9747bc43953c65))
+* **Streaming:** Fix stall when seeking back to a Period with different codecs ([#11227](https://github.com/shaka-project/shaka-player/issues/11227)) ([63dffad](https://github.com/shaka-project/shaka-player/commit/63dffad0edb37c3769c16865373605e626560846)), closes [#11219](https://github.com/shaka-project/shaka-player/issues/11219)
+
 ## [5.2.22](https://github.com/shaka-project/shaka-player/compare/v5.2.21...v5.2.22) (2026-12-18)
 
 
