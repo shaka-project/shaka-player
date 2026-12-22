@@ -1811,14 +1811,82 @@ describe('VttTextParser', () => {
         });
   });
 
-  it('keeps a less-than sign before a digit', () => {
+  it('matches voice styles by the full name', () => {
     verifyHelper(
         [
-          {startTime: 20, endTime: 40, payload: 'I <3 you'},
+          {
+            startTime: 20,
+            endTime: 30,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 30, payload: 'Full name', color: 'cyan'},
+            ],
+          },
+          {
+            startTime: 30,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 30, endTime: 40, payload: 'Closed', color: 'cyan'},
+            ],
+          },
+          {
+            startTime: 40,
+            endTime: 50,
+            payload: '',
+            nestedCues: [
+              {startTime: 40, endTime: 50, payload: 'Hyphen', color: 'lime'},
+            ],
+          },
+          {
+            startTime: 50,
+            endTime: 60,
+            payload: '',
+            nestedCues: [
+              {startTime: 50, endTime: 60, payload: 'Other name', color: ''},
+            ],
+          },
         ],
         'WEBVTT\n\n' +
-        '00:00:20.000 --> 00:00:40.000\n' +
-        'I <3 you',
+        'STYLE\n' +
+        '::cue(v[voice="Roger Bingham"]) { color: cyan; }\n' +
+        '::cue(v[voice="Roger"]) { color: red; }\n' +
+        '::cue(v[voice="Luc"]) { color: red; }\n' +
+        '::cue(v[voice="Jean-Luc"]) { color: lime; }\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<v Roger Bingham>Full name\n\n' +
+        '00:00:30.000 --> 00:00:40.000\n' +
+        '<v.loud  Roger  Bingham >Closed</v>\n\n' +
+        '00:00:40.000 --> 00:00:50.000\n' +
+        '<v Jean-Luc>Hyphen\n\n' +
+        '00:00:50.000 --> 00:01:00.000\n' +
+        '<v Roger Smith>Other name',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('keeps less-than signs that do not start a tag', () => {
+    verifyHelper(
+        [
+          {startTime: 10, endTime: 20, payload: 'I <3 you'},
+          {startTime: 20, endTime: 30, payload: 'I <- you'},
+          {startTime: 30, endTime: 40, payload: 'a <= b and c'},
+          {startTime: 40, endTime: 50, payload: '<$5 deal'},
+        ],
+        'WEBVTT\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        'I <3 you\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        'I <- you\n\n' +
+        '00:00:30.000 --> 00:00:40.000\n' +
+        'a <= b and c\n\n' +
+        '00:00:40.000 --> 00:00:50.000\n' +
+        '<$5 deal',
         {
           periodStart: 0,
           segmentStart: 0,
