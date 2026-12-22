@@ -5337,6 +5337,87 @@ describe('UI', () => {
       expect(container.style.background).toContain('gray');
     });
 
+    // Regression tests for
+    // https://github.com/shaka-project/shaka-player/issues/11167
+    describe('media session actions', () => {
+      /** @type {!shaka.ui.Controls} */
+      let controls;
+      /** @type {boolean} */
+      let paused;
+      /** @type {!jasmine.Spy} */
+      let playSpy;
+      /** @type {!jasmine.Spy} */
+      let pauseSpy;
+
+      beforeEach(async () => {
+        const ui = await UiUtils.createUIThroughAPI(videoContainer, video);
+        controls = /** @type {!shaka.ui.Controls} */ (ui.getControls());
+        Object.defineProperty(video, 'duration',
+            {value: 100, configurable: true});
+        Object.defineProperty(video, 'paused',
+            {get: () => paused, configurable: true});
+        playSpy = spyOn(video, 'play').and.returnValue(Promise.resolve());
+        pauseSpy = spyOn(video, 'pause');
+      });
+
+      /** @param {string} action */
+      function sendAction(action) {
+        controls.getMediaSession().commonActionHandler(
+            /** @type {!MediaSessionActionDetails} */ ({action}));
+      }
+
+      it('pause does not play a paused video', () => {
+        paused = true;
+        sendAction('pause');
+        expect(playSpy).not.toHaveBeenCalled();
+        expect(pauseSpy).not.toHaveBeenCalled();
+      });
+
+      it('play does not pause a playing video', () => {
+        paused = false;
+        sendAction('play');
+        expect(playSpy).not.toHaveBeenCalled();
+        expect(pauseSpy).not.toHaveBeenCalled();
+      });
+
+      it('pause pauses a playing video', () => {
+        paused = false;
+        sendAction('pause');
+        expect(pauseSpy).toHaveBeenCalledTimes(1);
+        expect(playSpy).not.toHaveBeenCalled();
+      });
+
+      it('play plays a paused video', () => {
+        paused = true;
+        sendAction('play');
+        expect(playSpy).toHaveBeenCalledTimes(1);
+        expect(pauseSpy).not.toHaveBeenCalled();
+      });
+
+      it('use the state of a linear ad', () => {
+        // The content is paused while a linear ad plays.
+        paused = true;
+        let adPaused = false;
+        const ad = jasmine.createSpyObj('ad',
+            ['isLinear', 'isPaused', 'play', 'pause']);
+        ad.isLinear.and.returnValue(true);
+        ad.isPaused.and.callFake(() => adPaused);
+        spyOn(controls, 'getAd').and.returnValue(ad);
+        const playPauseSpy = spyOn(controls, 'playPausePresentation');
+
+        sendAction('play');
+        expect(playPauseSpy).not.toHaveBeenCalled();
+        sendAction('pause');
+        expect(playPauseSpy).toHaveBeenCalledTimes(1);
+
+        adPaused = true;
+        sendAction('pause');
+        expect(playPauseSpy).toHaveBeenCalledTimes(1);
+        sendAction('play');
+        expect(playPauseSpy).toHaveBeenCalledTimes(2);
+      });
+    });
+
     describe('clicks on VR content', () => {
       /** @type {shaka.ui.Controls} */
       let controls;
