@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.16.61](https://github.com/shaka-project/shaka-player/compare/v4.16.60...v4.16.61) (2026-12-22)
+
+
+### Bug Fixes
+
+* **DRM:** Ignore server certificate responses after destruction ([#11201](https://github.com/shaka-project/shaka-player/issues/11201)) ([49a25b8](https://github.com/shaka-project/shaka-player/commit/49a25b8c6655f5c9402d57acc2984a989c20151f))
+* **Player:** Reject interrupted loads and preloads during hardware resolution detection ([#11225](https://github.com/shaka-project/shaka-player/issues/11225)) ([f18f076](https://github.com/shaka-project/shaka-player/commit/f18f07667f060d199a192f0b110956c2c9cc5b22))
+* **Player:** Reject pending loads when the player is destroyed ([#11203](https://github.com/shaka-project/shaka-player/issues/11203)) ([893c3c6](https://github.com/shaka-project/shaka-player/commit/893c3c66b21e5767cf9a6875d12c782bb2296472)), closes [#11206](https://github.com/shaka-project/shaka-player/issues/11206)
+* **Streaming:** Fix stall when seeking back to a Period with different codecs ([#11227](https://github.com/shaka-project/shaka-player/issues/11227)) ([0897cd2](https://github.com/shaka-project/shaka-player/commit/0897cd2ef6f11efa42c24fb67a6d5da4306a7b85)), closes [#11219](https://github.com/shaka-project/shaka-player/issues/11219)
+
 ## [4.16.60](https://github.com/shaka-project/shaka-player/compare/v4.16.59...v4.16.60) (2026-12-18)
 
 
