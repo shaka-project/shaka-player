@@ -1,0 +1,42 @@
+{
+  "ASSETS": [
+    {
+      "DURATION": 6,
+      "X-AD-CREATIVE-SIGNALING": {
+        "version": 2,
+        "type": "slot",
+        "payload": [
+          {
+            "start": 0,
+            "duration": 6,
+            "identifiers": [
+              {
+                "scheme": "test",
+                "value": "double-box"
+              }
+            ],
+            "layoutOptions": [
+              {
+                "type": "squeezebackDoubleBox",
+                "layout": {
+                  "primaryContent": {
+                    "zDepth": 0,
+                    "viewport": "25 50 25 0"
+                  },
+                  "assets": [
+                    {
+                      "type": "application/vnd.apple.mpegurl",
+                      "uri": "ad.m3u8",
+                      "viewport": "25 0 25 50",
+                      "zDepth": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

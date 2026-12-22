@@ -324,12 +324,130 @@ describe('SvtaInterstitialParser', () => {
           }));
     });
 
-    it('keeps linear slots of a concurrent pod embedded', () => {
-      const ads = Parser.parseRegion(region(concurrentEnvelope(
-          [concurrentSlot(), slot(12, 10)]))).interstitials;
+    it('presents the linear slots of a concurrent pod through their media',
+        () => {
+          const linear = Object.assign(slot(12, 10), {
+            media: [{type: 'video/mp4', uri: 'linear.mp4'}],
+          });
+          const ads = Parser.parseRegion(region(concurrentEnvelope(
+              [concurrentSlot(), linear, slot(22, 5)]))).interstitials;
+          // The slot without media has nothing to present, and is skipped.
+          expect(ads.length).toBe(2);
+          expect(ads[1]).toEqual(jasmine.objectContaining({
+            startTime: 112,
+            endTime: 122,
+            playoutLimit: 10,
+            resumeOffset: 10,
+            timelineRange: false,
+          }));
+          expect(ads[1].playbackMode).toBeUndefined();
+          expect(ads[1].layouts.length).toBe(1);
+          expect(ads[1].layouts[0].linear).toBe(true);
+          expect(ads[1].layouts[0].assets[0].uri).toBe('linear.mp4');
+        });
+
+    it('keeps linear slots embedded without the concurrent feature', () => {
+      const data = concurrentEnvelope([concurrentSlot(), slot(12, 10)]);
+      delete data.features;
+      const ads = Parser.parseRegion(region(data)).interstitials;
       expect(ads.map((ad) => ad.playbackMode)).toEqual(
           [undefined, 'embedded']);
     });
+
+    it('presents a pod with the PRE cue from where playback starts', () => {
+      const data = Object.assign(concurrentEnvelope(
+          [concurrentSlot(), concurrentSlot({start: 12})]), {cue: ['PRE']});
+      data['payload'][0].duration = 24;
+      const ads = Parser.parseRegion(region(data)).interstitials;
+      expect(ads.length).toBe(2);
+      for (const ad of ads) {
+        expect(ad).toEqual(jasmine.objectContaining({
+          pre: true,
+          post: false,
+          startTime: 0,
+          endTime: null,
+          playoutLimit: 12,
+        }));
+      }
+    });
+
+    it('presents only the linear defaults of a pod with the POST cue', () => {
+      const withMedia = concurrentSlot({
+        media: [{type: 'video/mp4', uri: 'linear.mp4'}],
+      });
+      const data = Object.assign(concurrentEnvelope(
+          [withMedia, concurrentSlot({start: 12})]), {cue: ['POST', 'ONCE']});
+      data['payload'][0].duration = 24;
+      const ads = Parser.parseRegion(region(data)).interstitials;
+      expect(ads.length).toBe(1);
+      expect(ads[0]).toEqual(jasmine.objectContaining({
+        post: true,
+        once: true,
+        endTime: null,
+        playoutLimit: 12,
+        resumeOffset: null,
+      }));
+      expect(ads[0].layouts.length).toBe(1);
+      expect(ads[0].layouts[0].linear).toBe(true);
+      expect(ads[0].layoutOptions).toBeUndefined();
+    });
+
+    it('ignores a pod with an invalid cue', () => {
+      for (const cue of [['PRE', 'POST'], ['MIDDLE'], [], 'ONCE']) {
+        const data = Object.assign(
+            concurrentEnvelope([concurrentSlot()]), {cue});
+        expect(Parser.parseRegion(region(data)).interstitials).toEqual([]);
+      }
+    });
+
+    it('does not present a pod whose slots leave a gap or overlap', () => {
+      for (const starts of [[0, 13], [0, 11], [1, 13]]) {
+        const data = concurrentEnvelope(starts.map(
+            (start) => concurrentSlot({start})));
+        data.payload[0].duration = 30;
+        expect(Parser.parseRegion(region(data)).interstitials).toEqual([]);
+      }
+    });
+
+    it('resolves relative URIs against the manifest', () => {
+      const data = concurrentEnvelope([concurrentSlot({
+        media: [{type: 'video/mp4', uri: 'linear.mp4'}],
+        clickThrough: '/click',
+        tracking: [{type: 'impression', urls: ['impression']}],
+      })]);
+      const ad = Parser.parseRegion(region(data), null,
+          'https://example.com/dash/manifest.mpd').interstitials[0];
+      expect(ad.layouts[0].assets[0].uri)
+          .toBe('https://example.com/dash/corner.png');
+      expect(ad.layouts[1].assets[0].uri)
+          .toBe('https://example.com/dash/linear.mp4');
+      expect(ad.clickThroughUrl).toBe('https://example.com/click');
+      expect(ad.adCreativeSignaling.tracking[0].urls)
+          .toEqual(['https://example.com/dash/impression']);
+    });
+
+    it('requests remote slots with the capabilities of the device',
+        async () => {
+          const networkingEngine = new shaka.test.FakeNetworkingEngine();
+          const uri = 'https://example.com/slots' +
+              '?sgai-video-decoders=2&sgai-image-over-video=1';
+          networkingEngine.setResponseText(uri, JSON.stringify(
+              envelope([concurrentSlot()])));
+          const data = concurrentEnvelope([]);
+          data.features.remoteFields = true;
+          data.payload[0].$remote = {slots: 'slots'};
+          const result = Parser.parseRegion(region(data), networkingEngine,
+              'https://example.com/manifest.mpd');
+          expect(result.deferred.length).toBe(1);
+          const ads = await result.deferred[0].resolve(0,
+              {concurrentVideo: 2, concurrentImage: true});
+          expect(networkingEngine.request.calls.allArgs().map(
+              (args) => args[1].uris[0])).toEqual([uri]);
+          expect(ads.length).toBe(1);
+          // Relative to the envelope that carries them.
+          expect(ads[0].layouts[0].assets[0].uri)
+              .toBe('https://example.com/corner.png');
+        });
 
     it('is not accepted where concurrent presentations are not', () => {
       // An ASSET-LIST of an HLS interstitial, or an EXT-X-DATERANGE.
@@ -431,7 +549,12 @@ describe('SvtaInterstitialParser', () => {
         payload: [{
           id: 'break',
           duration: 12,
-          slots: [concurrentSlot({id: 'corner'}), slot(12, 10)],
+          slots: [
+            concurrentSlot({id: 'corner'}),
+            Object.assign(slot(12, 10), {
+              media: [{type: 'video/mp4', uri: 'linear.mp4'}],
+            }),
+          ],
         }],
       };
       const ads = Parser.parseRegion(region(data)).interstitials;
