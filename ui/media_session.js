@@ -321,11 +321,18 @@ shaka.ui.MediaSession = class {
     const ad = this.controls_.getAd();
     const keyboardSeekDistance = this.config_.keyboardSeekDistance;
     switch (details.action) {
+      // These actions ask for a state, they are not toggles.  For example, the
+      // system sends 'pause' when the headphones are removed, even if the video
+      // is already paused.
       case 'pause':
-        this.controls_.playPausePresentation();
+        if (!this.isPaused_()) {
+          this.controls_.playPausePresentation();
+        }
         break;
       case 'play':
-        this.controls_.playPausePresentation();
+        if (this.isPaused_()) {
+          this.controls_.playPausePresentation();
+        }
         break;
       case 'seekbackward':
         if (details.seekOffset && !isFinite(details.seekOffset)) {
@@ -381,6 +388,20 @@ shaka.ui.MediaSession = class {
         }
         break;
     }
+  }
+
+  /**
+   * Whether what playPausePresentation() would act on is paused.
+   *
+   * @return {boolean}
+   * @private
+   */
+  isPaused_() {
+    const ad = this.controls_.getAd();
+    if (ad && ad.isLinear()) {
+      return ad.isPaused();
+    }
+    return this.controls_.presentationIsPaused();
   }
 
   /**
