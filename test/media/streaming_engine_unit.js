@@ -1749,6 +1749,58 @@ describe('StreamingEngine', () => {
       });
     });
 
+    // Regression test for
+    // https://github.com/shaka-project/shaka-player/issues/11219
+    it('back into an earlier Period while another stream looks up codecs',
+        async () => {
+          // The codecs differ between Periods, so StreamingEngine looks up the
+          // next video segment whenever it sets the properties of any stream.
+          videoStream.fullMimeTypes = new Set([
+            'video/mp4; codecs="avc1.42c01e"',
+            'video/mp4; codecs="avc1.4d401f"',
+          ]);
+
+          // Start from the second Period.
+          presentationTimeInSeconds = 25;
+
+          streamingEngine.switchVariant(variant);
+          streamingEngine.switchTextStream(textStream);
+          await streamingEngine.start();
+          playing = true;
+
+          // Clearing the video buffer takes longer than clearing the others,
+          // so they start to stream from the new position before it is done.
+          mediaSourceEngine.clear.and.callFake(async (type) => {
+            if (type == ContentType.VIDEO) {
+              // This is resolved by the fake event loop.
+              await Util.delay(/* seconds= */ 1);
+            }
+            mediaSourceEngine.segments[type] = [false, false, false, false];
+          });
+
+          let seeked = false;
+          mediaSourceEngine.endOfStream.and.callFake(() => {
+            if (!seeked) {
+              seeked = true;
+              // Seek backwards to an unbuffered region in the first Period.
+              presentationTimeInSeconds = 5;
+              streamingEngine.seeked();
+            }
+            return Promise.resolve();
+          });
+
+          await runTest();
+
+          expect(mediaSourceEngine.clear)
+              .toHaveBeenCalledWith(ContentType.VIDEO);
+          // Every stream restarts from the new position.
+          expect(mediaSourceEngine.segments).toEqual({
+            audio: [true, true, true, true],
+            video: [true, true, true, true],
+            text: [true, true, true, true],
+          });
+        });
+
     it('into unbuffered regions near segment start', async () => {
       // Here we go!
       streamingEngine.switchVariant(variant);
