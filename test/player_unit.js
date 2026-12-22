@@ -1485,6 +1485,32 @@ describe('Player', () => {
     });
   });
 
+  for (const [method, start] of Object.entries({
+    load: () => player.load(fakeManifestUri, 0, fakeMimeType),
+    preload: () => player.preload(fakeManifestUri, 0, fakeMimeType),
+  })) {
+    it('interrupts ' + method + ' during hardware resolution detection',
+        async () => {
+          player.configure('ignoreHardwareResolution', false);
+          const device = shaka.device.DeviceFactory.getDevice();
+          const started = Promise.withResolvers();
+          const resolution = Promise.withResolvers();
+          spyOn(device, 'detectMaxHardwareResolution').and.callFake(() => {
+            started.resolve();
+            return resolution.promise;
+          });
+
+          const interrupted = expectAsync(start()).toBeRejectedWith(
+              jasmine.objectContaining({
+                code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+              }));
+          await started.promise;
+          await player.destroy();
+          resolution.resolve({width: 1920, height: 1080});
+          await interrupted;
+        });
+  }
+
   describe('preload', () => {
     it('performs tasks during preload and not load', async () => {
       const preloadManager = await player.preload(
