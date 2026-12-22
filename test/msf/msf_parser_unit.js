@@ -830,6 +830,34 @@ filterDescribe('shaka.msf.MSFParser', isMSFSupported, () => {
           expect(iterator.next().value.isIndependent()).toBe(false);
         });
 
+    it('keeps a first keyframe that arrives after the frames that follow it',
+        async () => {
+          // Each object can come on its own stream, so a large keyframe can
+          // complete after the small frames that depend on it.  Dropping it
+          // left the index with nothing to start decoding from, and playback
+          // never started.
+          const stream = makeStream();
+          const indexCreated = stream.createSegmentIndex();
+
+          const deliver = (startTime, independent) => {
+            const segment = fakeSegment();
+            segment.startTime = startTime;
+            segment.independent = independent;
+            nextSegments = [segment];
+            objectCallbacks[0](fakeObject(0));
+          };
+
+          deliver(2, /* independent= */ false);
+          deliver(3, /* independent= */ false);
+          deliver(1, /* independent= */ true);
+          await indexCreated;
+
+          const iterator = stream.segmentIndex.getIteratorForTime(3.5);
+          expect(iterator.next().value.startTime).toBe(1);
+          expect(iterator.next().value.startTime).toBe(2);
+          expect(iterator.next().value.startTime).toBe(3);
+        });
+
     it('stops adding segments when the index closes mid-object', () => {
       // Reporting a completed group to ABR can pick a new variant and switch
       // to it synchronously, and StreamingEngine closes the outgoing stream's
