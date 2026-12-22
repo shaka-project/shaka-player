@@ -1896,6 +1896,139 @@ describe('VttTextParser', () => {
         });
   });
 
+  it('supports timestamps inside elements', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 0, endTime: 10,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 0, endTime: 10,
+                payload: '',
+                nestedCues: [
+                  {startTime: 0, endTime: 10, payload: 'a '},
+                  {startTime: 1.45, endTime: 10, payload: 'b'},
+                ],
+              },
+            ],
+          },
+          {
+            startTime: 10, endTime: 20,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 10, endTime: 20,
+                payload: '',
+                nestedCues: [
+                  {startTime: 10, endTime: 20, payload: 'a '},
+                  {
+                    startTime: 11.45, endTime: 20,
+                    payload: '',
+                    nestedCues: [
+                      {startTime: 11.45, endTime: 20, payload: 'b '},
+                      {startTime: 12.45, endTime: 20, payload: 'c'},
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            startTime: 20, endTime: 30,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 20, endTime: 30,
+                payload: '',
+                fontWeight: Cue.fontWeight.BOLD,
+                nestedCues: [
+                  {
+                    startTime: 20, endTime: 30,
+                    payload: 'a ',
+                    fontWeight: Cue.fontWeight.BOLD,
+                  },
+                  {
+                    startTime: 21.45, endTime: 30,
+                    payload: 'b',
+                    fontWeight: Cue.fontWeight.BOLD,
+                  },
+                ],
+              },
+              // The timestamp also applies to the text after the end tag.
+              {
+                startTime: 21.45, endTime: 30,
+                payload: ' c',
+                fontWeight: Cue.fontWeight.NORMAL,
+              },
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:00.000 --> 00:00:10.000\n' +
+        '<v Bob>a <00:00:01.450>b</v>\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        '<v Bob>a <00:00:11.450>b <00:00:12.450>c</v>\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<b>a <00:00:21.450>b</b> c',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('keeps the space between two elements', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 10, endTime: 20,
+            payload: '',
+            nestedCues: [
+              {startTime: 10, endTime: 20, payload: 'a'},
+              {startTime: 10, endTime: 20, payload: ' '},
+              {startTime: 10, endTime: 20, payload: 'b'},
+            ],
+          },
+          {
+            startTime: 20, endTime: 30,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 20, endTime: 30,
+                payload: 'a',
+                fontWeight: Cue.fontWeight.BOLD,
+              },
+              {
+                startTime: 20, endTime: 30,
+                payload: ' ',
+                fontWeight: Cue.fontWeight.NORMAL,
+                fontStyle: Cue.fontStyle.NORMAL,
+              },
+              {
+                startTime: 20, endTime: 30,
+                payload: 'b',
+                fontStyle: Cue.fontStyle.ITALIC,
+              },
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        '<v Bob>a</v> <v Ann>b</v>\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<b>a</b> <i>b</i>',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
   it('converts percentage font sizes to em', () => {
     // A CSS percentage is relative to the inherited font size, while a
     // shaka.text.Cue percentage is relative to the cell height (as in TTML).
