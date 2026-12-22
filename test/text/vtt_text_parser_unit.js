@@ -1737,6 +1737,97 @@ describe('VttTextParser', () => {
         });
   });
 
+  it('supports voice names with spaces', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: 'We are'},
+              {startTime: 20, endTime: 40, payload: ' in New York'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<v Roger Bingham>We are</v> in New York',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('supports a voice block without an end tag and with a slash', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: '1/2 of them'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<v Roger Bingham>1/2 of them',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('supports language tags', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: 'Hi'},
+              {startTime: 20, endTime: 40, payload: ' there'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<lang en>Hi</lang> there',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('keeps a less-than sign before a digit', () => {
+    verifyHelper(
+        [
+          {startTime: 20, endTime: 40, payload: 'I <3 you'},
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        'I <3 you',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
   it('converts percentage font sizes to em', () => {
     // A CSS percentage is relative to the inherited font size, while a
     // shaka.text.Cue percentage is relative to the cell height (as in TTML).
