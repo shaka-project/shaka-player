@@ -2065,6 +2065,7 @@ describe('DrmEngine', () => {
           'an unknown key': {keyIds: []},
           'a mismatched key': {keyIds: ['02']},
           'another key system': {keySystem: 'drm.abc'},
+          'legacy FairPlay': {keySystem: 'com.apple.fps.1_0'},
           'other init data': {initDataType: 'skd'},
           'a persistent session': {sessionType: 'persistent-license'},
         })) {
