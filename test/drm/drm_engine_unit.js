@@ -2005,6 +2005,111 @@ describe('DrmEngine', () => {
             });
       }
 
+      describe('FairPlay with a silent session', () => {
+        async function setup({keyIds = ['01'], keySystem = 'com.apple.fps',
+          initDataType = 'sinf', sessionType = 'temporary',
+          silent = session2, device = new shaka.device.AppleBrowser()} = {}) {
+          config.servers[keySystem] = 'https://example.com/license';
+          setDecodingInfoSpy([keySystem]);
+          tweakDrmInfos((infos) => {
+            infos[0].keySystem = keySystem;
+            infos[0].keyIds = new Set(keyIds);
+            infos[0].sessionType = sessionType;
+          });
+          await initAndAttach();
+          spyOn(shaka.device.DeviceFactory, 'getDevice')
+              .and.returnValue(device);
+          silent.generateRequest.and.returnValue(new Promise(() => {}));
+          await sendEncryptedEvent(initDataType, new Uint8Array([1]));
+          await sendEncryptedEvent(initDataType, new Uint8Array([2]));
+          expect(silent.generateRequest).toHaveBeenCalled();
+        }
+
+        function report(session, status, id = 1) {
+          session.keyStatuses.forEach.and.callFake((callback) => {
+            if (status) {
+              callback(status, makeKeyId(id));
+            }
+          });
+          session.on['keystatuseschange']({target: session});
+        }
+
+        for (const status of ['usable', 'output-restricted', 'expired']) {
+          it('announces ' + status + ' for the only known key', async () => {
+            await setup();
+            if (status == 'expired') {
+              onErrorSpy.and.stub();
+            }
+            report(session1, status);
+            await Util.shortDelay();
+            expect(onKeyStatusSpy).toHaveBeenCalledWith({'01': status});
+            expect(drmEngine.getKeyStatuses()).toEqual({'01': status});
+            if (status == 'expired') {
+              expect(onErrorSpy).toHaveBeenCalledWith(containing({
+                code: shaka.util.Error.Code.EXPIRED,
+              }));
+            }
+          });
+        }
+
+        it('also works when the first session is silent', async () => {
+          await setup({silent: session1});
+          report(session2, 'usable');
+          await Util.shortDelay();
+          expect(onKeyStatusSpy).toHaveBeenCalledWith({'01': 'usable'});
+        });
+
+        for (const [name, options] of Object.entries({
+          'a default browser': {device: new shaka.device.DefaultBrowser()},
+          'multiple keys': {keyIds: ['01', '02']},
+          'an unknown key': {keyIds: []},
+          'a mismatched key': {keyIds: ['02']},
+          'another key system': {keySystem: 'drm.abc'},
+          'legacy FairPlay': {keySystem: 'com.apple.fps.1_0'},
+          'other init data': {initDataType: 'skd'},
+          'a persistent session': {sessionType: 'persistent-license'},
+        })) {
+          it('keeps waiting with ' + name, async () => {
+            await setup(options);
+            report(session1, 'usable');
+            await Util.shortDelay();
+            expect(onKeyStatusSpy).not.toHaveBeenCalled();
+          });
+        }
+
+        it('waits with an extra key in the status map', async () => {
+          await setup();
+          report(session1, 'usable', 2);
+          report(session1, 'usable');
+          await Util.shortDelay();
+          expect(onKeyStatusSpy).not.toHaveBeenCalled();
+        });
+
+        it('rechecks pending statuses during batching', async () => {
+          await setup();
+          jasmine.clock().install();
+          shaka.drm.DrmEngine.KEY_STATUS_BATCH_TIME = 0.5;
+          try {
+            report(session1, 'usable');
+            jasmine.clock().tick(100);
+            report(session2, 'status-pending');
+            jasmine.clock().tick(600);
+            expect(onKeyStatusSpy).not.toHaveBeenCalled();
+            expect(drmEngine.getKeyStatuses()).toEqual({});
+
+            report(session1, 'usable');
+            jasmine.clock().tick(400);
+            report(session2, null);
+            expect(onKeyStatusSpy).not.toHaveBeenCalled();
+            jasmine.clock().tick(200);
+            expect(onKeyStatusSpy).toHaveBeenCalledWith({'01': 'usable'});
+          } finally {
+            jasmine.clock().uninstall();
+            shaka.drm.DrmEngine.KEY_STATUS_BATCH_TIME = 0;
+          }
+        });
+      });
+
       // See https://github.com/shaka-project/shaka-player/issues/1541
       it('does not invoke callback until all sessions are loaded', async () => {
         // Set up init data overrides in the manifest so that we get multiple
