@@ -884,7 +884,7 @@ describe('Player', () => {
           beforeEach(() => {
             // Redefine the property, replacing only the getter.
             Object.defineProperty(navigatorPrototype, 'onLine',
-                Object.assign(navigatorOnLineDescriptor, {
+                Object.assign({}, navigatorOnLineDescriptor, {
                   get: () => false,
                 }));
           });
