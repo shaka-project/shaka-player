@@ -2320,6 +2320,49 @@ describe('Player', () => {
         });
   }
 
+  describe('automatic next URL preloading', () => {
+    const nextUrl = 'next-manifest';
+
+    beforeEach(async () => {
+      goog.asserts.assert(manifest, 'Manifest should be non-null');
+      manifest.nextUrl = nextUrl;
+      player.configure('streaming.preloadNextUrlWindow', 30);
+      await player.load(fakeManifestUri, 0, fakeMimeType);
+      spyOn(player, 'seekRange').and.returnValue({start: 0, end: 20});
+      video.currentTime = 19;
+    });
+
+    it('handles destruction during MIME type detection', async () => {
+      const response = networkingEngine.delayNextRequest();
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const task = video.on['timeupdate']();
+      expect(networkingEngine.request).toHaveBeenCalledWith(
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          jasmine.objectContaining({method: 'HEAD', uris: [nextUrl]}));
+
+      await player.destroy();
+      response.resolve();
+      await expectAsync(task).toBeResolved();
+      expect(logWarnSpy).not.toHaveBeenCalledWith(
+          'Failed to preload the next URL', jasmine.anything());
+    });
+
+    it('falls back to the next URL after a failed MIME lookup', async () => {
+      const error = new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.BAD_HTTP_STATUS, nextUrl, 404);
+      networkingEngine.setResponse(nextUrl, () => Promise.reject(error));
+      const load = spyOn(player, 'load').and.returnValue(Promise.resolve());
+
+      await video.on['timeupdate']();
+      expect(logWarnSpy).toHaveBeenCalledWith(
+          'Failed to preload the next URL', error);
+      video.on['ended']();
+      expect(load).toHaveBeenCalledWith(nextUrl);
+    });
+  });
+
   describe('preload', () => {
     it('interrupts preload during MIME type detection', async () => {
       const response = networkingEngine.delayNextRequest();
