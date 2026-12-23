@@ -49,13 +49,26 @@ describe('Tizen', () => {
 
   // See: https://github.com/shaka-project/shaka-player/issues/11071
   describe('isStreamSupported', () => {
-    it('rejects H.264 above FHD', () => {
-      Util.setUserAgent(tizen65);
-      const device = new shaka.device.Tizen();
-      expect(device.isStreamSupported(videoStream('avc1.640033', 3840, 2160)))
-          .toBe(false);
-      expect(device.isStreamSupported(videoStream('avc3.640033', 2560, 1440)))
-          .toBe(false);
+    it('rejects H.264 above FHD before Tizen 8', () => {
+      for (const userAgent of [tizen65, tizen70]) {
+        Util.setUserAgent(userAgent);
+        const device = new shaka.device.Tizen();
+        expect(device.isStreamSupported(videoStream('avc1.640033', 3840, 2160)))
+            .withContext(userAgent).toBe(false);
+        expect(device.isStreamSupported(videoStream('avc3.640033', 2560, 1440)))
+            .withContext(userAgent).toBe(false);
+      }
+    });
+
+    it('accepts H.264 above FHD on Tizen 8 and later', () => {
+      for (const userAgent of [tizen80, tizen90, tizen100]) {
+        Util.setUserAgent(userAgent);
+        const device = new shaka.device.Tizen();
+        expect(device.isStreamSupported(videoStream('avc1.640033', 3840, 2160)))
+            .withContext(userAgent).toBe(true);
+        expect(device.isStreamSupported(videoStream('avc3.640033', 2560, 1440)))
+            .withContext(userAgent).toBe(true);
+      }
     });
 
     it('accepts H.264 up to FHD', () => {

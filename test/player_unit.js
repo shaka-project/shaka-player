@@ -2321,6 +2321,33 @@ describe('Player', () => {
   }
 
   describe('preload', () => {
+    it('interrupts preload during MIME type detection', async () => {
+      const response = networkingEngine.delayNextRequest();
+      networkingEngine.setHeaders(fakeManifestUri, {
+        'content-type': fakeMimeType,
+      });
+      const preload = player.preload(fakeManifestUri);
+      expect(networkingEngine.request).toHaveBeenCalledWith(
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          jasmine.objectContaining({method: 'HEAD'}));
+
+      const interrupted = expectAsync(preload).toBeRejectedWith(
+          jasmine.objectContaining({
+            code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+          }));
+      await player.destroy();
+      response.resolve();
+      await interrupted;
+    });
+
+    it('rejects preload after player destruction', async () => {
+      await player.destroy();
+      await expectAsync(player.preload(fakeManifestUri, 0, fakeMimeType))
+          .toBeRejectedWith(jasmine.objectContaining({
+            code: shaka.util.Error.Code.LOAD_INTERRUPTED,
+          }));
+    });
+
     for (const [method, destroy] of Object.entries({
       destroyAllPreloads: () => player.destroyAllPreloads(),
       destroy: () => player.destroy(),
@@ -2371,6 +2398,31 @@ describe('Player', () => {
       await preload.destroy();
       expect(parser.stop).toHaveBeenCalledTimes(1);
     });
+
+    it('does not parse the manifest if destroyed right after starting',
+        async () => {
+          const parser = new shaka.test.FakeManifestParser(manifest);
+          shaka.media.ManifestParser.registerParserByMime(
+              fakeMimeType, () => parser);
+
+          // Get a preload that has not started yet.
+          // eslint-disable-next-line no-restricted-syntax
+          const startSpy = spyOn(shaka.media.PreloadManager.prototype, 'start');
+          const preload = await player.preload(fakeManifestUri, 0,
+              fakeMimeType);
+
+          // Destroy it before it creates its parser.
+          startSpy.and.callThrough();
+          preload.start();
+          preload.destroy();
+          await Util.shortDelay();
+
+          expect(parser.start).not.toHaveBeenCalled();
+          await expectAsync(preload.waitForFinish()).toBeRejectedWith(
+              jasmine.objectContaining({
+                code: shaka.util.Error.Code.PRELOAD_DESTROYED,
+              }));
+        });
 
     it('stops the parser once if the app destroys a preload during load',
         async () => {

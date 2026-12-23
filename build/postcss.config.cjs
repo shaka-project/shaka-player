@@ -24,8 +24,10 @@ module.exports = (ctx) => {
       // Vendor prefixes for the target browserslist.
       'autoprefixer': {overrideBrowserslist: browsers},
 
-      // Minify.
-      'cssnano': {},
+      // Minify.  Without an explicit query, cssnano assumes recent browsers and
+      // rewrites the CSS with syntax that old ones can't parse (:is(), inset,
+      // hex colors with alpha).
+      'cssnano': {browserslist: {query: browsers}},
     },
   };
 };

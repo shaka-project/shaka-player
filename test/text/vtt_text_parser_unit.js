@@ -1737,6 +1737,298 @@ describe('VttTextParser', () => {
         });
   });
 
+  it('supports voice names with spaces', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: 'We are'},
+              {startTime: 20, endTime: 40, payload: ' in New York'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<v Roger Bingham>We are</v> in New York',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('supports a voice block without an end tag and with a slash', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: '1/2 of them'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<v Roger Bingham>1/2 of them',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('supports language tags', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 40, payload: 'Hi'},
+              {startTime: 20, endTime: 40, payload: ' there'},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000\n' +
+        '<lang en>Hi</lang> there',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('matches voice styles by the full name', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 20,
+            endTime: 30,
+            payload: '',
+            nestedCues: [
+              {startTime: 20, endTime: 30, payload: 'Full name', color: 'cyan'},
+            ],
+          },
+          {
+            startTime: 30,
+            endTime: 40,
+            payload: '',
+            nestedCues: [
+              {startTime: 30, endTime: 40, payload: 'Closed', color: 'cyan'},
+            ],
+          },
+          {
+            startTime: 40,
+            endTime: 50,
+            payload: '',
+            nestedCues: [
+              {startTime: 40, endTime: 50, payload: 'Hyphen', color: 'lime'},
+            ],
+          },
+          {
+            startTime: 50,
+            endTime: 60,
+            payload: '',
+            nestedCues: [
+              {startTime: 50, endTime: 60, payload: 'Other name', color: ''},
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        'STYLE\n' +
+        '::cue(v[voice="Roger Bingham"]) { color: cyan; }\n' +
+        '::cue(v[voice="Roger"]) { color: red; }\n' +
+        '::cue(v[voice="Luc"]) { color: red; }\n' +
+        '::cue(v[voice="Jean-Luc"]) { color: lime; }\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<v Roger Bingham>Full name\n\n' +
+        '00:00:30.000 --> 00:00:40.000\n' +
+        '<v.loud  Roger  Bingham >Closed</v>\n\n' +
+        '00:00:40.000 --> 00:00:50.000\n' +
+        '<v Jean-Luc>Hyphen\n\n' +
+        '00:00:50.000 --> 00:01:00.000\n' +
+        '<v Roger Smith>Other name',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('keeps less-than signs that do not start a tag', () => {
+    verifyHelper(
+        [
+          {startTime: 10, endTime: 20, payload: 'I <3 you'},
+          {startTime: 20, endTime: 30, payload: 'I <- you'},
+          {startTime: 30, endTime: 40, payload: 'a <= b and c'},
+          {startTime: 40, endTime: 50, payload: '<$5 deal'},
+        ],
+        'WEBVTT\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        'I <3 you\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        'I <- you\n\n' +
+        '00:00:30.000 --> 00:00:40.000\n' +
+        'a <= b and c\n\n' +
+        '00:00:40.000 --> 00:00:50.000\n' +
+        '<$5 deal',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('supports timestamps inside elements', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 0, endTime: 10,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 0, endTime: 10,
+                payload: '',
+                nestedCues: [
+                  {startTime: 0, endTime: 10, payload: 'a '},
+                  {startTime: 1.45, endTime: 10, payload: 'b'},
+                ],
+              },
+            ],
+          },
+          {
+            startTime: 10, endTime: 20,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 10, endTime: 20,
+                payload: '',
+                nestedCues: [
+                  {startTime: 10, endTime: 20, payload: 'a '},
+                  {
+                    startTime: 11.45, endTime: 20,
+                    payload: '',
+                    nestedCues: [
+                      {startTime: 11.45, endTime: 20, payload: 'b '},
+                      {startTime: 12.45, endTime: 20, payload: 'c'},
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            startTime: 20, endTime: 30,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 20, endTime: 30,
+                payload: '',
+                fontWeight: Cue.fontWeight.BOLD,
+                nestedCues: [
+                  {
+                    startTime: 20, endTime: 30,
+                    payload: 'a ',
+                    fontWeight: Cue.fontWeight.BOLD,
+                  },
+                  {
+                    startTime: 21.45, endTime: 30,
+                    payload: 'b',
+                    fontWeight: Cue.fontWeight.BOLD,
+                  },
+                ],
+              },
+              // The timestamp also applies to the text after the end tag.
+              {
+                startTime: 21.45, endTime: 30,
+                payload: ' c',
+                fontWeight: Cue.fontWeight.NORMAL,
+              },
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:00.000 --> 00:00:10.000\n' +
+        '<v Bob>a <00:00:01.450>b</v>\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        '<v Bob>a <00:00:11.450>b <00:00:12.450>c</v>\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<b>a <00:00:21.450>b</b> c',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
+  it('keeps the space between two elements', () => {
+    verifyHelper(
+        [
+          {
+            startTime: 10, endTime: 20,
+            payload: '',
+            nestedCues: [
+              {startTime: 10, endTime: 20, payload: 'a'},
+              {startTime: 10, endTime: 20, payload: ' '},
+              {startTime: 10, endTime: 20, payload: 'b'},
+            ],
+          },
+          {
+            startTime: 20, endTime: 30,
+            payload: '',
+            nestedCues: [
+              {
+                startTime: 20, endTime: 30,
+                payload: 'a',
+                fontWeight: Cue.fontWeight.BOLD,
+              },
+              {
+                startTime: 20, endTime: 30,
+                payload: ' ',
+                fontWeight: Cue.fontWeight.NORMAL,
+                fontStyle: Cue.fontStyle.NORMAL,
+              },
+              {
+                startTime: 20, endTime: 30,
+                payload: 'b',
+                fontStyle: Cue.fontStyle.ITALIC,
+              },
+            ],
+          },
+        ],
+        'WEBVTT\n\n' +
+        '00:00:10.000 --> 00:00:20.000\n' +
+        '<v Bob>a</v> <v Ann>b</v>\n\n' +
+        '00:00:20.000 --> 00:00:30.000\n' +
+        '<b>a</b> <i>b</i>',
+        {
+          periodStart: 0,
+          segmentStart: 0,
+          segmentEnd: 0,
+          vttOffset: 0,
+          isMpegTs: false,
+        });
+  });
+
   it('converts percentage font sizes to em', () => {
     // A CSS percentage is relative to the inherited font size, while a
     // shaka.text.Cue percentage is relative to the cell height (as in TTML).

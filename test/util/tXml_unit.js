@@ -322,6 +322,18 @@ describe('tXml', () => {
       expect(doc).toBeNull();
     });
 
+    it('parses attributes without a value', () => {
+      const root = TXml.parseXmlString(
+          '<Root><Child flag>text</Child><Child id="1"/></Root>', 'Root');
+      goog.asserts.assert(root, 'parseFromString should succeed');
+
+      const children = TXml.findChildren(root, 'Child');
+      expect(children.length).toBe(2);
+      expect(children[0].attributes).toEqual({'flag': null});
+      expect(TXml.getContents(children[0])).toBe('text');
+      expect(children[1].attributes).toEqual({'id': '1'});
+    });
+
     it('throws on deeply nested XML', () => {
       // Build XML that is nested 600 levels deep, exceeding the 512 limit.
       const depth = 600;

@@ -218,3 +218,36 @@ application:
           {language: 'en'},
         ]);
         ```
+    - `manifest.dash.disableXlinkProcessing` has been removed; XLink is now
+      detected automatically. (Deprecated in v5.1)
+    - `textDisplayer.captionsUpdatePeriod` has been removed; captions are now
+      updated based on the cue timings. (Deprecated in v5.2)
+    - `accessibility.speechToText.maxTextLength` has been removed; speech to
+      text captions are now limited to two lines. (Deprecated in v5.4)
+    - `ads.allowPreloadOnDomElements` has been removed; the images of
+      interstitials are now always preloaded. (Deprecated in v5.4)
+    - `ads.supportsMultipleMediaElements` has been replaced by
+      `ads.maxConcurrentMediaElements`. (Deprecated in v5.4)
+
+  - UI Configuration changes:
+    - `showMenusOnTheRight` has been removed; menus are now positioned next to
+      the button that opens them. (Deprecated in v5.3)
+
+  - UI API changes:
+    - `shaka.ui.RewindButton` and `shaka.ui.FastForwardButton` have been
+      replaced by `shaka.ui.TrickPlayButton`, or the `rewind` and
+      `fast_forward` element names. (Deprecated in v5.2)
+    - `shaka.ui.SkipNextButton` and `shaka.ui.SkipPreviousButton` have been
+      replaced by `shaka.ui.SkipQueueButton`, or the `skip_next` and
+      `skip_previous` element names. (Deprecated in v5.2)
+    - `shaka.ui.Controls.prototype.setLastTouchEventTime()` has been removed.
+      (Deprecated in v5.1)
+
+  - Ad Manager API changes:
+    - `addCustomInterstitial` has been replaced by `addCustomAdBreak`.
+      (Deprecated in v5.4)
+    - `shaka.extern.AdInterstitial`, `shaka.extern.AdPositionInfo` and
+      `shaka.extern.AdTrackingEvent` have been replaced by
+      `shaka.extern.AdBreak` and `shaka.extern.Ad`. (Deprecated in v5.4)
+    - The `interstitial` property of ad events has been replaced by
+      `adBreak`. (Deprecated in v5.4)
