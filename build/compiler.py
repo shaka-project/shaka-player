@@ -406,6 +406,30 @@ class Less(object):
 
     return shakaBuildHelpers.execute_get_code(cmd_line) == 0
 
+  def _check_legacy_syntax(self):
+    """Checks that |self.output| has no syntax that old browsers can't parse.
+
+    Old browsers drop the whole rule or declaration, so if the minifier starts
+    to use newer syntax (e.g. after an upgrade), the UI breaks only there.
+
+    Returns:
+      True on success; False on failure.
+    """
+    with open(self.output, 'r', encoding='utf-8') as f:
+      contents = f.read()
+
+    # The lookahead tells hex colors with alpha (4 or 8 digits) from IDs in
+    # selectors, which are followed by a block.
+    unsupported = re.findall(
+        r':(?:is|where)\(|\binset:|#(?:[0-9a-f]{4}){1,2}\b(?=[^{}]*[;}])',
+        contents, re.IGNORECASE)
+    if unsupported:
+      logging.error('%s has syntax that old browsers do not support: %s',
+                    self.output, ', '.join(sorted(set(unsupported))))
+      return False
+
+    return True
+
   def compile(self, force=False):
     """Compiles the main less file in |self.main_source_file| into two CSS
        output files:
@@ -452,6 +476,8 @@ class Less(object):
     #   • cssnano                    — minify
     if not self._run_postcss(self.output, self.output, 'legacy'):
       logging.error('PostCSS legacy processing failed')
+      return False
+    if not self._check_legacy_syntax():
       return False
 
     # Step 2b: modern build  (see build/postcss.config.cjs, env=modern)
