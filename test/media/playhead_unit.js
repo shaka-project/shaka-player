@@ -1783,4 +1783,122 @@ describe('Playhead', () => {
       wrapper.release();
     });
   });
+
+  describe('SrcEqualsPlayhead stall detection', () => {
+    /** @type {!jasmine.Spy} */
+    let create;
+    /** @type {!jasmine.Spy} */
+    let poll;
+    /** @type {!jasmine.Spy} */
+    let releaseDetector;
+    /** @type {!jasmine.Spy} */
+    let onSeekingDetector;
+    /** @type {!shaka.media.StallDetector} */
+    let detector;
+
+    beforeEach(() => {
+      poll = jasmine.createSpy('poll');
+      releaseDetector = jasmine.createSpy('release');
+      onSeekingDetector = jasmine.createSpy('onSeeking');
+
+      detector = /** @type {!shaka.media.StallDetector} */ (
+      /** @type {?} */ ({
+          poll: Util.spyFunc(poll),
+          release: Util.spyFunc(releaseDetector),
+          onSeeking: Util.spyFunc(onSeekingDetector),
+        }));
+
+      create = spyOn(shaka.media.StallDetector, 'create').and
+          .returnValue(detector);
+    });
+
+    it('builds a detector for the media element', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      expect(create).toHaveBeenCalledWith(
+          video, config, jasmine.any(Function), jasmine.any(Function));
+    });
+
+    it('polls the detector on a timer', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      expect(poll).not.toHaveBeenCalled();
+
+      jasmine.clock().tick(config.gapJumpTimerTime * 1000);
+      expect(poll).toHaveBeenCalled();
+    });
+
+    it('does not poll while the element is seeking', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      video.seeking = true;
+      jasmine.clock().tick(config.gapJumpTimerTime * 2000);
+      expect(poll).not.toHaveBeenCalled();
+
+      video.seeking = false;
+      jasmine.clock().tick(config.gapJumpTimerTime * 1000);
+      expect(poll).toHaveBeenCalled();
+    });
+
+    it('tells the detector about seeks', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      video.on['seeking']();
+      expect(onSeekingDetector).toHaveBeenCalled();
+    });
+
+    it('counts the stalls the detector reports', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      expect(playhead.getStallsDetected()).toBe(0);
+
+      // The factory is handed the callback that does the counting.
+      const onStallDetected = create.calls.mostRecent().args[3];
+      onStallDetected();
+      onStallDetected();
+
+      expect(playhead.getStallsDetected()).toBe(2);
+      expect(onEvent).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops polling and releases the detector', () => {
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      playhead.release();
+      playhead = null;
+
+      expect(releaseDetector).toHaveBeenCalled();
+
+      poll.calls.reset();
+      jasmine.clock().tick(config.gapJumpTimerTime * 2000);
+      expect(poll).not.toHaveBeenCalled();
+    });
+
+    it('keeps the count after releasing the detector', () => {
+      const srcEqualsPlayhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      create.calls.mostRecent().args[3]();
+      srcEqualsPlayhead.release();
+
+      expect(srcEqualsPlayhead.getStallsDetected()).toBe(1);
+    });
+
+    it('does not start a timer when there is no detector', () => {
+      create.and.returnValue(null);
+
+      playhead = new shaka.media.SrcEqualsPlayhead(
+          video, config, Util.spyFunc(onEvent));
+
+      jasmine.clock().tick(config.gapJumpTimerTime * 2000);
+      expect(poll).not.toHaveBeenCalled();
+      expect(playhead.getStallsDetected()).toBe(0);
+    });
+  });
 });
