@@ -595,8 +595,17 @@ describe('SegmentIndex', /** @suppress {accessControls} */ () => {
       expect(index1.references[1]).toBe(replacement);
     });
 
-    it('ignores a reference before the first one', () => {
+    it('inserts a late reference before the first one', () => {
       index1 = new shaka.media.SegmentIndex([actual2, actual3]);
+
+      index1.insert(actual1);
+      expect(index1.references).toEqual([actual1, actual2, actual3]);
+      expect(index1.find(5)).toBe(0);
+    });
+
+    it('ignores a reference before the first one after an eviction', () => {
+      index1 = new shaka.media.SegmentIndex([actual1, actual2, actual3]);
+      index1.evict(10);
       const position = index1.find(10);
 
       index1.insert(actual1);
