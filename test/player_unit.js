@@ -2399,6 +2399,31 @@ describe('Player', () => {
       expect(parser.stop).toHaveBeenCalledTimes(1);
     });
 
+    it('does not parse the manifest if destroyed right after starting',
+        async () => {
+          const parser = new shaka.test.FakeManifestParser(manifest);
+          shaka.media.ManifestParser.registerParserByMime(
+              fakeMimeType, () => parser);
+
+          // Get a preload that has not started yet.
+          // eslint-disable-next-line no-restricted-syntax
+          const startSpy = spyOn(shaka.media.PreloadManager.prototype, 'start');
+          const preload = await player.preload(fakeManifestUri, 0,
+              fakeMimeType);
+
+          // Destroy it before it creates its parser.
+          startSpy.and.callThrough();
+          preload.start();
+          preload.destroy();
+          await Util.shortDelay();
+
+          expect(parser.start).not.toHaveBeenCalled();
+          await expectAsync(preload.waitForFinish()).toBeRejectedWith(
+              jasmine.objectContaining({
+                code: shaka.util.Error.Code.PRELOAD_DESTROYED,
+              }));
+        });
+
     it('stops the parser once if the app destroys a preload during load',
         async () => {
           const parser = new shaka.test.FakeManifestParser(manifest);
