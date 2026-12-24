@@ -236,10 +236,12 @@ describe('NativeTextDisplayer', () => {
           [
             {startTime: 10, endTime: 20, text: 'I &lt;3 you'},
             {startTime: 20, endTime: 30, text: '<b>a &lt; b & c</b>'},
+            {startTime: 30, endTime: 40, text: 'a &lt;b <i>c</i>'},
           ],
           [
             new shaka.text.Cue(10, 20, 'I <3 you'),
             styledCue,
+            new shaka.text.Cue(30, 40, 'a <b <i>c</i>'),
           ]);
     });
 
