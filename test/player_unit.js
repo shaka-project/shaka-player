@@ -2366,6 +2366,42 @@ describe('Player', () => {
       expect(load).toHaveBeenCalledWith(nextUrl);
     });
 
+    it('reuses a live preload manager for the next URL', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const preload = spyOn(player, 'preload').and.callThrough();
+      await video.on['timeupdate']();
+      const manager = await preload.calls.mostRecent().returnValue;
+      await manager.waitForFinish();
+
+      const load = spyOn(player, 'load').and.callThrough();
+      await video.on['ended']();
+
+      expect(load).toHaveBeenCalledWith(manager);
+      expect(player.getAssetUri()).toBe(nextUrl);
+    });
+
+    it('loads the URL if the preload destroyed itself', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      const failed = Promise.withResolvers();
+      parser.start.and.callFake((uri, playerInterface) => {
+        playerInterface.onError(makeHttpError());
+        failed.resolve();
+        return new Promise(() => {});
+      });
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      await video.on['timeupdate']();
+      await failed.promise;
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => new shaka.test.FakeManifestParser(manifest));
+      await video.on['ended']();
+
+      expect(player.getAssetUri()).toBe(nextUrl);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('reports a failed load of the next URL once', async () => {
       onError.and.stub();
       const error = makeHttpError();
