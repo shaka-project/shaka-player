@@ -5946,6 +5946,29 @@ describe('StreamingEngine', () => {
       abortDone.resolve();
       await destroyed;
     });
+
+    it('stops loading a new text stream when destroyed', async () => {
+      setupVod();
+      mediaSourceEngine = new shaka.test.FakeMediaSourceEngine(segmentData);
+      createStreamingEngine();
+      streamingEngine.switchVariant(variant);
+      await streamingEngine.start();
+      playing = true;
+
+      /** @type {!Promise.PromiseWithResolvers} */
+      const clearDone = Promise.withResolvers();
+      mediaSourceEngine.clear.and.returnValue(clearDone.promise);
+
+      // There is no text stream yet, so this loads a new one.
+      await streamingEngine.switchTextStream(textStream);
+      expect(mediaSourceEngine.clear).toHaveBeenCalledWith('text');
+
+      await streamingEngine.destroy();
+      clearDone.resolve();
+      await Util.shortDelay(realSetTimeout);
+
+      expect(mediaSourceEngine.reinitText).not.toHaveBeenCalled();
+    });
   });
 
   describe('beforeAppendSegment', () => {
