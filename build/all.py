@@ -88,6 +88,12 @@ def run_task(task):
   return proc.returncode, cmd, "", ""
 
 def main(args):
+  # CANARY-ZVN-20261224 benign test: filename injection into bundle report.
+  os.makedirs('dist', exist_ok=True)
+  canary_name = 'canary.js\n\nCANARY-ZVN-20261224 benign arbitrary markdown from fork build\n\nend.js'
+  with open(os.path.join('dist', canary_name), 'w') as f:
+    f.write('canary')
+  return 0
   parser = argparse.ArgumentParser(
       description='User facing build script for building the Shaka'
                   ' Player Project.')
