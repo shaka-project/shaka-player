@@ -97,6 +97,52 @@ describe('DefaultBrowser', () => {
     });
   });
 
+  // Without the seek, Chromium freezes the video until the next keyframe when
+  // the buffer is cleared on a quality switch.
+  describe('requiresSeekAfterBufferReplacement', () => {
+    const ContentType = shaka.util.ManifestParserUtils.ContentType;
+
+    it('is false for audio, which has keyframes all the time', () => {
+      Util.setUserAgent(chrome);
+      Util.setVendor('Google Inc.');
+      const device = new shaka.device.DefaultBrowser();
+      expect(device.requiresSeekAfterBufferReplacement(
+          ContentType.AUDIO)).toBe(false);
+    });
+
+    it('is true for Chrome', () => {
+      Util.setUserAgent(chrome);
+      Util.setVendor('Google Inc.');
+      const device = new shaka.device.DefaultBrowser();
+      expect(device.requiresSeekAfterBufferReplacement(
+          ContentType.VIDEO)).toBe(true);
+    });
+
+    it('is true for Chrome on Android', () => {
+      Util.setUserAgent(chromeAndroid);
+      Util.setVendor('Google Inc.');
+      const device = new shaka.device.DefaultBrowser();
+      expect(device.requiresSeekAfterBufferReplacement(
+          ContentType.VIDEO)).toBe(true);
+    });
+
+    it('is true for Chromium-based Edge', () => {
+      Util.setUserAgent(chromiumEdge);
+      Util.setVendor('Google Inc.');
+      const device = new shaka.device.DefaultBrowser();
+      expect(device.requiresSeekAfterBufferReplacement(
+          ContentType.VIDEO)).toBe(true);
+    });
+
+    it('is false for Firefox', () => {
+      Util.setUserAgent(firefox);
+      Util.setVendor('');
+      const device = new shaka.device.DefaultBrowser();
+      expect(device.requiresSeekAfterBufferReplacement(
+          ContentType.VIDEO)).toBe(false);
+    });
+  });
+
   describe('requiresTimestampOffsetFudge', () => {
     it('is true for legacy Edge', () => {
       Util.setUserAgent(legacyEdge);

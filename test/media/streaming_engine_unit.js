@@ -2213,6 +2213,175 @@ describe('StreamingEngine', () => {
       expect(mediaSourceEngine.clear).not.toHaveBeenCalled();
     });
 
+    describe('seeking in place after clearing the buffer', () => {
+      /** @type {!Object<string, ?{start: number, end: number}>} */
+      let buffered;
+
+      beforeEach(async () => {
+        // Do not depend on the browser running the tests.
+        spyOn(shaka.device.DeviceFactory.getDevice(),
+            'requiresSeekAfterBufferReplacement')
+            .and.callFake((type) => type == 'video');
+
+        // Unlike in the other tests here, clearing has an effect.
+        buffered = {audio: null, video: null, text: null};
+        mediaSourceEngine.clear.and.callFake((type) => {
+          buffered[type] = null;
+          return Promise.resolve();
+        });
+        mediaSourceEngine.appendBuffer.and.callFake((type, data, reference) => {
+          if (reference) {
+            buffered[type] = {
+              start: buffered[type]?.start ?? reference.startTime,
+              end: reference.endTime,
+            };
+          }
+          return Promise.resolve({mediaTimestamp: null});
+        });
+        mediaSourceEngine.bufferStart.and.callFake(
+            (type) => buffered[type]?.start ?? null);
+        mediaSourceEngine.bufferEnd.and.callFake(
+            (type) => buffered[type]?.end ?? null);
+        mediaSourceEngine.isBuffered.and.callFake((type, time) =>
+          !!buffered[type] && time >= buffered[type].start &&
+          time < buffered[type].end);
+        mediaSourceEngine.bufferedAheadOf.and.callFake((type, time) =>
+          Math.max(0, (buffered[type]?.end ?? time) - time));
+
+        presentationTimeInSeconds = 5;
+        streamingEngine.start().catch(fail);
+        playing = true;
+        await Util.fakeEventLoop(2);
+        expect(buffered['video']).not.toBeNull();
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+
+      it('waits for the new content', async () => {
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            sameAudioVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.clear).toHaveBeenCalledWith('video');
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+
+        request.resolve();
+        await Util.fakeEventLoop(2);
+        expect(buffered['video']).not.toBeNull();
+        expect(mediaSourceEngine.seekInPlace).toHaveBeenCalledTimes(1);
+
+        // The seek itself doesn't cause another one.
+        streamingEngine.seeked();
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.seekInPlace).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not happen for content that does not need it', async () => {
+        // These two variants have the same video.
+        streamingEngine.switchVariant(sameAudioVariant);
+        await Util.fakeEventLoop(2);
+        streamingEngine.switchVariant(
+            sameVideoVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.clear).toHaveBeenCalledWith('audio');
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+
+      it('does not happen if the buffer is kept', async () => {
+        streamingEngine.switchVariant(sameAudioVariant);
+        await Util.fakeEventLoop(2);
+        streamingEngine.switchVariant(
+            initialVariant, /* clearBuffer= */ true, /* safeMargin= */ 4);
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.remove).toHaveBeenCalled();
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+
+      it('waits for all the types that were cleared', async () => {
+        // The first request is for the audio or the video, and the other type
+        // gets its content while it is delayed.
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            differentVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(2);
+        expect(!!buffered['audio']).not.toBe(!!buffered['video']);
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+
+        request.resolve();
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.seekInPlace).toHaveBeenCalledTimes(1);
+      });
+
+      it('happens once if there is another switch in the meantime',
+          async () => {
+            const request = netEngine.delayNextRequest();
+            streamingEngine.switchVariant(
+                sameAudioVariant, /* clearBuffer= */ true);
+            await Util.fakeEventLoop(1);
+            streamingEngine.switchVariant(
+                differentVariant, /* clearBuffer= */ true);
+            request.resolve();
+            await Util.fakeEventLoop(3);
+            expect(buffered['video']).not.toBeNull();
+            expect(mediaSourceEngine.seekInPlace).toHaveBeenCalledTimes(1);
+          });
+
+      it('does not happen if the user seeks in the meantime', async () => {
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            sameAudioVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(1);
+        presentationTimeInSeconds = 35;
+        streamingEngine.seeked();
+        request.resolve();
+        await Util.fakeEventLoop(3);
+        expect(buffered['video']).toEqual({start: 30, end: 40});
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+
+      it('waits for content at the playhead', async () => {
+        // The playhead reaches the next segment while the first one is fetched.
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            sameAudioVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(1);
+        presentationTimeInSeconds = 12;
+        const nextRequest = netEngine.delayNextRequest();
+        request.resolve();
+        await Util.fakeEventLoop(1);
+        expect(buffered['video']).not.toBeNull();
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+
+        nextRequest.resolve();
+        await Util.fakeEventLoop(2);
+        expect(buffered['video']).toEqual({start: 0, end: 20});
+        expect(mediaSourceEngine.seekInPlace).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not happen after the MediaSource is reset', async () => {
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            sameAudioVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(1);
+        await streamingEngine.resetMediaSource(/* force= */ true);
+        request.resolve();
+        await Util.fakeEventLoop(2);
+        expect(mediaSourceEngine.reset).toHaveBeenCalled();
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+
+      it('does not happen after the destruction', async () => {
+        const request = netEngine.delayNextRequest();
+        streamingEngine.switchVariant(
+            sameAudioVariant, /* clearBuffer= */ true);
+        await Util.fakeEventLoop(1);
+        const destroyed = streamingEngine.destroy();
+        request.resolve();
+        await Util.fakeEventLoop(2);
+        await destroyed;
+        expect(mediaSourceEngine.seekInPlace).not.toHaveBeenCalled();
+      });
+    });
+
     it('will not reset caption parser when text streams change', async () => {
       await streamingEngine.start();
       playing = true;
