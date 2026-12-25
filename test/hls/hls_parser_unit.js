@@ -7469,6 +7469,122 @@ describe('HlsParser', () => {
       expect(onTimelineRegionAddedSpy).not.toHaveBeenCalled();
     });
 
+    describe('when audio and video are in separate playlists', () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud1",LANGUAGE="eng",',
+        'URI="audio"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1.4d401f,mp4a.40.2",',
+        'RESOLUTION=960x540,FRAME-RATE=60,AUDIO="aud1"\n',
+        'video\n',
+      ].join('');
+
+      const programDateTime =
+          '#EXT-X-PROGRAM-DATE-TIME:2000-01-01T00:00:00.00Z\n';
+
+      const dateRanges = [
+        '#EXT-X-DATERANGE:ID="0",START-DATE="2000-01-01T00:00:00.00Z",',
+        'DURATION=1,X-SHAKA="FOREVER"\n',
+        '#EXT-X-DATERANGE:ID="1",START-DATE="2000-01-01T00:00:05.00Z",',
+        'DURATION=1,X-SHAKA="FOREVER"\n',
+      ].join('');
+
+      /**
+       * @param {string} tags
+       * @return {string}
+       */
+      function media(tags) {
+        return [
+          '#EXTM3U\n',
+          '#EXT-X-TARGETDURATION:5\n',
+          '#EXT-X-PLAYLIST-TYPE:VOD\n',
+          '#EXT-X-MAP:URI="init.mp4"\n',
+          tags,
+          '#EXTINF:5,\n',
+          'main.mp4\n',
+          '#EXTINF:5,\n',
+          'main.mp4\n',
+          '#EXT-X-ENDLIST\n',
+        ].join('');
+      }
+
+      /**
+       * @param {string} videoTags
+       * @param {string} audioTags
+       * @return {!Promise<shaka.extern.Variant>}
+       */
+      async function start(videoTags, audioTags) {
+        fakeNetEngine
+            .setResponseText('test:/master', master)
+            .setResponseText('test:/video', media(videoTags))
+            .setResponseText('test:/audio', media(audioTags))
+            .setResponseValue('test:/init.mp4', initSegmentData)
+            .setResponseValue('test:/main.mp4', segmentData);
+        const manifest = await parser.start('test:/master', playerInterface);
+        return manifest.variants[0];
+      }
+
+      function expectDateRanges() {
+        const regions = onTimelineRegionAddedSpy.calls.allArgs()
+            .map(([region]) => [region.id, region.startTime, region.endTime]);
+        expect(regions).toEqual([['0', 0, 1], ['1', 5, 6]]);
+        expect(onMetadataSpy).toHaveBeenCalledTimes(2);
+      }
+
+      it('keeps the tags of a video loaded before the audio', async () => {
+        const variant = await start(
+            programDateTime + dateRanges, programDateTime);
+        await variant.video.createSegmentIndex();
+        // The initial program date time isn't known until the audio is loaded.
+        expect(onTimelineRegionAddedSpy).not.toHaveBeenCalled();
+        await variant.audio.createSegmentIndex();
+        expectDateRanges();
+      });
+
+      it('keeps the tags of an audio loaded before the video', async () => {
+        const variant = await start(
+            programDateTime, programDateTime + dateRanges);
+        await variant.audio.createSegmentIndex();
+        expect(onTimelineRegionAddedSpy).not.toHaveBeenCalled();
+        await variant.video.createSegmentIndex();
+        expectDateRanges();
+      });
+
+      it('processes the tags of a video loaded after the audio', async () => {
+        const variant = await start(
+            programDateTime + dateRanges, programDateTime);
+        await variant.audio.createSegmentIndex();
+        await variant.video.createSegmentIndex();
+        expectDateRanges();
+      });
+
+      it('waits for the metadata of the tags it kept', async () => {
+        const metadata = Promise.withResolvers();
+        onMetadataSpy.and.returnValue(metadata.promise);
+        const variant = await start(
+            programDateTime + dateRanges, programDateTime);
+        await variant.video.createSegmentIndex();
+        let loaded = false;
+        const audioPromise = variant.audio.createSegmentIndex().then(() => {
+          loaded = true;
+        });
+        await shaka.test.Util.shortDelay();
+        expect(onMetadataSpy).toHaveBeenCalled();
+        expect(loaded).toBe(false);
+        metadata.resolve();
+        await audioPromise;
+        expect(loaded).toBe(true);
+      });
+
+      it('ignores the tags without a program date time', async () => {
+        const variant = await start(dateRanges, '');
+        await variant.video.createSegmentIndex();
+        await variant.audio.createSegmentIndex();
+        expect(onTimelineRegionAddedSpy).not.toHaveBeenCalled();
+        expect(onMetadataSpy).not.toHaveBeenCalled();
+      });
+    });
+
     it('ignores without useful value', async () => {
       const mediaPlaylist = [
         '#EXTM3U\n',
