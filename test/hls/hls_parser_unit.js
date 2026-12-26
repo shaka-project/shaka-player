@@ -6360,6 +6360,44 @@ describe('HlsParser', () => {
       expect(audioReference.getUris())
           .toEqual(['test:/hls_test/segments/segment.mp4?token=1']);
     });
+
+    it('supports hyphens in variable names and empty values', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="auth-token",VALUE="token=1"\n',
+        '#EXT-X-DEFINE:NAME="cdn-prefix",VALUE=""\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        '{$cdn-prefix}video.m3u8?{$auth-token}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:IMPORT="auth-token"\n',
+        '#EXT-X-DEFINE:IMPORT="cdn-prefix"\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="{$cdn-prefix}init.mp4?{$auth-token}"\n',
+        '#EXTINF:5,\n',
+        '{$cdn-prefix}segment.mp4?{$auth-token}',
+      ].join('');
+
+      fakeNetEngine
+          .setResponseText('test:/host/master.m3u8', master)
+          .setResponseText('test:/host/video.m3u8?token=1', media)
+          .setResponseValue('test:/host/init.mp4?token=1', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4?token=1', segmentData);
+
+      const actual =
+          await parser.start('test:/host/master.m3u8', playerInterface);
+      await loadAllStreamsFor(actual);
+      const video = actual.variants[0].video;
+
+      await video.createSegmentIndex();
+      goog.asserts.assert(video.segmentIndex != null, 'Null segmentIndex!');
+
+      const videoReference = Array.from(video.segmentIndex)[0];
+      expect(videoReference.getUris())
+          .toEqual(['test:/host/segment.mp4?token=1']);
+    });
   });
 
   describe('EXT-X-SESSION-DATA', () => {
