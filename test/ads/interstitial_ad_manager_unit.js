@@ -2642,6 +2642,65 @@ describe('Interstitial Ad manager', () => {
         expect(adBreakStarted()).toBe(false);
       });
 
+      describe('with a requested start time', () => {
+        /**
+         * @param {string} attributes
+         * @return {!Promise}
+         */
+        async function addPreRoll(attributes) {
+          const eventNode = TXml.parseXmlString([
+            '<Event duration="0" id="PRE" presentationTime="0">',
+            `<InsertPresentation uri="https://ads/pre.mpd" ${attributes}/>`,
+            '</Event>',
+          ].join(''));
+          goog.asserts.assert(eventNode, 'Should have a event node!');
+          await addRegion({
+            startTime: 0,
+            endTime: 0,
+            id: 'PRE',
+            schemeIdUri: 'urn:mpeg:dash:event:alternativeMPD:insert:2025',
+            eventNode,
+            value: '',
+            timescale: 1,
+          });
+        }
+
+        beforeEach(() => {
+          video.autoplay = true;
+          /** @type {!jasmine.Spy} */ (player.isLive).and.returnValue(false);
+          player.updateStartTime(4);
+        });
+
+        it('starts the content there after a pre-roll', async () => {
+          await addPreRoll('noJump="1"');
+          startStreaming();
+          await shaka.test.Util.shortDelay();
+
+          expect(holdSpy).toHaveBeenCalledTimes(1);
+          expect(adBreakStarted()).toBe(true);
+          expect(await hold).toBe(4);
+        });
+
+        it('does not play an ad break before it that can be jumped over',
+            async () => {
+              await addPreRoll('');
+              startStreaming();
+              await shaka.test.Util.shortDelay();
+
+              expect(holdSpy).not.toHaveBeenCalled();
+              expect(adBreakStarted()).toBe(false);
+            });
+
+        it('plays the ad break there', async () => {
+          await addBreak(2);
+          startStreaming();
+          await shaka.test.Util.shortDelay();
+
+          expect(adBreakStarted()).toBe(true);
+          expect(await hold).toBe(4);
+        });
+      });
+
       it('releases the content if the ad break is not played', async () => {
         video.autoplay = true;
         // Joined 5 s into an ad break clipped to 3 s: nothing is left to play.
