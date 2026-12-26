@@ -228,6 +228,35 @@ describe('NativeTextDisplayer', () => {
           [shakaCue]);
     });
 
+    it('escapes a less-than sign that does not start a tag', () => {
+      const styledCue = new shaka.text.Cue(20, 30, 'a < b & c');
+      styledCue.fontWeight = Cue.fontWeight.BOLD;
+
+      verifyHelper(
+          [
+            {startTime: 10, endTime: 20, text: 'I &lt;3 you'},
+            {startTime: 20, endTime: 30, text: '<b>a &lt; b & c</b>'},
+            {startTime: 30, endTime: 40, text: 'a &lt;b <i>c</i>'},
+          ],
+          [
+            new shaka.text.Cue(10, 20, 'I <3 you'),
+            styledCue,
+            new shaka.text.Cue(30, 40, 'a <b <i>c</i>'),
+          ]);
+    });
+
+    it('keeps tags and entities that are left in the payload', () => {
+      const payloads = [
+        '<i>Test <c.red>1</c>',
+        '<font color="red">Test',
+        '<00:00:01.000>Test',
+        '&copy; 2026',
+      ];
+      verifyHelper(
+          payloads.map((text) => ({startTime: 10, endTime: 20, text})),
+          payloads.map((text) => new shaka.text.Cue(10, 20, text)));
+    });
+
     it('adds linebreaks when a linebreak cue is seen', () => {
       const shakaCue = new shaka.text.Cue(10, 20, '');
       const nestedCue1 = new shaka.text.Cue(10, 20, 'Test1');
