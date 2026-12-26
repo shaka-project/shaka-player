@@ -7499,6 +7499,31 @@ describe('HlsParser', () => {
           }));
     });
 
+    it('counts DURATION from a START-DATE before the content', async () => {
+      const mediaPlaylist = [
+        '#EXTM3U\n',
+        '#EXT-X-TARGETDURATION:5\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-PROGRAM-DATE-TIME:2000-01-01T00:00:10.00Z\n',
+        '#EXTINF:5,\n',
+        'video1.ts\n',
+        '#EXT-X-DATERANGE:ID="0",START-DATE="2000-01-01T00:00:08.00Z",',
+        'DURATION=5,X-SHAKA="FOREVER"\n',
+        '#EXT-X-ENDLIST\n',
+      ].join('');
+
+      fakeNetEngine
+          .setResponseText('test:/master', mediaPlaylist)
+          .setResponseValue('test:/video1.ts', tsSegmentData);
+
+      await parser.start('test:/master', playerInterface);
+
+      expect(onMetadataSpy).toHaveBeenCalledOnceWith(
+          'com.apple.quicktime.HLS', 0, 3, jasmine.any(Array));
+      expect(onTimelineRegionAddedSpy).toHaveBeenCalledOnceWith(
+          jasmine.objectContaining({id: '0', startTime: 0, endTime: 3}));
+    });
+
     it('ignores if date ranges are in the past', async () => {
       const mediaPlaylist = [
         '#EXTM3U\n',
