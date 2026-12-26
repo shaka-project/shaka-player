@@ -3474,6 +3474,233 @@ describe('Interstitial Ad manager', () => {
     }
   });
 
+  describe('resume offset of an ad break', () => {
+    /** @type {number} */
+    let currentTime;
+    /** @type {boolean} */
+    let live;
+    /** @type {!jasmine.Spy} */
+    let loadSpy;
+
+    beforeEach(() => {
+      // Close enough to the ad break to request its asset list right away.
+      currentTime = 5;
+      live = false;
+      Object.defineProperty(video, 'currentTime', {
+        get: () => currentTime,
+        set: (value) => {
+          currentTime = value;
+        },
+        configurable: true,
+      });
+      Object.defineProperty(video, 'paused', {
+        get: () => false,
+        configurable: true,
+      });
+      spyOn(player, 'isLive').and.callFake(() => live);
+      spyOn(player, 'seekRange').and.callFake(
+          () => ({start: 5, end: live ? 5 : 100}));
+      const adPlayer = interstitialAdManager.getPlayer();
+      spyOn(adPlayer, 'preload').and.returnValue(Promise.resolve(null));
+      loadSpy = spyOn(adPlayer, 'load').and.returnValue(Promise.resolve());
+    });
+
+    /**
+     * Adds an ad break at 12 s with an asset list.
+     *
+     * @param {?number} resumeOffset
+     * @param {number=} assets
+     * @param {!Array<{key: string, data: string}>=} values
+     * @return {!Promise}
+     */
+    async function addAssetList(resumeOffset, assets = 2, values = []) {
+      networkingEngine.setDefaultText(JSON.stringify({
+        ASSETS: Array.from({length: assets}, (_, i) => ({
+          URI: `test:/ad${i}.m3u8`,
+          DURATION: 15,
+        })),
+      }));
+      await addMetadata({
+        type: 'com.apple.quicktime.HLS',
+        startTime: 12,
+        endTime: null,
+        values: [
+          {key: 'ID', data: 'BREAK'},
+          {key: 'X-ASSET-LIST', data: 'test:/list.json'},
+          ...(resumeOffset == null ? [] :
+              [{key: 'X-RESUME-OFFSET', data: String(resumeOffset)}]),
+          ...values,
+        ],
+      });
+    }
+
+    /**
+     * Plays the content up to the given position.
+     *
+     * @param {number} position
+     * @return {!Promise}
+     */
+    async function playTo(position) {
+      video.dispatchEvent(new Event('timeupdate'));
+      currentTime = position;
+      video.dispatchEvent(new Event('timeupdate'));
+      await shaka.test.Util.shortDelay();
+    }
+
+    /** @return {!Promise} */
+    async function completeAd() {
+      interstitialAdManager.getPlayer().dispatchEvent(
+          new shaka.util.FakeEvent('complete'));
+      await shaka.test.Util.shortDelay();
+    }
+
+    /** @return {number} */
+    function adBreaksEnded() {
+      return onEventSpy.calls.allArgs().filter(
+          (args) => args[0].type == 'ad-break-ended').length;
+    }
+
+    it('is applied once for all the ads', async () => {
+      await addAssetList(30, /* assets= */ 3);
+      await playTo(12.1);
+      expect(loadSpy).toHaveBeenCalledTimes(1);
+      expect(currentTime).toBeCloseTo(42.1);
+
+      await completeAd();
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      expect(currentTime).toBeCloseTo(42.1);
+
+      await completeAd();
+      expect(loadSpy).toHaveBeenCalledTimes(3);
+      expect(currentTime).toBeCloseTo(42.1);
+
+      await completeAd();
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(42.1);
+    });
+
+    it('is applied again when the ad break is played again', async () => {
+      await addAssetList(30);
+      await playTo(12.1);
+      await completeAd();
+      await completeAd();
+      expect(adBreaksEnded()).toBe(1);
+
+      currentTime = 5;
+      video.dispatchEvent(new Event('seeked'));
+      await playTo(12.1);
+      expect(loadSpy).toHaveBeenCalledTimes(3);
+      await completeAd();
+      await completeAd();
+      expect(adBreaksEnded()).toBe(2);
+      expect(currentTime).toBeCloseTo(42.1);
+    });
+
+    it('is applied once if an ad fails to load', async () => {
+      loadSpy.and.callFake((uri) => {
+        return uri.includes('ad0') ? Promise.reject(new shaka.util.Error(
+            shaka.util.Error.Severity.CRITICAL,
+            shaka.util.Error.Category.NETWORK,
+            shaka.util.Error.Code.BAD_HTTP_STATUS, uri, 404)) :
+            Promise.resolve();
+      });
+      await addAssetList(30);
+      await playTo(12.1);
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      await completeAd();
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(42.1);
+    });
+
+    it('is applied when the ads are skipped', async () => {
+      await addAssetList(30);
+      await playTo(12.1);
+      const started = onEventSpy.calls.allArgs().find(
+          (args) => args[0].type == 'ad-started');
+      started[0]['ad'].skip();
+      await shaka.test.Util.shortDelay();
+      expect(loadSpy).toHaveBeenCalledTimes(1);
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(42.1);
+    });
+
+    it('is applied once at the end for live streams', async () => {
+      live = true;
+      await addAssetList(30);
+      await playTo(12.1);
+      await completeAd();
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      expect(currentTime).toBeCloseTo(12.1);
+      await completeAd();
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(42.1);
+    });
+
+    it('does not matter without one', async () => {
+      await addAssetList(/* resumeOffset= */ null);
+      await playTo(12.1);
+      await completeAd();
+      await completeAd();
+      expect(adBreaksEnded()).toBe(1);
+      // The time that the ads were played for, which is short in this test.
+      expect(currentTime).toBeGreaterThan(12.1);
+      expect(currentTime).toBeLessThan(20);
+    });
+
+    it('is applied for each ad break at the same time', async () => {
+      const metadata = (id) => ({
+        type: 'com.apple.quicktime.HLS',
+        startTime: 12,
+        endTime: null,
+        values: [
+          {key: 'ID', data: id},
+          {key: 'X-ASSET-URI', data: `test:/${id}.m3u8`},
+          {key: 'X-RESUME-OFFSET', data: '10'},
+        ],
+      });
+      await addMetadata(metadata('A'));
+      await addMetadata(metadata('B'));
+      await playTo(12.1);
+      await completeAd();
+      await completeAd();
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(32.1);
+    });
+
+    it('of each ad is applied if they have layouts', async () => {
+      // They are presented through their linear default.
+      const ad = (id) => ({
+        id,
+        uri: `test:/${id}.mpd`,
+        mimeType: 'application/dash+xml',
+        duration: 10,
+        layouts: [{
+          type: 'squeezebackLShape',
+          layout: {
+            assets: [1, 2, 3, 4].map((i) => ({
+              type: 'application/dash+xml',
+              uri: `test:/layout${i}.mpd`,
+            })),
+          },
+        }],
+      });
+      await interstitialAdManager.addInterstitials(
+          shaka.ads.PublicInterstitial.fromAdBreak(
+              /** @type {shaka.extern.AdBreak} */ (/** @type {?} */ ({
+                id: 'BREAK',
+                startTime: 12,
+                ads: [ad('A'), ad('B')],
+              }))));
+      await playTo(12.1);
+      await completeAd();
+      await completeAd();
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      expect(adBreaksEnded()).toBe(1);
+      expect(currentTime).toBeCloseTo(32.1);
+    });
+  });
+
   /** @suppress {visibility} */
   describe('interstitialCooldown', () => {
     /** @param {number} cooldown */
