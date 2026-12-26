@@ -5484,6 +5484,40 @@ describe('Player', () => {
     }
   });
 
+  it('reports progress relative to the configured play range', async () => {
+    player.configure({playRangeStart: 10, playRangeEnd: 20});
+    video.currentTime = 10;
+    /** @type {!Array<{name: string, time: number}>} */
+    const progress = [];
+    const milestones = [
+      'started', 'firstquartile', 'midpoint', 'thirdquartile', 'complete',
+    ];
+    for (const name of milestones) {
+      player.addEventListener(name, () => {
+        progress.push({name, time: video.currentTime});
+      });
+    }
+
+    await player.load(fakeManifestUri, 10, fakeMimeType);
+    for (const time of [10, 12, 12.5, 14, 15, 17, 17.5, 19]) {
+      video.currentTime = time;
+      video.on['timeupdate']();
+    }
+    expect(video.pause).not.toHaveBeenCalled();
+
+    // A timeupdate can skip past the end without hitting it exactly.
+    video.currentTime = 20.1;
+    video.on['timeupdate']();
+    expect(video.pause).toHaveBeenCalledTimes(1);
+    expect(progress).toEqual([
+      {name: 'started', time: 10},
+      {name: 'firstquartile', time: 12.5},
+      {name: 'midpoint', time: 15},
+      {name: 'thirdquartile', time: 17.5},
+      {name: 'complete', time: 20.1},
+    ]);
+  });
+
   describe('complete event', () => {
     beforeEach(async () => {
       manifest = shaka.test.ManifestGenerator.generate((manifest) => {
@@ -5511,6 +5545,10 @@ describe('Player', () => {
       for (let i = 0; i < 5; i++) {
         onVideoProgress();
       }
+
+      // A late timeupdate must not poll or dispatch complete again.
+      video.currentTime = 20.1;
+      onVideoProgress();
 
       expect(order).toEqual(['poll', 'complete']);
     });
