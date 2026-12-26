@@ -2402,6 +2402,27 @@ describe('Player', () => {
       expect(onError).not.toHaveBeenCalled();
     });
 
+    it('loads the URL if the preload parser rejects start', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const error = makeHttpError();
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.start.and.callFake(() => Promise.reject(error));
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = spyOn(player, 'preload').and.callThrough();
+      await video.on['timeupdate']();
+      const manager = await preload.calls.mostRecent().returnValue;
+      await expectAsync(manager.waitForFinish()).toBeRejectedWith(error);
+
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => new shaka.test.FakeManifestParser(manifest));
+      await video.on['ended']();
+
+      expect(player.getAssetUri()).toBe(nextUrl);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('reports a failed load of the next URL once', async () => {
       onError.and.stub();
       const error = makeHttpError();
