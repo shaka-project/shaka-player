@@ -6361,6 +6361,110 @@ describe('HlsParser', () => {
           .toEqual(['test:/hls_test/segments/segment.mp4?token=1']);
     });
 
+    it('supports QUERYPARAM values that match a variable name', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="auth",VALUE="x"\n',
+        '#EXT-X-DEFINE:QUERYPARAM="token"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?t={$token}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4',
+      ].join('');
+
+      const masterUri = 'test:/host/master.m3u8?token=auth';
+      const mediaUri = 'test:/host/video.m3u8?t=auth';
+      fakeNetEngine
+          .setResponseText(masterUri, master)
+          .setResponseText(mediaUri, media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4', segmentData);
+
+      const actual = await parser.start(masterUri, playerInterface);
+      await loadAllStreamsFor(actual);
+
+      fakeNetEngine.expectRequest(
+          mediaUri,
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          {type:
+            shaka.net.NetworkingEngine.AdvancedRequestType.MEDIA_PLAYLIST});
+    });
+
+    it('does not overwrite an existing variable with QUERYPARAM', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="token",VALUE="old"\n',
+        '#EXT-X-DEFINE:QUERYPARAM="token"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?t={$token}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4',
+      ].join('');
+
+      const masterUri = 'test:/host/master.m3u8?token=new';
+      const mediaUri = 'test:/host/video.m3u8?t=old';
+      fakeNetEngine
+          .setResponseText(masterUri, master)
+          .setResponseText(mediaUri, media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4', segmentData);
+
+      const actual = await parser.start(masterUri, playerInterface);
+      await loadAllStreamsFor(actual);
+
+      fakeNetEngine.expectRequest(
+          mediaUri,
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          {type:
+            shaka.net.NetworkingEngine.AdvancedRequestType.MEDIA_PLAYLIST});
+    });
+
+    it('inserts variable values with $ sequences literally', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="sig",VALUE="a$$b$&c"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?s={$sig}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4',
+      ].join('');
+
+      const masterUri = 'test:/host/master.m3u8';
+      const mediaUri = 'test:/host/video.m3u8?s=a$$b$&c';
+      fakeNetEngine
+          .setResponseText(masterUri, master)
+          .setResponseText(mediaUri, media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4', segmentData);
+
+      const actual = await parser.start(masterUri, playerInterface);
+      await loadAllStreamsFor(actual);
+
+      fakeNetEngine.expectRequest(
+          mediaUri,
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          {type:
+            shaka.net.NetworkingEngine.AdvancedRequestType.MEDIA_PLAYLIST});
+    });
+
     it('supports hyphens in variable names and empty values', async () => {
       const master = [
         '#EXTM3U\n',
