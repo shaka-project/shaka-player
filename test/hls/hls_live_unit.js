@@ -4,6 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/**
+ * @typedef {{
+ *   discontinuity: boolean,
+ *   duration: number,
+ *   date: ?number,
+ * }}
+ */
+let HlsTestSegment;
+
 describe('HlsParser live', () => {
   const ManifestParser = shaka.test.ManifestParser;
 
@@ -2786,5 +2795,412 @@ describe('HlsParser live', () => {
     await testUpdate(manifest, mediaWithMorePartials);
 
     expect(video.segmentIndex.mergeAndEvict).toHaveBeenCalled();
+  });
+
+  describe('ads with another duration than their ad break', () => {
+    // 2026-01-01T00:00:00Z
+    const pdt0 = 1767225600;
+    const adBreakDuration = 10;
+    const contentSegments = 3;
+    // The duration of the ad minus the one of the ad break.
+    const allDifferences = [-2, -1, -0.98, -0.5, -0.02, 0.02, 0.5, 1, 2];
+
+    const masterWithAudio = [
+      '#EXTM3U\n',
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",LANGUAGE="en",NAME="en",',
+      'DEFAULT=YES,URI="audio"\n',
+      '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1.42c00d,mp4a.40.2",',
+      'RESOLUTION=640x360,AUDIO="aud"\n',
+      'video\n',
+      '#EXT-X-STREAM-INF:BANDWIDTH=400,CODECS="avc1.42c00d,mp4a.40.2",',
+      'RESOLUTION=1280x720,AUDIO="aud"\n',
+      'video2\n',
+    ].join('');
+
+    /** @type {!Array<HlsTestSegment>} */
+    let videoSegments;
+    /** @type {!Array<HlsTestSegment>} */
+    let audioSegments;
+
+    /**
+     * Content and ads by turns.  Like in the output of most ad stitchers, only
+     * the content has PROGRAM-DATE-TIME, and it skips the whole ad break.
+     *
+     * @param {boolean} isAudio
+     * @param {!Array<number>} differences One for each ad.
+     * @return {!Array<HlsTestSegment>}
+     */
+    function makeSegments(isAudio, differences) {
+      // Audio can only be cut between frames.
+      const cut = (time) => {
+        return isAudio ? Math.ceil(time * 48000 / 1024) * 1024 / 48000 : time;
+      };
+      const segments = [];
+      const add = (duration, date) => {
+        for (let time = 0; time < duration; time += 2) {
+          const end = Math.min(time + 2, duration);
+          segments.push({
+            discontinuity: time == 0 && segments.length > 0,
+            duration: cut(end) - cut(time),
+            date: date == null ? null : date + time,
+          });
+        }
+      };
+      let date = pdt0;
+      for (const difference of [...differences, null]) {
+        add(contentSegments * 2, date);
+        date += contentSegments * 2 + adBreakDuration;
+        if (difference != null) {
+          add(adBreakDuration + difference, null);
+        }
+      }
+      return segments;
+    }
+
+    /**
+     * @param {!Array<HlsTestSegment>} segments
+     * @param {number} first
+     * @param {number} last
+     * @param {!Array<string>=} extraTags
+     * @return {string}
+     */
+    function makeMedia(segments, first, last, extraTags = []) {
+      const discontinuitySequence =
+          segments.slice(0, first).filter((s) => s.discontinuity).length;
+      const lines = [
+        '#EXTM3U',
+        '#EXT-X-TARGETDURATION:3',
+        '#EXT-X-MAP:URI="init.mp4"',
+        `#EXT-X-MEDIA-SEQUENCE:${first}`,
+        `#EXT-X-DISCONTINUITY-SEQUENCE:${discontinuitySequence}`,
+        ...extraTags,
+      ];
+      for (let i = first; i <= last; i++) {
+        const {discontinuity, duration, date} = segments[i];
+        if (discontinuity) {
+          lines.push('#EXT-X-DISCONTINUITY');
+        }
+        if (date != null) {
+          lines.push('#EXT-X-PROGRAM-DATE-TIME:' +
+              new Date(date * 1000).toISOString());
+        }
+        lines.push(`#EXTINF:${duration.toFixed(5)},`, `seg${i}.mp4`);
+      }
+      return lines.join('\n') + '\n';
+    }
+
+    /**
+     * @param {!Array<number>} differences
+     */
+    function setDifferences(differences) {
+      videoSegments = makeSegments(/* isAudio= */ false, differences);
+      audioSegments = makeSegments(/* isAudio= */ true, differences);
+      expect(audioSegments.length).toBe(videoSegments.length);
+      fakeNetEngine
+          .setResponseText('test:/master', masterWithAudio)
+          .setResponseValue('test:/init.mp4', initSegmentData);
+      for (let i = 0; i < videoSegments.length; i++) {
+        fakeNetEngine.setResponseValue(`test:/seg${i}.mp4`, segmentData);
+      }
+    }
+
+    /**
+     * @param {number} first
+     * @param {number} last
+     * @param {!Array<string>=} extraTags
+     */
+    function setMedia(first, last, extraTags = []) {
+      const video = makeMedia(videoSegments, first, last, extraTags);
+      const audio = makeMedia(audioSegments, first, last, extraTags);
+      fakeNetEngine
+          .setResponseText('test:/video', video)
+          .setResponseText('test:/video2', video)
+          .setResponseText('test:/audio', audio);
+    }
+
+    /**
+     * @param {?shaka.extern.Stream} stream
+     * @return {!Map<number, !shaka.media.SegmentReference>} By the number of
+     *   the segment.
+     */
+    function getReferences(stream) {
+      const references = new Map();
+      const segmentIndex =
+        /** @type {!shaka.media.SegmentIndex} */ (stream.segmentIndex);
+      for (const reference of segmentIndex) {
+        if (reference) {
+          const number = /seg(\d+)\.mp4/.exec(reference.getUris()[0])[1];
+          references.set(Number(number), reference);
+        }
+      }
+      return references;
+    }
+
+    /**
+     * The largest gap or overlap between two segments.
+     *
+     * @param {?shaka.extern.Stream} stream
+     * @return {number}
+     */
+    function getLargestGap(stream) {
+      let largest = 0;
+      let previous = null;
+      for (const reference of getReferences(stream).values()) {
+        if (previous) {
+          largest = Math.max(
+              largest, Math.abs(reference.startTime - previous.endTime));
+        }
+        previous = reference;
+      }
+      return largest;
+    }
+
+    /**
+     * The largest difference between the start times of the same content
+     * segments in two streams.
+     *
+     * @param {?shaka.extern.Stream} stream1
+     * @param {?shaka.extern.Stream} stream2
+     * @return {number}
+     */
+    function getLargestShift(stream1, stream2) {
+      let largest = 0;
+      const references1 = getReferences(stream1);
+      const references2 = getReferences(stream2);
+      for (const number of references1.keys()) {
+        if (videoSegments[number].date != null && references2.has(number)) {
+          largest = Math.max(largest, Math.abs(
+              references1.get(number).startTime -
+              references2.get(number).startTime));
+        }
+      }
+      return largest;
+    }
+
+    // One audio frame at the end of the content and another one at the end of
+    // the ad.
+    const maxAudioGap = 2 * 1024 / 48000 + 0.001;
+
+    for (const difference of allDifferences) {
+      it(`don't leave a gap or an overlap (${difference} s)`, async () => {
+        setDifferences([difference, difference, difference]);
+        setMedia(0, videoSegments.length - 1, ['#EXT-X-PLAYLIST-TYPE:VOD']);
+        const manifest = await parser.start('test:/master', playerInterface);
+        const {video, audio} = manifest.variants[0];
+        await video.createSegmentIndex();
+        await audio.createSegmentIndex();
+
+        expect(getLargestGap(video)).toBeLessThan(0.001);
+        expect(getLargestGap(audio)).toBeLessThan(maxAudioGap);
+        expect(getLargestShift(video, audio)).toBeLessThan(0.001);
+      });
+    }
+
+    it('keep audio and video in sync if audio is loaded first', async () => {
+      setDifferences(allDifferences);
+      setMedia(0, videoSegments.length - 1, ['#EXT-X-PLAYLIST-TYPE:VOD']);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await audio.createSegmentIndex();
+      await video.createSegmentIndex();
+
+      expect(getLargestGap(audio)).toBeLessThan(maxAudioGap);
+      expect(getLargestGap(video)).toBeLessThan(maxAudioGap);
+      expect(getLargestShift(video, audio)).toBeLessThan(0.001);
+    });
+
+    it('stay continuous and in sync on live updates', async () => {
+      setDifferences(allDifferences);
+      const windowSize = 7;
+      setMedia(0, windowSize - 1);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await Promise.all(
+          [video.createSegmentIndex(), audio.createSegmentIndex()]);
+      const timeline = manifest.presentationTimeline;
+
+      const startTimes = new Map();
+      for (let first = 1; first + windowSize <= videoSegments.length;
+        first++) {
+        setMedia(first, first + windowSize - 1);
+        // eslint-disable-next-line no-await-in-loop
+        await delayForUpdatePeriod();
+
+        expect(getLargestGap(video)).toBeLessThan(maxAudioGap);
+        expect(getLargestGap(audio)).toBeLessThan(maxAudioGap);
+        expect(getLargestShift(video, audio)).toBeLessThan(0.001);
+        const references = getReferences(video);
+        expect(references.has(first + windowSize - 1)).toBe(true);
+        for (const number of references.keys()) {
+          const {startTime} = references.get(number);
+          // The known segments don't move.
+          if (startTimes.has(number)) {
+            expect(startTime).toBe(startTimes.get(number));
+          }
+          startTimes.set(number, startTime);
+          // The date of the content is still its real one.
+          const date = videoSegments[number].date;
+          if (date != null) {
+            expect(timeline.getProgramDateTimeForTime(startTime))
+                .toBeCloseTo(date, 3);
+          }
+        }
+      }
+    });
+
+    it('stay in sync on a quality change after they left the window',
+        async () => {
+          setDifferences([-0.5, -1, -2, 1]);
+          const windowSize = 4;
+          for (let first = 0; first + windowSize <= videoSegments.length;
+            first++) {
+            setMedia(0, 6);
+            parser.stop();
+            parser = new shaka.hls.HlsParser();
+            parser.configure(config);
+            // eslint-disable-next-line no-await-in-loop
+            const manifest = await parser.start(
+                'test:/master', playerInterface);
+            const {video, audio} = manifest.variants[0];
+            const video2 = manifest.variants[1].video;
+            // eslint-disable-next-line no-await-in-loop
+            await Promise.all(
+                [video.createSegmentIndex(), audio.createSegmentIndex()]);
+            for (let i = 1; i <= first; i++) {
+              setMedia(i, i + windowSize - 1);
+              // eslint-disable-next-line no-await-in-loop
+              await delayForUpdatePeriod();
+            }
+            setMedia(first, first + windowSize - 1);
+            // The window may start in the middle of an ad, which has no date.
+            // eslint-disable-next-line no-await-in-loop
+            await video2.createSegmentIndex();
+
+            const references = getReferences(video);
+            const references2 = getReferences(video2);
+            for (let i = first; i < first + windowSize; i++) {
+              expect(references2.get(i).startTime)
+                  .withContext(`segment ${i} of the window at ${first}`)
+                  .toBeCloseTo(references.get(i).startTime, 1);
+            }
+            expect(getLargestShift(video, video2)).toBeLessThan(0.001);
+          }
+        });
+
+    it('stay in sync after a disconnect', async () => {
+      setDifferences([-0.5, -1, 0.5]);
+      setMedia(0, 9);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await Promise.all(
+          [video.createSegmentIndex(), audio.createSegmentIndex()]);
+
+      // The ad at 11-15 was missed.
+      setMedia(16, 24);
+      await delayForUpdatePeriod();
+
+      expect(getReferences(video).has(24)).toBe(true);
+      expect(getLargestGap(video)).toBeLessThan(maxAudioGap);
+      expect(getLargestGap(audio)).toBeLessThan(maxAudioGap);
+      expect(getLargestShift(video, audio)).toBeLessThan(0.001);
+    });
+
+    it('are removed again if the discontinuities are not counted', async () => {
+      // Some servers don't add EXT-X-DISCONTINUITY-SEQUENCE.
+      setDifferences([-0.5, -0.5, -0.5, -0.5]);
+      const windowSize = 7;
+      const setUncountedMedia = (first) => {
+        for (const [uri, segments] of [
+          ['test:/video', videoSegments],
+          ['test:/audio', audioSegments],
+        ]) {
+          fakeNetEngine.setResponseText(uri,
+              makeMedia(segments, first, first + windowSize - 1)
+                  .replace(/#EXT-X-DISCONTINUITY-SEQUENCE:\d+\n/, ''));
+        }
+      };
+      setUncountedMedia(0);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await Promise.all(
+          [video.createSegmentIndex(), audio.createSegmentIndex()]);
+      for (let first = 1; first + windowSize <= videoSegments.length;
+        first++) {
+        setUncountedMedia(first);
+        // eslint-disable-next-line no-await-in-loop
+        await delayForUpdatePeriod();
+        expect(getLargestGap(video)).toBeLessThan(maxAudioGap);
+        expect(getLargestGap(audio)).toBeLessThan(maxAudioGap);
+        expect(getLargestShift(video, audio)).toBeLessThan(0.001);
+      }
+    });
+
+    it('keep the date ranges at the same content', async () => {
+      const onTimelineRegionAdded = jasmine.createSpy('onTimelineRegionAdded');
+      playerInterface.onTimelineRegionAdded =
+          shaka.test.Util.spyFunc(onTimelineRegionAdded);
+      setDifferences([-0.5, 0.5, -2, -1]);
+      const isoDate = (date) => new Date(date * 1000).toISOString();
+      const starts = [];
+      const tags = ['#EXT-X-PLAYLIST-TYPE:VOD'];
+      for (let i = 0; i < videoSegments.length; i++) {
+        const {date} = videoSegments[i];
+        if (date != null) {
+          starts.push(i);
+          // In the middle of each content segment, until its end.
+          tags.push(`#EXT-X-DATERANGE:ID="${i}",` +
+              `START-DATE="${isoDate(date + 1)}",` +
+              `END-DATE="${isoDate(date + 1.5)}"`);
+        }
+      }
+      setMedia(0, videoSegments.length - 1, tags);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await video.createSegmentIndex();
+      await audio.createSegmentIndex();
+
+      const regions = new Map(onTimelineRegionAdded.calls.allArgs()
+          .map(([region]) => [Number(region.id), region]));
+      const references = getReferences(video);
+      expect(Array.from(regions.keys())).toEqual(starts);
+      for (const [number, region] of regions) {
+        const {startTime} = references.get(number);
+        expect(region.startTime).toBeCloseTo(startTime + 1, 3);
+        expect(region.endTime).toBeCloseTo(startTime + 1.5, 3);
+      }
+    });
+
+    it('do not move a date range on live updates', async () => {
+      const onTimelineRegionAdded = jasmine.createSpy('onTimelineRegionAdded');
+      playerInterface.onTimelineRegionAdded =
+          shaka.test.Util.spyFunc(onTimelineRegionAdded);
+      setDifferences([-0.5, -1, 1]);
+      // At the start of the second ad break.
+      const date = new Date((pdt0 + 22) * 1000).toISOString();
+      const tags = [`#EXT-X-DATERANGE:ID="1",START-DATE="${date}",DURATION=10`];
+      const windowSize = 7;
+      setMedia(0, windowSize - 1);
+      const manifest = await parser.start('test:/master', playerInterface);
+      const {video, audio} = manifest.variants[0];
+      await Promise.all(
+          [video.createSegmentIndex(), audio.createSegmentIndex()]);
+      let adStartTime = NaN;
+      for (let first = 1; first + windowSize <= videoSegments.length;
+        first++) {
+        setMedia(first, first + windowSize - 1,
+            first + windowSize > 11 ? tags : []);
+        // eslint-disable-next-line no-await-in-loop
+        await delayForUpdatePeriod();
+        const adReference = getReferences(video).get(11);
+        if (adReference) {
+          adStartTime = adReference.startTime;
+        }
+      }
+
+      const startTimes = new Set(onTimelineRegionAdded.calls.allArgs()
+          .map(([region]) => region.startTime));
+      expect(startTimes.size).toBe(1);
+      expect(Array.from(startTimes)[0]).toBeCloseTo(adStartTime, 1);
+    });
   });
 });  // describe('HlsParser live')
