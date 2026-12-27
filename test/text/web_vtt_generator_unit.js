@@ -85,6 +85,15 @@ describe('WebVttGenerator', () => {
         '<i><u>Test1</u></i><b><i>Test2</i></b>Test3<u>Test4</u>\n\n');
   });
 
+  it('escapes a less-than sign that does not start a tag', () => {
+    verifyHelper(
+        [new shaka.text.Cue(20, 40, 'I <3 R&D')],
+        [],
+        'WEBVTT\n\n' +
+        '00:00:20.000 --> 00:00:40.000 align:middle\n' +
+        'I &lt;3 R&D\n\n');
+  });
+
   it('computes the time with ad cue points', () => {
     const shakaCue1 = new shaka.text.Cue(20, 30, 'Test');
     shakaCue1.textAlign = shaka.text.Cue.textAlign.LEFT;
