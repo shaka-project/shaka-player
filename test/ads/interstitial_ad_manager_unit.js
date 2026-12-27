@@ -2667,7 +2667,7 @@ describe('Interstitial Ad manager', () => {
 
         beforeEach(() => {
           video.autoplay = true;
-          /** @type {!jasmine.Spy} */ (player.isLive).and.returnValue(false);
+          shaka.test.Util.funcSpy(player.isLive).and.returnValue(false);
           player.updateStartTime(4);
         });
 
