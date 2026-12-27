@@ -6398,6 +6398,67 @@ describe('HlsParser', () => {
       expect(videoReference.getUris())
           .toEqual(['test:/host/segment.mp4?token=1']);
     });
+
+    it('checks QUERYPARAM variables by name, not by value', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="auth",VALUE="x"\n',
+        '#EXT-X-DEFINE:QUERYPARAM="token"\n',
+        '#EXT-X-DEFINE:QUERYPARAM="auth"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?token={$token}&auth={$auth}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4',
+      ].join('');
+
+      fakeNetEngine
+          .setResponseText('test:/host/master.m3u8?token=auth&auth=y', master)
+          .setResponseText('test:/host/video.m3u8?token=auth&auth=x', media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4', segmentData);
+
+      const actual = await parser.start(
+          'test:/host/master.m3u8?token=auth&auth=y', playerInterface);
+      await loadAllStreamsFor(actual);
+
+      fakeNetEngine.expectRequest(
+          'test:/host/video.m3u8?token=auth&auth=x',
+          shaka.net.NetworkingEngine.RequestType.MANIFEST);
+    });
+
+    it('keeps dollar signs in variable values', async () => {
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="sig",VALUE="s=a$$b$&c"\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4?{$sig}',
+      ].join('');
+
+      fakeNetEngine
+          .setResponseText('test:/host/media.m3u8', media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4?s=a$$b$&c', segmentData);
+
+      const actual =
+          await parser.start('test:/host/media.m3u8', playerInterface);
+      await loadAllStreamsFor(actual);
+      const video = actual.variants[0].video;
+
+      await video.createSegmentIndex();
+      goog.asserts.assert(video.segmentIndex != null, 'Null segmentIndex!');
+
+      const videoReference = Array.from(video.segmentIndex)[0];
+      expect(videoReference.getUris())
+          .toEqual(['test:/host/segment.mp4?s=a$$b$&c']);
+    });
   });
 
   describe('EXT-X-SESSION-DATA', () => {
