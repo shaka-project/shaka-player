@@ -307,6 +307,22 @@ describe('MpdUtils', () => {
       checkTimePoints(timePoints, result, 1, 0, Infinity);
     });
 
+    it('handles negative repetitions with presentationTimeOffset', () => {
+      const timePoints = [
+        createTimePoint(100, 10, 0),
+        createTimePoint(110, 10, -1),
+        createTimePoint(140, 10, 0),
+      ];
+      const result = [
+        {start: 0, end: 10},
+        {start: 10, end: 20},
+        {start: 20, end: 30},
+        {start: 30, end: 40},
+        {start: 40, end: 50},
+      ];
+      checkTimePoints(timePoints, result, 1, 100, Infinity);
+    });
+
     it('handles negative repetitions with uneven border', () => {
       const timePoints = [
         createTimePoint(0, 10, 0),
