@@ -288,6 +288,32 @@ describe('Mp4BoxParsers', () => {
     expect(parsedTkhd.height).toBe(64);
   });
 
+  for (const version of [0, 1]) {
+    it(`parses the language of MDHD boxes of version ${version}`, () => {
+      // The number of bytes of the times and the duration.
+      const size = version == 1 ? 8 : 4;
+      for (const language of ['eng', 'deu', 'kor', 'por', 'und', 'zza']) {
+        // Three 5-bit fields, each the difference with 0x60.
+        const [first, second, third] =
+            Array.from(language).map((char) => char.charCodeAt(0) - 0x60);
+        const packed = (first << 10) | (second << 5) | third;
+        const mdhdBox = new Uint8Array([
+          ...new Array(2 * size).fill(0x00), // Creation & Modification Time
+          0x00, 0x00, 0xbb, 0x80, // Timescale
+          ...new Array(size).fill(0xff), // Duration
+          packed >> 8, packed & 0xff, // Language
+          0x00, 0x00, // Predefined
+        ]);
+        const reader = new shaka.util.DataViewReader(
+            mdhdBox, shaka.util.DataViewReader.Endianness.BIG_ENDIAN);
+        const parsedMdhd =
+            shaka.util.Mp4BoxParsers.parseMDHD(reader, version);
+        expect(parsedMdhd.timescale).toBe(48000);
+        expect(parsedMdhd.language).toBe(language);
+      }
+    });
+  }
+
   it('parses SCHM box', () => {
     let encryptionScheme;
 
