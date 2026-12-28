@@ -2332,6 +2332,13 @@ describe('Player', () => {
       video.currentTime = 19;
     });
 
+    function makeHttpError() {
+      return new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.NETWORK,
+          shaka.util.Error.Code.BAD_HTTP_STATUS, nextUrl, 404);
+    }
+
     it('handles destruction during MIME type detection', async () => {
       const response = networkingEngine.delayNextRequest();
       networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
@@ -2348,10 +2355,7 @@ describe('Player', () => {
     });
 
     it('falls back to the next URL after a failed MIME lookup', async () => {
-      const error = new shaka.util.Error(
-          shaka.util.Error.Severity.CRITICAL,
-          shaka.util.Error.Category.NETWORK,
-          shaka.util.Error.Code.BAD_HTTP_STATUS, nextUrl, 404);
+      const error = makeHttpError();
       networkingEngine.setResponse(nextUrl, () => Promise.reject(error));
       const load = spyOn(player, 'load').and.returnValue(Promise.resolve());
 
@@ -2360,6 +2364,108 @@ describe('Player', () => {
           'Failed to preload the next URL', error);
       video.on['ended']();
       expect(load).toHaveBeenCalledWith(nextUrl);
+    });
+
+    it('reuses a live preload manager for the next URL', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const preload = spyOn(player, 'preload').and.callThrough();
+      await video.on['timeupdate']();
+      const manager = await preload.calls.mostRecent().returnValue;
+      await manager.waitForFinish();
+
+      const load = spyOn(player, 'load').and.callThrough();
+      await video.on['ended']();
+
+      expect(load).toHaveBeenCalledWith(manager);
+      expect(player.getAssetUri()).toBe(nextUrl);
+    });
+
+    it('loads the URL if the preload destroyed itself', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      const failed = Promise.withResolvers();
+      parser.start.and.callFake((uri, playerInterface) => {
+        playerInterface.onError(makeHttpError());
+        failed.resolve();
+        return new Promise(() => {});
+      });
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      await video.on['timeupdate']();
+      await failed.promise;
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => new shaka.test.FakeManifestParser(manifest));
+      await video.on['ended']();
+
+      expect(player.getAssetUri()).toBe(nextUrl);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('loads the URL if the preload parser rejects start', async () => {
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const error = makeHttpError();
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.start.and.callFake(() => Promise.reject(error));
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      const preload = spyOn(player, 'preload').and.callThrough();
+      await video.on['timeupdate']();
+      const manager = await preload.calls.mostRecent().returnValue;
+      await expectAsync(manager.waitForFinish()).toBeRejectedWith(error);
+
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => new shaka.test.FakeManifestParser(manifest));
+      await video.on['ended']();
+
+      expect(player.getAssetUri()).toBe(nextUrl);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed load of the next URL once', async () => {
+      onError.and.stub();
+      const error = makeHttpError();
+      networkingEngine.setResponse(nextUrl, () => Promise.reject(error));
+
+      await video.on['ended']();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(
+          jasmine.objectContaining({detail: error}));
+    });
+
+    it('does not repeat an error reported by the parser', async () => {
+      onError.and.stub();
+      networkingEngine.setHeaders(nextUrl, {'content-type': fakeMimeType});
+      const error = makeHttpError();
+      const parser = new shaka.test.FakeManifestParser(manifest);
+      parser.start.and.callFake((uri, playerInterface) => {
+        playerInterface.onError(error);
+        return new Promise(() => {});
+      });
+      shaka.media.ManifestParser.registerParserByMime(
+          fakeMimeType, () => parser);
+
+      await video.on['ended']();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(
+          jasmine.objectContaining({detail: error}));
+    });
+
+    it('ignores an interrupted load of the next URL', async () => {
+      const error = new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.PLAYER,
+          shaka.util.Error.Code.LOAD_INTERRUPTED);
+      const load = spyOn(player, 'load').and.callFake(
+          () => Promise.reject(error));
+
+      await video.on['ended']();
+
+      expect(load).toHaveBeenCalledWith(nextUrl);
+      expect(onError).not.toHaveBeenCalled();
     });
   });
 
