@@ -5653,6 +5653,31 @@ describe('HlsParser', () => {
       await verifyError(master, media, error);
     });
 
+    it('if a variable is not declared', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="auth",VALUE="token=1"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video?{$token}',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'main.mp4',
+      ].join('');
+
+      const error = new shaka.util.Error(
+          shaka.util.Error.Severity.CRITICAL,
+          shaka.util.Error.Category.MANIFEST,
+          Code.HLS_VARIABLE_NOT_FOUND,
+          'token');
+
+      await verifyError(master, media, error);
+    });
+
     describe('if required attributes are missing', () => {
       /**
        * @param {string} master
@@ -6463,6 +6488,83 @@ describe('HlsParser', () => {
           shaka.net.NetworkingEngine.RequestType.MANIFEST,
           {type:
             shaka.net.NetworkingEngine.AdvancedRequestType.MEDIA_PLAYLIST});
+    });
+
+    it('inserts values containing variable references literally', async () => {
+      // The reference comes from the query, because a VALUE attribute is itself
+      // subject to variable substitution according to the spec.
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:QUERYPARAM="a"\n',
+        '#EXT-X-DEFINE:NAME="b",VALUE="x"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?a={$a}&b={$b}\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4',
+      ].join('');
+
+      const masterUri = 'test:/host/master.m3u8?a={$b}';
+      const mediaUri = 'test:/host/video.m3u8?a={$b}&b=x';
+      fakeNetEngine
+          .setResponseText(masterUri, master)
+          .setResponseText(mediaUri, media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue('test:/host/segment.mp4', segmentData);
+
+      const actual = await parser.start(masterUri, playerInterface);
+      await loadAllStreamsFor(actual);
+
+      fakeNetEngine.expectRequest(
+          mediaUri,
+          shaka.net.NetworkingEngine.RequestType.MANIFEST,
+          {type:
+            shaka.net.NetworkingEngine.AdvancedRequestType.MEDIA_PLAYLIST});
+    });
+
+    it('does not overwrite an existing variable with IMPORT', async () => {
+      const master = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="a",VALUE="global"\n',
+        '#EXT-X-DEFINE:NAME="b",VALUE="global"\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1"\n',
+        'video.m3u8?b=query\n',
+      ].join('');
+
+      const media = [
+        '#EXTM3U\n',
+        '#EXT-X-DEFINE:NAME="a",VALUE="local"\n',
+        '#EXT-X-DEFINE:QUERYPARAM="b"\n',
+        '#EXT-X-DEFINE:IMPORT="a"\n',
+        '#EXT-X-DEFINE:IMPORT="b"\n',
+        '#EXT-X-PLAYLIST-TYPE:VOD\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        '#EXTINF:5,\n',
+        'segment.mp4?a={$a}&b={$b}',
+      ].join('');
+
+      const segmentUri = 'test:/host/segment.mp4?a=local&b=query';
+      fakeNetEngine
+          .setResponseText('test:/host/master.m3u8', master)
+          .setResponseText('test:/host/video.m3u8?b=query', media)
+          .setResponseValue('test:/host/init.mp4', initSegmentData)
+          .setResponseValue(segmentUri, segmentData);
+
+      const actual =
+          await parser.start('test:/host/master.m3u8', playerInterface);
+      await loadAllStreamsFor(actual);
+      const video = actual.variants[0].video;
+
+      await video.createSegmentIndex();
+      goog.asserts.assert(video.segmentIndex != null, 'Null segmentIndex!');
+
+      const videoReference = Array.from(video.segmentIndex)[0];
+      expect(videoReference.getUris()).toEqual([segmentUri]);
     });
 
     it('supports hyphens in variable names and empty values', async () => {
