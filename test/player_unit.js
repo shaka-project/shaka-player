@@ -5546,11 +5546,24 @@ describe('Player', () => {
         onVideoProgress();
       }
 
-      // A late timeupdate must not poll or dispatch complete again.
-      video.currentTime = 20.1;
-      onVideoProgress();
-
       expect(order).toEqual(['poll', 'complete']);
+    });
+
+    it('fires again when the same item repeats without a reload', () => {
+      spyOn(player, 'seekRange').and.returnValue({start: 0, end: 20});
+      /** @type {!Array<number>} */
+      const completions = [];
+      player.addEventListener('complete', () => {
+        completions.push(video.currentTime);
+      });
+
+      // QueueManager repeats by seeking back to the start.
+      for (const time of [0, 5, 10, 15, 20, 0, 19, 20.1]) {
+        video.currentTime = time;
+        video.on['timeupdate']();
+      }
+
+      expect(completions).toEqual([20, 20.1]);
     });
 
     /**
