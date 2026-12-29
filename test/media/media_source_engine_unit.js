@@ -1888,6 +1888,131 @@ describe('MediaSourceEngine', () => {
           'video/mp2t; codecs="avc1.42E01E"');
       expect(timestamp).toBeNull();
     });
+
+    describe('of MP4 with B-frames', () => {
+      const timescale = 30;
+      const syncFlags = 0x02000000;
+      const nonSyncFlags = 0x01010000;
+      // I P B B, as they are decoded, with the frames shown as I B B P.
+      const offsets = [1, 3, 0, 0];
+
+      /**
+       * @param {string} type
+       * @param {!Array<number>} payload 32-bit values
+       * @return {!Array<number>}
+       */
+      const box = (type, payload) => {
+        const chars = Array.from(type).map((c) => c.charCodeAt(0));
+        const typeCode = chars.reduce((code, c) => code * 256 + c, 0);
+        return [8 + payload.length * 4, typeCode, ...payload];
+      };
+
+      /**
+       * @param {!Array<number>} compositionOffsets
+       * @param {number=} flags
+       * @param {number=} version
+       * @param {boolean=} hasDuration
+       * @return {!BufferSource} A segment decoded from 10 s on.
+       */
+      const makeSegment = (compositionOffsets, flags = syncFlags, version = 0,
+          hasDuration = true) => {
+        const tfhd = hasDuration ?
+            box('tfhd', [0x020028, 1, 1, flags]) :
+            box('tfhd', [0x020020, 1, flags]);
+        const words = box('moof', box('traf', [
+          ...tfhd,
+          ...box('tfdt', [0, 10 * timescale]),
+          ...box('trun', [
+            version * 0x01000000 + 0x000800,
+            compositionOffsets.length,
+            ...compositionOffsets,
+          ]),
+        ]));
+        const view = new DataView(new ArrayBuffer(words.length * 4));
+        words.forEach((word, i) => view.setUint32(i * 4, word >>> 0));
+        return shaka.util.BufferUtils.toUint8(view);
+      };
+
+      /**
+       * @param {!BufferSource} data
+       * @param {number=} editListOffset
+       * @param {shaka.util.ManifestParserUtils.ContentType=} contentType
+       * @param {string=} manifestType
+       * @return {!Promise<{timestamp: ?number, startsMidGop: boolean}>}
+       */
+      const parse = async (data, editListOffset = 0,
+          contentType = ContentType.VIDEO,
+          manifestType = shaka.media.ManifestParser.HLS) => {
+        const initObject = new Map();
+        initObject.set(ContentType.VIDEO, fakeVideoStream);
+        await mediaSourceEngine.init(initObject, /* sequenceMode= */ false,
+            manifestType);
+        const reference = dummyReference(0, 10);
+        reference.initSegmentReference = new shaka.media.InitSegmentReference(
+            () => [], 0, null, /* mediaQuality= */ null, timescale);
+        reference.initSegmentReference.editListOffset = editListOffset;
+        return mediaSourceEngine.getTimestampAndDispatchMetadata(
+            contentType, data, reference, fakeStream, 'video/mp4');
+      };
+
+      it('starts at the first frame shown', async () => {
+        const {timestamp, startsMidGop} = await parse(makeSegment(offsets));
+        expect(timestamp).toBeCloseTo(10 + 1 / timescale, 6);
+        expect(startsMidGop).toBe(false);
+      });
+
+      it('starts at a frame shown before the key frame', async () => {
+        // An open GOP: the key frame is shown after the two that follow it.
+        const {timestamp} = await parse(makeSegment([3, 0, 0, 3]));
+        expect(timestamp).toBeCloseTo(10 + 1 / timescale, 6);
+      });
+
+      it('starts at the key frame if durations are unknown', async () => {
+        const {timestamp} =
+            await parse(makeSegment(offsets, syncFlags, /* version= */ 0,
+                /* hasDuration= */ false));
+        expect(timestamp).toBeCloseTo(10 + 1 / timescale, 6);
+      });
+
+      it('handles negative composition offsets', async () => {
+        const {timestamp} =
+            await parse(makeSegment([0, 2, -1, -1], syncFlags,
+                /* version= */ 1));
+        expect(timestamp).toBeCloseTo(10, 6);
+      });
+
+      it('takes away what the edit list does', async () => {
+        const {timestamp} = await parse(
+            makeSegment(offsets), /* editListOffset= */ 1 / timescale);
+        expect(timestamp).toBeCloseTo(10, 6);
+      });
+
+      it('tells segments that start in the middle of a GOP', async () => {
+        const {startsMidGop} =
+            await parse(makeSegment(offsets, nonSyncFlags));
+        expect(startsMidGop).toBe(true);
+      });
+
+      it('changes nothing without B-frames', async () => {
+        const {timestamp, startsMidGop} = await parse(
+            makeSegment([0, 0, 0, 0], nonSyncFlags));
+        expect(timestamp).toBeCloseTo(10, 6);
+        expect(startsMidGop).toBe(false);
+      });
+
+      it('changes nothing for audio', async () => {
+        const {timestamp} = await parse(
+            makeSegment(offsets), /* editListOffset= */ 0, ContentType.AUDIO);
+        expect(timestamp).toBeCloseTo(10, 6);
+      });
+
+      it('changes nothing for DASH', async () => {
+        const {timestamp} = await parse(
+            makeSegment(offsets), /* editListOffset= */ 0, ContentType.VIDEO,
+            shaka.media.ManifestParser.DASH);
+        expect(timestamp).toBeCloseTo(10, 6);
+      });
+    });
   });
 
   describe('in-band SCTE-35', () => {

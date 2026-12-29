@@ -831,4 +831,62 @@ describe('Mp4BoxParsers', () => {
       });
     });
   });
+
+  describe('edit lists', () => {
+    /**
+     * @param {!Array<number>} words
+     * @return {!shaka.util.DataViewReader}
+     */
+    const makeReader = (words) => {
+      const view = new DataView(new ArrayBuffer(words.length * 4));
+      words.forEach((word, i) => view.setUint32(i * 4, word));
+      return new shaka.util.DataViewReader(
+          view, shaka.util.DataViewReader.Endianness.BIG_ENDIAN);
+    };
+    const Mp4BoxParsers = shaka.util.Mp4BoxParsers;
+    const rate = 0x00010000;
+    const empty = 0xffffffff;
+
+    it('gets the start of the first edit', () => {
+      const expected = {emptyDuration: 0, mediaTime: 1024};
+      expect(Mp4BoxParsers.parseELST(
+          makeReader([1, 0, 1024, rate]), /* version= */ 0))
+          .toEqual(expected);
+      expect(Mp4BoxParsers.parseELST(
+          makeReader([1, 0, 0, 0, 1024, rate]), /* version= */ 1))
+          .toEqual(expected);
+    });
+
+    it('gets how long the empty edits before it are', () => {
+      const expected = {emptyDuration: 66, mediaTime: 1024};
+      expect(Mp4BoxParsers.parseELST(
+          makeReader([2, 66, empty, rate, 0, 1024, rate]), /* version= */ 0))
+          .toEqual(expected);
+      expect(Mp4BoxParsers.parseELST(
+          makeReader([2, 0, 66, empty, empty, rate, 0, 0, 0, 1024, rate]),
+          /* version= */ 1)).toEqual(expected);
+    });
+
+    it('handles a list without edits', () => {
+      expect(Mp4BoxParsers.parseELST(makeReader([0]), /* version= */ 0))
+          .toEqual({emptyDuration: 0, mediaTime: 0});
+    });
+
+    it('gets how much earlier frames are presented', () => {
+      expect(Mp4BoxParsers.getEditListOffset(
+          {emptyDuration: 0, mediaTime: 1024}, 15360, 1000))
+          .toBe(1024 / 15360);
+      // 66 ms are 1013.76 units of the track.
+      expect(Mp4BoxParsers.getEditListOffset(
+          {emptyDuration: 66, mediaTime: 1024}, 15360, 1000))
+          .toBe((1024 - 1013) / 15360);
+    });
+
+    it('gets the timescale of the movie', () => {
+      expect(Mp4BoxParsers.parseMVHDTimescale(
+          makeReader([1, 2, 1000, 3]), /* version= */ 0)).toBe(1000);
+      expect(Mp4BoxParsers.parseMVHDTimescale(
+          makeReader([0, 1, 0, 2, 1000]), /* version= */ 1)).toBe(1000);
+    });
+  });
 });
