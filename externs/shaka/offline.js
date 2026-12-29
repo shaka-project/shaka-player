@@ -127,6 +127,7 @@ shaka.extern.ManifestDB;
  *   colorGamut: (string|undefined),
  *   videoLayout: (string|undefined),
  *   kind: (string|undefined),
+ *   explicitTextRole: (string|undefined),
  *   language: string,
  *   originalLanguage: (?string|undefined),
  *   label: ?string,
@@ -179,6 +180,8 @@ shaka.extern.ManifestDB;
  *   The Stream's video layout info.
  * @property {(string|undefined)} kind
  *   The kind of text stream; undefined for audio/video.
+ * @property {(string|undefined)} explicitTextRole
+ *   The DASH role represented by kind, if explicitly declared.
  * @property {string} language
  *   The language of the stream; '' for video.
  * @property {(?string|undefined)} originalLanguage

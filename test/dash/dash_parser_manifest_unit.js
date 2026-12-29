@@ -2297,6 +2297,62 @@ describe('DashParser Manifest', () => {
     expect(textStream.forced).toBe(true);
   });
 
+  // https://github.com/shaka-project/shaka-player/issues/11271
+  it('matches explicit text roles without changing language-only selection',
+      async () => {
+        const period = [
+          '  <Period duration="PT30S">',
+          '    <AdaptationSet mimeType="video/mp4">',
+          '      <Representation id="video">',
+          '        <BaseURL>v.mp4</BaseURL>',
+          '        <SegmentBase indexRange="100-200" />',
+          '      </Representation>',
+          '    </AdaptationSet>',
+          '    <AdaptationSet mimeType="text/vtt" lang="en">',
+          '      <Role value="subtitle"/><Role value="main"/>',
+          '      <Representation id="sub"><BaseURL>s.vtt</BaseURL>',
+          '      </Representation>',
+          '    </AdaptationSet>',
+          '    <AdaptationSet mimeType="text/vtt" lang="en">',
+          '      <Role value="caption"/>',
+          '      <Representation id="cc"><BaseURL>c.vtt</BaseURL>',
+          '      </Representation>',
+          '    </AdaptationSet>',
+          '    <AdaptationSet mimeType="text/vtt" lang="fr">',
+          '      <Role value="main"/>',
+          '      <Representation id="fr"><BaseURL>f.vtt</BaseURL>',
+          '      </Representation>',
+          '    </AdaptationSet>',
+          '  </Period>',
+        ].join('\n');
+
+        // Only the second period explicitly declares the subtitle role.
+        const first = period.replace('<Role value="subtitle"/>', '');
+        const source = `<MPD minBufferTime="PT1S">${first}${period}</MPD>`;
+        fakeNetEngine.setResponseText('dummy://foo', source);
+        const manifest = await parser.start('dummy://foo', playerInterface);
+        const StreamUtils = shaka.util.StreamUtils;
+        const tracks = manifest.textStreams.map(StreamUtils.textStreamToTrack);
+        const [sub, cc, main] = manifest.textStreams;
+        const select = (language, role) => {
+          return shaka.util.StreamUtils.filterStreamsByTextPreferences(
+              manifest.textStreams, [
+                {language, role, format: '', forced: false},
+              ]);
+        };
+        expect(sub.roles).toEqual(['main']);
+        expect(cc.roles).toEqual([]);
+        expect(main.kind).toBe('subtitle');
+        expect(select('en', 'subtitle')).toEqual([sub]);
+        expect(select('en', 'caption')).toEqual([cc]);
+        expect(select('en', 'main')).toEqual([sub]);
+        expect(select('en', '')).toEqual([cc]);
+        expect(select('fr', 'subtitle')).toEqual([]);
+        expect(StreamUtils.filterStreamsByTextPreferences(tracks, [
+          {language: 'en', role: 'caption', format: '', forced: false},
+        ])).toEqual([tracks[1]]);
+      });
+
   it('adds an implied subtitle role when kind defaults to subtitle',
       async () => {
         // A text AdaptationSet with no Role/Accessibility elements at all
