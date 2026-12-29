@@ -977,10 +977,12 @@ describe('HlsParser', () => {
      * @param {!Array<!Map<string, string>>} captionResults
      * @param {boolean=} isLive
      * @param {?shaka.media.InitSegmentReference=} candidateInit
+     * @param {!Array<!shaka.media.SegmentReference>=} references
      * @return {!Promise<shaka.extern.BasicInfo>}
      */
     async function probeSegments(
-        captionResults, isLive = false, candidateInit = null) {
+        captionResults, isLive = false, candidateInit = null,
+        references = makeReferences(candidateInit)) {
       const privateParser = /** @type {?} */ (parser);
       if (isLive) {
         spyOn(parser, 'isLive_').and.returnValue(true);
@@ -1000,7 +1002,7 @@ describe('HlsParser', () => {
       });
 
       const basicInfo = await privateParser.getBasicInfoFromSegments_(
-          makeReferences(candidateInit), /* probeClosedCaptions= */ true);
+          references, /* probeClosedCaptions= */ true);
       expect(getInfoSpy).toHaveBeenCalled();
       return basicInfo;
     }
@@ -1051,6 +1053,21 @@ describe('HlsParser', () => {
       expect(shaka.media.SegmentUtils.getBasicInfoFromMp4)
           .toHaveBeenCalledTimes(3);
       expect(getInfoSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not probe a segment that has no URI yet', async () => {
+      // In low latency HLS, the last segment may consist only of an
+      // EXT-X-PRELOAD-HINT, and has no URI until its EXTINF is published.
+      const references = makeReferences().slice(0, 2);
+      const pending = references[1];
+      spyOn(pending, 'getUris').and.returnValue([]);
+
+      const basicInfo = await probeSegments(
+          [new Map()], /* isLive= */ true, /* candidateInit= */ null,
+          references);
+
+      expect(basicInfo.closedCaptions.size).toBe(0);
+      expect(getInfoSpy).not.toHaveBeenCalledWith(pending, 1);
     });
 
     it('propagates detected captions to sibling video renditions', () => {
