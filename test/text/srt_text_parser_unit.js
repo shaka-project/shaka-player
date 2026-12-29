@@ -19,35 +19,33 @@ describe('SrtTextParser', () => {
         });
   });
 
-  it('preserves lines and cues with mixed CR, CRLF and LF endings', () => {
-    verifyHelper(
-        [
-          {startTime: 1, endTime: 2, payload: 'One\nTwo'},
-          {startTime: 3, endTime: 4, payload: 'Three'},
-        ],
-        '1\r00:00:01,000 --> 00:00:02,000\rOne\rTwo\r\r\n' +
-        '2\r\n00:00:03,000 --> 00:00:04,000\nThree\r\n',
-        {
-          periodStart: 0,
-          segmentStart: 0,
-          segmentEnd: 0,
-          vttOffset: 0,
-          isMpegTs: false,
-        });
-  });
-
-  it('still accepts Windows files with a doubled CR before LF', () => {
-    verifyHelper(
-        [{startTime: 1, endTime: 2, payload: 'One'}],
-        '1\r\r\n00:00:01,000 --> 00:00:02,000\r\r\nOne\r\r\n',
-        {
-          periodStart: 0,
-          segmentStart: 0,
-          segmentEnd: 0,
-          vttOffset: 0,
-          isMpegTs: false,
-        });
-  });
+  for (const [name, first, rest] of [
+    ['CR only', '\r', '\r'],
+    ['doubled CR before LF', '\r\r\n', '\r\r\n'],
+    ['CRLF followed by doubled CR before LF', '\r\n', '\r\r\n'],
+    ['tripled CR before LF', '\r\r\r\n', '\r\r\r\n'],
+  ]) {
+    it('preserves multiline text and both cues with ' + name, () => {
+      verifyHelper(
+          [
+            {startTime: 1, endTime: 2, payload: 'One\nTwo'},
+            {startTime: 3, endTime: 4, payload: 'Three'},
+          ],
+          '1' + first + [
+            '00:00:01,000 --> 00:00:02,000',
+            'One', 'Two', '',
+            '2', '00:00:03,000 --> 00:00:04,000',
+            'Three',
+          ].join(rest),
+          {
+            periodStart: 0,
+            segmentStart: 0,
+            segmentEnd: 0,
+            vttOffset: 0,
+            isMpegTs: false,
+          });
+    });
+  }
 
   it('handles a blank line at the end of the file', () => {
     verifyHelper(
