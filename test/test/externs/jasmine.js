@@ -539,6 +539,13 @@ jasmine.Env.prototype.configure = function(config) {};
 jasmine.Env.prototype.execute = function() {};
 
 
+/**
+ * @param {!Object} reporter An object with any of the reporter methods, such
+ *   as specStarted and specDone.
+ */
+jasmine.Env.prototype.addReporter = function(reporter) {};
+
+
 /** @return {!jasmine.Env} */
 jasmine.getEnv = function() {};
 
