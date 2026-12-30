@@ -4,11 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// cspell:words bien
-
-// TODO: Comparing screenshots to reference images has been too fragile.
-// Replace the tests of where text is placed with ones that measure it, and
-// decide what to do with the tests of how it is styled.
+// TODO: Comparing screenshots to reference images has been too fragile.  Decide
+// what to do with these tests of how text is styled.
 xfilterDescribe('Cue layout', shaka.test.TextLayoutTests.supported, () => {
   /** @type {shaka.test.TextLayoutTests} */
   let helper;
@@ -58,145 +55,11 @@ xfilterDescribe('Cue layout', shaka.test.TextLayoutTests.supported, () => {
     defineTests();
   });
 
+  // Where cues are placed, which cues are shown, and how their lines break are
+  // measured by the tests in ui_text_displayer_positioning_integration.js,
+  // ui_text_displayer_layout_integration.js, and
+  // native_text_displayer_layout_integration.js.
   function defineTests() {
-    it('basic cue', async () => {
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'Captain\'s log, stardate 41636.9'),
-      ]);
-
-      await helper.checkScreenshot('basic-cue');
-    });
-
-    it('cue with newline', async () => {
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'Captain\'s log,\nstardate 41636.9'),
-      ]);
-
-      await helper.checkScreenshot('cue-with-newline');
-    });
-
-    it('two basic cues', async () => {
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'Captain\'s log,'),
-        new shaka.text.Cue(0, 1, 'stardate 41636.9'),
-      ]);
-
-      await helper.checkScreenshot('two-basic-cues');
-    });
-
-    // Regression test for #2497
-    // Only one cue should be displayed.
-    it('duplicate cues', async () => {
-      // In reality, this occurs when a VTT cue crossed a segment boundary and
-      // appears in more than one segment.  So we must simulate this with two
-      // calls to append().
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'Captain\'s log, stardate 41636.9'),
-      ]);
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'Captain\'s log, stardate 41636.9'),
-      ]);
-
-      await helper.checkScreenshot('duplicate-cues');
-    });
-
-    // Regression test for #3151
-    // Only one cue should be displayed.  Note, however, that we don't control
-    // this in a browser's native display.  As of Sep 2022, both Firefox and
-    // Safari>=16 do the right thing in native text display.  Chrome and Edge
-    // show both cues in this edge case.  When we control the display of text
-    // through the UI & DOM, we can always get the timing right.
-    it('cues ending exactly now', async () => {
-      // At time exactly 1, this cue should _not_ be displayed any more.
-      helper.textDisplayer.append([
-        new shaka.text.Cue(0, 1, 'This cue is over and gone.'),
-      ]);
-      // At time exactly 1, this cue should _just_ be starting.
-      helper.textDisplayer.append([
-        new shaka.text.Cue(1, 2, 'This cue is just starting.'),
-      ]);
-
-      await helper.checkScreenshot('end-time-edge-case', /* time= */ 1);
-    });
-
-    // Regression test for #2524
-    it('two nested cues', async () => {
-      const cue = new shaka.text.Cue(0, 1, '');
-      cue.nestedCues = [
-        new shaka.text.Cue(0, 1, 'Captain\'s log, '),
-        new shaka.text.Cue(0, 1, 'stardate 41636.9'),
-      ];
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('two-nested-cues');
-    });
-
-    // Distinct from "newline" test above, which has a literal \n character in
-    // the text payload.  This uses a nested "lineBreak" cue, which is what you
-    // get with <br> in TTML.
-    it('nested cues with linebreak', async () => {
-      const cue = new shaka.text.Cue(0, 1, '');
-      cue.nestedCues = [
-        new shaka.text.Cue(0, 1, 'Captain\'s log,'),
-        shaka.text.Cue.lineBreak(0, 1),
-        new shaka.text.Cue(0, 1, 'stardate 41636.9'),
-      ];
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('nested-cues-with-linebreak');
-    });
-
-    // Regression test for #3600
-    it('cue positioning', async () => {
-      const cue = new shaka.text.Cue(0, 1, 'Text');
-      cue.line = 10;
-      cue.lineInterpretation = shaka.text.Cue.lineInterpretation.PERCENTAGE;
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('cue-position');
-    });
-
-    // Regression test for #2157 and #2584
-    it('region positioning', async () => {
-      const nestedCue = new shaka.text.Cue(
-          0, 1, 'Captain\'s log, stardate 41636.9');
-
-      const cue = new shaka.text.Cue(0, 1, '');
-      cue.region.id = '1';
-      cue.region.viewportAnchorX = 70;  // %
-      cue.region.viewportAnchorY = 35;  // %
-      cue.region.width = 30;  // %
-      cue.region.height = 65;  // %
-      cue.nestedCues = [nestedCue];
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('region-position');
-    });
-
-    // Regression test for #3379, in which the displayAlign was not respected,
-    // placing text at the top of the region instead of the bottom.
-    it('region with display alignment', async () => {
-      const cue = new shaka.text.Cue(0, 1, '');
-
-      cue.region.id = '1';
-      cue.region.viewportAnchorX = 10;
-      cue.region.viewportAnchorY = 10;
-      cue.region.width = 80;
-      cue.region.height = 80;
-
-      cue.positionAlign = shaka.text.Cue.positionAlign.CENTER;
-      cue.lineAlign = shaka.text.Cue.lineAlign.CENTER;
-      cue.displayAlign = shaka.text.Cue.displayAlign.AFTER;
-
-      cue.nestedCues = [
-        // For those who don't speak Unicode, \xbf is an upside down "?".
-        new shaka.text.Cue(0, 1, '\xbfBien?'),
-      ];
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('region-with-display-alignment');
-    });
-
     // Regression test for #2188
     it('bitmap-based cues', async () => {
       const cue = new shaka.text.Cue(0, 1, '');
@@ -269,20 +132,6 @@ xfilterDescribe('Cue layout', shaka.test.TextLayoutTests.supported, () => {
       helper.textDisplayer.append([cue]);
 
       await helper.checkScreenshot('deeply-nested-cues');
-    });
-
-    // Regression test for #4567, in which "end" line alignment for VTT was
-    // inverted.
-    it('line alignment', async () => {
-      const cue = new shaka.text.Cue(0, 1, 'Captain\'s log, stardate 41636.9');
-
-      cue.line = 70;
-      cue.lineInterpretation = shaka.text.Cue.lineInterpretation.PERCENTAGE;
-      cue.lineAlign = shaka.text.Cue.lineAlign.END;
-
-      helper.textDisplayer.append([cue]);
-
-      await helper.checkScreenshot('line-alignment');
     });
   }
 });
