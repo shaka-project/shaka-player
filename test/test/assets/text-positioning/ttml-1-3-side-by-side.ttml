@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xml:lang="en"
+    xmlns="http://www.w3.org/ns/ttml"
+    xmlns:tts="http://www.w3.org/ns/ttml#styling">
+  <head>
+    <layout>
+      <region xml:id="rA" tts:origin="5% 80%" tts:extent="40% 10%"/>
+      <region xml:id="rB" tts:origin="55% 80%" tts:extent="40% 10%"/>
+    </layout>
+  </head>
+  <body>
+    <div>
+      <p begin="00:00:00.000" end="00:01:00.000" region="rA">LEFT BOX</p>
+      <p begin="00:00:00.000" end="00:01:00.000" region="rB">RIGHT BOX</p>
+    </div>
+  </body>
+</tt>

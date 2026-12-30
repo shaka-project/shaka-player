@@ -24,14 +24,14 @@ shaka.test.LayoutTests = class {
   }
 
   /**
-   * Waits for a particular font to be loaded.  Useful in screenshot tests to
-   * make sure we have consistent results with regard to the web fonts we load
-   * in the UI.
+   * Waits for a particular font to be loaded.  Useful in layout tests to make
+   * sure we have consistent results with regard to the web fonts we load in
+   * the UI.
    *
    * @param {string} name
    * @return {!Promise}
    */
-  async waitForFont(name) {
+  static async waitForFont(name) {
     await new Promise((resolve, reject) => {
       // https://github.com/zachleat/fontfaceonload
       // eslint-disable-next-line new-cap
@@ -281,7 +281,7 @@ shaka.test.DomTextLayoutTests = class extends shaka.test.TextLayoutTests {
       removeEventListener: () => {},
     };
 
-    await this.waitForFont('Roboto');
+    await shaka.test.LayoutTests.waitForFont('Roboto');
   }
 
   /** @override */

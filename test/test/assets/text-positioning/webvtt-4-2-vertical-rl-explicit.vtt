@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 vertical:rl line:0 position:10% align:start
+Vertical, right edge - text reads top-to-bottom, pinned to the right edge of the screen, starting 10% down from the top.

@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 position:90% size:50% align:center
+Right edge, clamped - this text is positioned near the right edge with an oversized width. The player should clamp it to a roughly 20% wide column against the right side. Multiple short lines wrapping here confirm the clamp is working correctly.

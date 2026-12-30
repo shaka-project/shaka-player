@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 line:0% position:0% align:start
+Top-left corner - this text should be anchored to the top-left corner of the screen.
