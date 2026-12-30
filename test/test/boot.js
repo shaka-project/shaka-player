@@ -773,9 +773,32 @@ async function setupTestEnvironment() {
   // detected.
   shaka.polyfill.installAll();
 
+  await maximizeWindow();
   await checkSupport();
 
   configureJasmineEnvironment();
+}
+
+/**
+ * Enlarges the browser window as much as the screen allows, if it was launched
+ * via WebDriver, so that larger elements fit in screenshots.  This is done
+ * before any tests run, so they all see the same window.  Other browsers are
+ * left as they are.
+ *
+ * @return {!Promise}
+ */
+async function maximizeWindow() {
+  try {
+    const result = await shaka.test.LayoutTests.maximizeWindow();
+    if (result.resized) {
+      // Give the layout a moment to catch up with the new window size.
+      await shaka.test.Util.delay(1);
+    }
+    // eslint-disable-next-line no-restricted-syntax
+  } catch (error) {
+    // Running the tests matters more than the size of the window.
+    console.log('Failed to maximize the window:', error);
+  }
 }
 
 /**
