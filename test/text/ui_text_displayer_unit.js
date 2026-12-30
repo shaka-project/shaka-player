@@ -254,6 +254,49 @@ describe('UITextDisplayer', () => {
     }
   });
 
+  // In vertical text, lines stack horizontally, so the width of the cue box is
+  // the size of its lines.  From the WebVTT spec: "If the WebVTT cue writing
+  // direction is horizontal, then let width be size vw and height be auto.
+  // Otherwise, let width be auto and height be size vh."
+  // See https://www.w3.org/TR/webvtt1/#apply-webvtt-cue-settings
+  //
+  // If the box were as wide as the video, its text could be on the opposite
+  // side from its line.
+  for (const textAlign of [
+    shaka.text.Cue.textAlign.START,
+    shaka.text.Cue.textAlign.END,
+    shaka.text.Cue.textAlign.LEFT,
+    shaka.text.Cue.textAlign.RIGHT,
+  ]) {
+    it(`fits vertical cues to their lines with align:${textAlign}`,
+        async () => {
+          const Cue = shaka.text.Cue;
+          for (const writingMode of [
+            Cue.writingMode.VERTICAL_RIGHT_TO_LEFT,
+            Cue.writingMode.VERTICAL_LEFT_TO_RIGHT,
+          ]) {
+            const cue = new Cue(0, 100, 'Vertical');
+            cue.writingMode = writingMode;
+            cue.textAlign = textAlign;
+            cue.line = 0;
+            cue.size = 100;
+
+            textDisplayer.setTextVisibility(true);
+            textDisplayer.append([cue]);
+            // eslint-disable-next-line no-await-in-loop
+            await updateCaptions();
+
+            const cueElement = /** @type {!HTMLElement} */(
+              videoContainer.querySelector('.shaka-text-container > div'));
+            expect(cueElement.style.width).withContext(writingMode).toBe('');
+            expect(cueElement.style.height).withContext(writingMode)
+                .not.toBe('');
+
+            textDisplayer.remove(0, 100);
+          }
+        });
+  }
+
   describe('TTML paragraphs', () => {
     /**
      * Shows a paragraph in a body and a div, the way the TTML parser nests
