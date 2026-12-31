@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 size:50% position:25% align:start
+Start anchor - the left edge of this text should align with the 25% mark from the left. Box spans 25% to 75%.

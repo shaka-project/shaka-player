@@ -528,6 +528,21 @@ shaka.test.Util.customMatchers_ = {
       },
     };
   },
+  // Custom matcher for numbers that may differ by a known tolerance, such as
+  // layout measurements.  Jasmine's toBeCloseTo() takes a number of decimal
+  // digits instead, which can't express a tolerance like 5px.
+  toBeNear: (util) => {
+    return {
+      compare: (actual, expected, tolerance) => {
+        const result = {};
+        result.pass = Math.abs(actual - expected) <= tolerance;
+        result.message = 'Expected ' + actual +
+            (result.pass ? ' not' : '') +
+            ' to be within ' + tolerance + ' of ' + expected;
+        return result;
+      },
+    };
+  },
 };
 
 beforeEach(() => {

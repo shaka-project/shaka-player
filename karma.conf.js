@@ -324,6 +324,7 @@ module.exports = (config) => {
       {pattern: 'test/test/assets/lcevc-sei/*', included: false},
       {pattern: 'test/test/assets/lcevc-sei-ts/*', included: false},
       {pattern: 'test/test/assets/lcevc-dual-track/*', included: false},
+      {pattern: 'test/test/assets/text-positioning/*', included: false},
       {pattern: 'dist/shaka-player.experimental.js', included: false},
       {pattern: 'dist/shaka-player.transmuxer-worker.js', included: false},
       // eslint-disable-next-line @stylistic/max-len

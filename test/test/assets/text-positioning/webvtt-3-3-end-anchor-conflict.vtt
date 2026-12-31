@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 size:50% position:10% align:end
+Narrow left column - this text is right-aligned and pinned 10% from the left edge. The requested width was too large and should be clamped to fit. Multiple short lines wrapping in a narrow column confirm correct behavior.

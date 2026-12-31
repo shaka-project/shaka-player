@@ -188,6 +188,15 @@ jasmine.Matchers.prototype.toHaveBeenCalledOnceMore = function() {};
 jasmine.Matchers.prototype.toHaveBeenCalledOnceMoreWith = function(args) {};
 
 /**
+ * A custom matcher for checking that a number is within a tolerance of
+ * another, inclusive.
+ *
+ * @param {number} expected
+ * @param {number} tolerance
+ */
+jasmine.Matchers.prototype.toBeNear = function(expected, tolerance) {};
+
+/**
  * @param {?} context
  * @return {!jasmine.Matchers}
  */

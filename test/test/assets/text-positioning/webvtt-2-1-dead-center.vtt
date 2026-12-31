@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 line:50% position:50% align:center
+Dead center - this text should be exactly centered on the screen, both left-right and top-bottom.

@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 position:90% size:15% align:center
+Right edge, no clamp - this text fits without adjustment, spanning roughly 82% to 97% across the screen.

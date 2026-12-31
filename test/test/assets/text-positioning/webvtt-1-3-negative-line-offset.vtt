@@ -1,0 +1,4 @@
+WEBVTT
+
+00:00:00.000 --> 00:01:00.000 line:-3
+Three lines up - this text should appear three line-heights above the bottom of the screen.

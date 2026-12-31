@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xml:lang="en"
+    xmlns="http://www.w3.org/ns/ttml"
+    xmlns:tts="http://www.w3.org/ns/ttml#styling">
+  <head>
+    <layout>
+      <region xml:id="r1" tts:origin="10% 10%" tts:extent="30% 80%" tts:writingMode="tbrl" tts:displayAlign="after"/>
+    </layout>
+  </head>
+  <body>
+    <div>
+      <p begin="00:00:00.000" end="00:01:00.000" region="r1">Vertical text - flows top-to-bottom, columns stack against the left edge of the region.</p>
+    </div>
+  </body>
+</tt>

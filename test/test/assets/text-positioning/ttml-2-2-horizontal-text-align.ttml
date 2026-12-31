@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xml:lang="en"
+    xmlns="http://www.w3.org/ns/ttml"
+    xmlns:tts="http://www.w3.org/ns/ttml#styling">
+  <head>
+    <layout>
+      <region xml:id="rStart" tts:origin="5% 30%"  tts:extent="25% 10%" tts:textAlign="start"/>
+      <region xml:id="rCenter" tts:origin="37% 30%" tts:extent="25% 10%" tts:textAlign="center"/>
+      <region xml:id="rEnd" tts:origin="70% 30%" tts:extent="25% 10%" tts:textAlign="end"/>
+    </layout>
+  </head>
+  <body>
+    <div>
+      <p begin="00:00:00.000" end="00:01:00.000" region="rStart">LEFT</p>
+      <p begin="00:00:00.000" end="00:01:00.000" region="rCenter">CENTER</p>
+      <p begin="00:00:00.000" end="00:01:00.000" region="rEnd">RIGHT</p>
+    </div>
+  </body>
+</tt>
