@@ -12,6 +12,9 @@
 @import (css, inline) "../node_modules/awesomplete/awesomplete.css";
 @import (css, inline) "../node_modules/tippy.js/index.css";
 
+// This has to come after MDL, since it overrides its styles.
+@import url("dark_mode.less");
+
 @accent-border-color: #8080ff;
 @error-color: #d84a38;
 @drawer-width: 550px;

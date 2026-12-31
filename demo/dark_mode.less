@@ -1,0 +1,271 @@
+/** @license
+ * Shaka Player
+ * Copyright 2016 Google LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* stylelint-disable selector-class-pattern -- MDL classes can't be changed */
+
+/* The dark mode of the demo, for users whose system or browser asks for it.
+ * Without that preference, or in browsers that don't support this media query,
+ * the light mode is used.  Everything here is an override of the light mode.
+ *
+ * MDL has no dark mode and hard-codes its colors, so its components have to be
+ * overridden one by one. */
+
+@dark-background: #121212;
+@dark-surface: #1e1e1e;
+@dark-surface-raised: #2c2c2c;
+@dark-border-color: rgba(255, 255, 255, 12%);
+@dark-text-color: rgba(255, 255, 255, 87%);
+@dark-secondary-text-color: rgba(255, 255, 255, 60%);
+@dark-disabled-text-color: rgba(255, 255, 255, 38%);
+@dark-primary-color: #9fa8da;  /* MDL's indigo, in a lighter shade */
+@dark-primary-track-color: rgba(159, 168, 218, 50%);
+@dark-error-text-color: #ff8a80;  /* MDL's red, in a lighter shade */
+
+@media (prefers-color-scheme: dark) {
+  /* Besides styling the root, this makes the overrides more specific than the
+   * styles that they override. */
+  :root {
+    background-color: @dark-background;
+    color: @dark-text-color;
+
+    /* Makes the browser draw scrollbars and native form controls in dark. */
+    color-scheme: dark;
+
+    /* The player looks the same in both modes, so undo what it would inherit
+     * from the page.  Without the color scheme, the iframes that ads are
+     * rendered in would also get an opaque background. */
+    .video-container {
+      color: rgba(0, 0, 0, 87%);  /* copied from MDL stylesheet */
+      color-scheme: normal;
+    }
+
+    .app-header,
+    .mdl-layout__drawer,
+    .mdl-mega-footer,
+    #contents {
+      ::selection {
+        background: @mdl-button-color;
+      }
+    }
+
+    /* Page layout. */
+    .app-header {
+      background-color: @dark-surface;
+      color: @dark-text-color;
+
+      .mdl-layout__drawer-button {
+        color: @dark-text-color;
+      }
+    }
+
+    .mdl-layout__drawer {
+      background: @dark-surface;
+      border-right-color: @dark-border-color;
+      color: @dark-text-color;
+    }
+
+    .mdl-mega-footer {
+      background-color: @dark-surface;
+    }
+
+    /* Buttons. */
+    .mdl-button {
+      color: @dark-text-color;
+
+      &:focus:not(:active) {
+        /* An overlay, to work on top of any background color. */
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 12%), rgba(255, 255, 255, 12%));
+      }
+    }
+
+    .mdl-button.mdl-button--colored {
+      color: @dark-primary-color;
+    }
+
+    .mdl-button.mdl-button--accent {
+      color: rgb(68, 138, 255);  /* copied from MDL stylesheet */
+    }
+
+    .mdl-button--raised.mdl-button--colored,
+    .mdl-button--raised.mdl-button--accent,
+    .mdl-button--fab.mdl-button--colored {
+      color: white;
+    }
+
+    .mdl-button[disabled][disabled] {
+      color: @dark-disabled-text-color;
+    }
+
+    .mdl-button--raised[disabled][disabled],
+    .mdl-button--fab[disabled][disabled] {
+      background-color: @dark-border-color;
+    }
+
+    /* Text fields. */
+    .mdl-textfield__input {
+      border-bottom-color: rgba(255, 255, 255, 24%);
+    }
+
+    .mdl-textfield__label {
+      color: @dark-secondary-text-color;
+
+      &::after {
+        background-color: @dark-primary-color;
+      }
+    }
+
+    .mdl-textfield--floating-label.is-focused .mdl-textfield__label,
+    .mdl-textfield--floating-label.is-dirty .mdl-textfield__label,
+    .mdl-textfield--floating-label.has-placeholder .mdl-textfield__label {
+      color: @dark-primary-color;
+    }
+
+    .mdl-textfield.is-disabled .mdl-textfield__input,
+    .mdl-textfield.is-disabled.is-disabled .mdl-textfield__label {
+      color: @dark-disabled-text-color;
+    }
+
+    .mdl-textfield.is-invalid {
+      .mdl-textfield__input {
+        border-color: @dark-error-text-color;
+      }
+
+      .mdl-textfield__label {
+        color: @dark-error-text-color;
+
+        &::after {
+          background-color: @dark-error-text-color;
+        }
+      }
+    }
+
+    .mdl-textfield__error {
+      color: @dark-error-text-color;
+    }
+
+    .awesomplete > ul {
+      background: @dark-surface-raised;
+      border-color: @dark-border-color;
+
+      &::before {
+        background: @dark-surface-raised;
+      }
+
+      > li:hover {
+        background: hsl(205deg, 40%, 25%);
+        color: white;
+      }
+    }
+
+    /* Switches. */
+    .mdl-switch__track {
+      background: rgba(255, 255, 255, 30%);
+    }
+
+    .mdl-switch__thumb {
+      background: #bdbdbd;
+    }
+
+    .mdl-switch.is-checked {
+      .mdl-switch__track {
+        background: @dark-primary-track-color;
+      }
+
+      .mdl-switch__thumb {
+        background: @dark-primary-color;
+      }
+    }
+
+    .mdl-switch.is-focused .mdl-switch__focus-helper {
+      background-color: rgba(255, 255, 255, 10%);
+      box-shadow: 0 0 0 20px rgba(255, 255, 255, 10%);
+    }
+
+    .mdl-switch.is-disabled {
+      .mdl-switch__track {
+        background: @dark-border-color;
+      }
+
+      .mdl-switch__thumb {
+        background: #616161;
+      }
+
+      .mdl-switch__label {
+        color: @dark-disabled-text-color;
+      }
+    }
+
+    /* Dialogs. */
+    .mdl-dialog {
+      background: @dark-surface-raised;
+      border-color: @dark-border-color;
+      color: @dark-text-color;
+
+      &::backdrop {
+        background: rgba(0, 0, 0, 60%);
+      }
+
+      /* The backdrop made by dialog-polyfill. */
+      + .backdrop {
+        background: rgba(0, 0, 0, 60%);
+      }
+    }
+
+    /* Asset cards. */
+    .mdl-card {
+      background: @dark-surface;
+    }
+
+    .mdl-card__title {
+      color: @dark-text-color;
+    }
+
+    .mdl-card__supporting-text {
+      color: @dark-secondary-text-color;
+    }
+
+    .mdl-card__actions.mdl-card--border {
+      border-top-color: @dark-border-color;
+    }
+
+    .asset-card-unsupported {
+      background-color: #333;
+    }
+
+    .asset-card img {
+      /* Many of these images have a white background. */
+      filter: brightness(75%);
+    }
+
+    .feature-icon {
+      /* These are black images, so they can't just inherit the text color. */
+      filter: invert(1);
+    }
+
+    .progress-circle-bar {
+      stroke: @dark-primary-color;
+    }
+
+    .progress-circle-back {
+      stroke: #444;
+    }
+
+    /* Preference list entries. */
+    .pref-entry {
+      background: @dark-surface-raised;
+      border-color: @dark-border-color;
+    }
+
+    .pref-entry-number {
+      color: @dark-primary-color;
+    }
+
+    .pref-entry-delete {
+      color: @dark-error-text-color;
+    }
+  }
+}

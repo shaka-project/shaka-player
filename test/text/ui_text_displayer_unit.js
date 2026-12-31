@@ -254,6 +254,49 @@ describe('UITextDisplayer', () => {
     }
   });
 
+  // In vertical text, lines stack horizontally, so the width of the cue box is
+  // the size of its lines.  From the WebVTT spec: "If the WebVTT cue writing
+  // direction is horizontal, then let width be size vw and height be auto.
+  // Otherwise, let width be auto and height be size vh."
+  // See https://www.w3.org/TR/webvtt1/#apply-webvtt-cue-settings
+  //
+  // If the box were as wide as the video, its text could be on the opposite
+  // side from its line.
+  for (const textAlign of [
+    shaka.text.Cue.textAlign.START,
+    shaka.text.Cue.textAlign.END,
+    shaka.text.Cue.textAlign.LEFT,
+    shaka.text.Cue.textAlign.RIGHT,
+  ]) {
+    it(`fits vertical cues to their lines with align:${textAlign}`,
+        async () => {
+          const Cue = shaka.text.Cue;
+          for (const writingMode of [
+            Cue.writingMode.VERTICAL_RIGHT_TO_LEFT,
+            Cue.writingMode.VERTICAL_LEFT_TO_RIGHT,
+          ]) {
+            const cue = new Cue(0, 100, 'Vertical');
+            cue.writingMode = writingMode;
+            cue.textAlign = textAlign;
+            cue.line = 0;
+            cue.size = 100;
+
+            textDisplayer.setTextVisibility(true);
+            textDisplayer.append([cue]);
+            // eslint-disable-next-line no-await-in-loop
+            await updateCaptions();
+
+            const cueElement = /** @type {!HTMLElement} */(
+              videoContainer.querySelector('.shaka-text-container > div'));
+            expect(cueElement.style.width).withContext(writingMode).toBe('');
+            expect(cueElement.style.height).withContext(writingMode)
+                .not.toBe('');
+
+            textDisplayer.remove(0, 100);
+          }
+        });
+  }
+
   describe('TTML paragraphs', () => {
     /**
      * Shows a paragraph in a body and a div, the way the TTML parser nests
@@ -342,11 +385,7 @@ describe('UITextDisplayer', () => {
       expect(wrapper.style.width).toBe('100%');
       expect(wrapper.parentElement.style.width).toBe('100%');
       expect(element.parentElement.style.width).toBe('100%');
-      // Older browsers don't support self-end in flex layout, and get the
-      // flex-end fallback instead.
-      const alignSelf = CSS.supports('align-self', 'self-end') ?
-          'self-end' : 'flex-end';
-      expect(element.style.alignSelf).toBe(alignSelf);
+      expect(element.style.alignSelf).toBe('flex-end');
 
       // The words of the paragraph are not floated, which would reverse them.
       for (const child of Array.from(element.childNodes)) {
@@ -374,12 +413,27 @@ describe('UITextDisplayer', () => {
       paragraph.nestedCues = [span('First'), lineBreak(), span('Second')];
       const element = await showParagraph(paragraph);
 
-      // Older browsers don't support self-end in flex layout, and get the
-      // flex-end fallback instead.
-      const alignSelf = CSS.supports('align-self', 'self-end') ?
-          'self-end' : 'flex-end';
-      expect(element.style.alignSelf).toBe(alignSelf);
+      expect(element.style.alignSelf).toBe('flex-end');
       expect(element.style.textAlign).toBe('start');
+    });
+
+    // TTML aligns to the start or end of the paragraph's own direction, but
+    // flex-start and flex-end are those of its container.
+    it('aligns paragraphs by their own direction', async () => {
+      const Cue = shaka.text.Cue;
+      const paragraph = new Cue(0, 100, '');
+      paragraph.direction = Cue.direction.HORIZONTAL_RIGHT_TO_LEFT;
+      paragraph.textAlign = Cue.textAlign.START;
+      paragraph.nestedCues = [span('Right')];
+      const element = await showParagraph(paragraph);
+
+      // The start of right-to-left text is on the right, which is the end of
+      // its left-to-right container.
+      expect(element.style.alignSelf).toBe('flex-end');
+      const rect = element.getBoundingClientRect();
+      const containerRect = element.parentElement.getBoundingClientRect();
+      expect(containerRect.width).toBeGreaterThan(rect.width * 2);
+      expect(Math.abs(rect.right - containerRect.right)).toBeLessThan(2);
     });
 
     it('keeps the display of ruby', async () => {

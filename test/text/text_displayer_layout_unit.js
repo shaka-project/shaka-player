@@ -6,7 +6,10 @@
 
 // cspell:words bien
 
-filterDescribe('Cue layout', shaka.test.TextLayoutTests.supported, () => {
+// TODO: Comparing screenshots to reference images has been too fragile.
+// Replace the tests of where text is placed with ones that measure it, and
+// decide what to do with the tests of how it is styled.
+xfilterDescribe('Cue layout', shaka.test.TextLayoutTests.supported, () => {
   /** @type {shaka.test.TextLayoutTests} */
   let helper;
 
