@@ -73,6 +73,66 @@ shaka.test.LayoutTests = class {
   }
 
   /**
+   * Asks Karma to enlarge this browser's window to the available size of the
+   * screen, via the WebDriver connection, so that larger elements fit in
+   * screenshots.  This is done once, before the tests start.
+   *
+   * @return {!Promise<shaka.test.LayoutTests.MaximizeResult>} Whether the
+   *   window was resized, how, and why the other ways failed.  Only desktop
+   *   browsers are resized.
+   */
+  static async maximizeWindow() {
+    const size = '&width=' + window.screen.availWidth +
+        '&height=' + window.screen.availHeight;
+    const buffer = await shaka.test.Util.fetch(
+        '/screenshot/maximize' + location.search + size);
+    const json = shaka.util.StringUtils.fromUTF8(buffer);
+    return /** @type {shaka.test.LayoutTests.MaximizeResult} */(
+      JSON.parse(json));
+  }
+
+  /**
+   * Asks Karma to turn the screen to landscape, via the WebDriver connection,
+   * so that larger elements fit in screenshots.  Only Chrome on Android is
+   * turned.  Other browsers are left as they are.
+   *
+   * @return {!Promise}
+   */
+  static async enterLandscape() {
+    const buffer = await shaka.test.Util.fetch(
+        '/screenshot/landscape' + location.search);
+    const json = shaka.util.StringUtils.fromUTF8(buffer);
+    const result =
+    /** @type {shaka.test.LayoutTests.LandscapeResult} */(JSON.parse(json));
+    if (result.error) {
+      // The tests can still run in portrait, only smaller.
+      console.warn('Failed to turn the screen to landscape: ' + result.error);
+    }
+    if (result.rotated) {
+      // Wait for the viewport to turn, then a little longer for it to settle.
+      for (let i = 0; i < 50 && window.innerWidth < window.innerHeight; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await shaka.test.Util.delay(0.1);
+      }
+      await shaka.test.Util.delay(1);
+    }
+  }
+
+  /**
+   * Undoes enterLandscape().  Leaving fullscreen also releases the lock on the
+   * orientation of the screen.
+   *
+   * @return {!Promise}
+   */
+  static async exitLandscape() {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      // Give the viewport a moment to turn back, before other tests run.
+      await shaka.test.Util.delay(1);
+    }
+  }
+
+  /**
    * Asks Karma to take a screenshot for us via the WebDriver connection and
    * compare it to the "official" screenshot for this test and platform.  Sets
    * an expectation that the new screenshot does not differ from the official
@@ -157,6 +217,35 @@ shaka.test.LayoutTests = class {
     element.style.padding = '0';
   }
 };
+
+/**
+ * @typedef {{
+ *   resized: boolean,
+ *   method: ?string,
+ *   errors: !Array<string>,
+ * }}
+ *
+ * @property {boolean} resized
+ *   True if the window was resized.
+ * @property {?string} method
+ *   The WebDriver command that resized it, if any.
+ * @property {!Array<string>} errors
+ *   Why the commands tried before that one failed, or why none were tried.
+ */
+shaka.test.LayoutTests.MaximizeResult;
+
+/**
+ * @typedef {{
+ *   rotated: boolean,
+ *   error: ?string,
+ * }}
+ *
+ * @property {boolean} rotated
+ *   True if the screen was turned to landscape.
+ * @property {?string} error
+ *   Why it failed, if it was tried.
+ */
+shaka.test.LayoutTests.LandscapeResult;
 
 shaka.test.TextLayoutTests = class extends shaka.test.LayoutTests {
   /** @param {string} prefix */
