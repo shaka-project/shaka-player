@@ -1859,6 +1859,62 @@ describe('MediaSourceEngine', () => {
       expect(timestamp).toBeCloseTo(56.013333, 3);
     });
 
+    describe('TS video with B-frames', () => {
+      /** @type {!BufferSource} */
+      let segment;
+
+      beforeAll(async () => {
+        // The first frame is decoded at 10 s and presented 1/30 s later.
+        segment = await Util.fetch(
+            '/base/test/test/assets/hls-ts-h264/fileSequence0.ts');
+      });
+
+      /** @param {boolean=} ignoreManifestTimestamps */
+      const init = async (ignoreManifestTimestamps = false) => {
+        await mediaSourceEngine.init(new Map(), /* sequenceMode= */ false,
+            shaka.media.ManifestParser.HLS, ignoreManifestTimestamps);
+      };
+
+      const readTimestamp = () => {
+        return mediaSourceEngine.getTimestampAndDispatchMetadata(
+            ContentType.VIDEO, segment, dummyReference(0, 6), fakeStream,
+            'video/mp2t').timestamp;
+      };
+
+      const enableVideoPts = () => {
+        const config =
+            shaka.util.PlayerConfiguration.createDefault().mediaSource;
+        config.useTsVideoPts = true;
+        mediaSourceEngine.configure(config);
+      };
+
+      it('keeps the decode time by default', async () => {
+        await init();
+
+        const timestamp = readTimestamp();
+
+        expect(timestamp).toBe(10);
+      });
+
+      it('uses the first presentation time when requested', async () => {
+        enableVideoPts();
+        await init();
+
+        const timestamp = readTimestamp();
+
+        expect(timestamp).toBeCloseTo(10 + 1 / 30, 6);
+      });
+
+      it('ignores the option with manifest timestamps disabled', async () => {
+        enableVideoPts();
+        await init(/* ignoreManifestTimestamps= */ true);
+
+        const timestamp = readTimestamp();
+
+        expect(timestamp).toBe(10);
+      });
+    });
+
     // Some packagers start the timeline at the earliest frame of any stream,
     // so the duration of the first segment is counted from its audio.
     it('starts muxed TS at its audio when the duration counts from it', () => {
