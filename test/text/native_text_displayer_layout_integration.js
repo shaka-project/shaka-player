@@ -156,6 +156,26 @@ filterDescribe('Native text layout', shaka.test.LayoutTests.supported, () => {
     });
   });
 
+  // Shaka passes named colors on as the default classes of WebVTT.  The harness
+  // has styles for these two, as an application could.
+  // See https://www.w3.org/TR/webvtt1/#default-text-color
+  it('has the color and the background of the cue', async () => {
+    if (deviceDetected.getBrowserEngine() !==
+        shaka.device.IDevice.BrowserEngine.CHROMIUM) {
+      pending('Firefox and Safari do not apply the styles of these classes.');
+    }
+    const text = await showCue('', ['<c.yellow.bg_blue>Text</c>']);
+    const [red, green, blue] = text.color || [];
+    expectBetween(red, 180, 255, 'red of the text');
+    expectBetween(green, 180, 255, 'green of the text');
+    expectBetween(blue, 0, 100, 'blue of the text');
+    const [backgroundRed, backgroundGreen, backgroundBlue] =
+        text.backgroundColor || [];
+    expectBetween(backgroundRed, 0, 80, 'red of the background');
+    expectBetween(backgroundGreen, 0, 80, 'green of the background');
+    expectBetween(backgroundBlue, 150, 255, 'blue of the background');
+  });
+
   describe('TTML', () => {
     it('is at the bottom center without a region', async () => {
       const text = await showTtml('Text');
