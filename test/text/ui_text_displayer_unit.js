@@ -562,29 +562,144 @@ describe('UITextDisplayer', () => {
           expect(getRubyPosition(rubyElements[1])).toMatch(/^(under|after)$/);
         });
 
-    it('reserves space for ruby on each line', async () => {
-      const paragraph = new shaka.text.Cue(0, 100, '');
-      paragraph.rubyReserve = 'both 0.5em';
-      paragraph.nestedCues = [span('First'), lineBreak(), span('Second')];
-      const element = await showParagraph(paragraph);
+    // See https://www.w3.org/TR/ttml2/#style-attribute-rubyReserve
+    describe('space reserved for ruby', () => {
+      // The font size of the annotations to reserve space for, and the space
+      // that text of that size takes.
+      const FONT_SIZE = 20;
+      const SPACE = FONT_SIZE * 1.2;
 
-      // Each line starts with a ruby annotated before it, which holds a ruby
-      // annotated after it.
-      const reserves = Array.from(element.querySelectorAll('ruby'))
-          .filter((rubyElement) => rubyElement.parentElement.localName !=
-              'ruby');
-      expect(reserves.length).toBe(2);
-      for (const reserve of reserves) {
-        expect(getRubyPosition(reserve)).toMatch(/^(over|before)$/);
-        const inner = reserve.querySelector('ruby');
-        expect(getRubyPosition(inner)).toMatch(/^(under|after)$/);
-        for (const annotation of Array.from(reserve.querySelectorAll('rt'))) {
-          expect(/** @type {!HTMLElement} */ (annotation).style.fontSize)
-              .toBe('0.5em');
+      afterEach(() => {
+        videoContainer.style.width = '';
+      });
+
+      /**
+       * Measures the two lines of a paragraph, in the direction lines stack.
+       *
+       * @param {string} position The position of the space to reserve, or an
+       *   empty string for none.
+       * @param {string} writingMode
+       * @param {!Array<!shaka.text.Cue>} cues
+       * @return {!Promise<{start: number, distance: number, end: number}>} The
+       *   space before the first line, the distance from the first line to the
+       *   second, and the space after the second.
+       */
+      async function measureLines(position, writingMode, cues) {
+        const paragraph = new shaka.text.Cue(0, 100, '');
+        paragraph.rubyReserve = position ? `${position} ${FONT_SIZE}px` : '';
+        paragraph.nestedCues = cues.map((cue) => cue.clone());
+        for (const cue of [paragraph, ...paragraph.nestedCues]) {
+          cue.writingMode =
+            /** @type {shaka.text.Cue.writingMode} */(writingMode);
         }
+        const element = await showParagraph(paragraph);
+
+        /**
+         * @param {!DOMRect} rect
+         * @return {!Array<number>} Its start and its end.
+         */
+        const getInterval = (rect) => {
+          if (writingMode == 'horizontal-tb') {
+            return [rect.top, rect.bottom];
+          }
+          return writingMode == 'vertical-rl' ?
+              [-rect.right, -rect.left] : [rect.left, rect.right];
+        };
+
+        const intervals = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (let i = 0; i < node.textContent.length; i++) {
+            if (/[\s\u200B]/.test(node.textContent[i])) {
+              continue;
+            }
+            const range = document.createRange();
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            intervals.push(getInterval(
+                /** @type {!DOMRect} */(range.getBoundingClientRect())));
+          }
+        }
+        const box = getInterval(
+            /** @type {!DOMRect} */(element.getBoundingClientRect()));
+        // This keeps cues that end exactly at the end of the range.
+        textDisplayer.remove(0, 101);
+
+        const first = intervals[0];
+        const last = intervals[intervals.length - 1];
+        return {
+          start: first[0] - box[0],
+          distance: last[0] - first[0],
+          end: box[1] - last[1],
+        };
       }
-      // The text is unchanged, except for the empty bases and annotations.
-      expect(element.textContent.replace(/\u200B/g, '')).toBe('FirstSecond');
+
+      /**
+       * @param {string} position
+       * @param {string} writingMode
+       * @param {!Array<!shaka.text.Cue>} cues
+       * @param {!Array<number>} expected How much space is added before the
+       *   first line, between the lines, and after the second line.
+       */
+      async function expectSpace(position, writingMode, cues, expected) {
+        const without = await measureLines('', writingMode, cues);
+        const reserved = await measureLines(position, writingMode, cues);
+        expect(without.distance).toBeGreaterThan(0);
+
+        const [start, between, end] = expected;
+        expect(reserved.start - without.start)
+            .withContext('before the first line').toBeNear(start, 1);
+        expect(reserved.distance - without.distance)
+            .withContext('between the lines').toBeNear(between, 1);
+        expect(reserved.end - without.end)
+            .withContext('after the second line').toBeNear(end, 1);
+      }
+
+      for (const writingMode of [
+        'horizontal-tb', 'vertical-rl', 'vertical-lr',
+      ]) {
+        it(`is added to each line in ${writingMode}`, async () => {
+          if (writingMode == 'vertical-lr' &&
+              deviceDetected.getDeviceName() === 'Tizen' &&
+              deviceDetected.getVersion() === 3) {
+            pending('Tizen 3 puts the padding of a box on the wrong side of ' +
+                'the line in vertical-lr.');
+          }
+          const cues = [span('First'), lineBreak(), span('Second')];
+          await expectSpace('before', writingMode, cues, [SPACE, SPACE, 0]);
+          await expectSpace('after', writingMode, cues, [0, SPACE, SPACE]);
+          await expectSpace(
+              'both', writingMode, cues, [SPACE, SPACE * 2, SPACE]);
+          // Before the first line, and after the others.
+          await expectSpace('outside', writingMode, cues, [SPACE, 0, SPACE]);
+        });
+      }
+
+      it('is added to lines that wrap', async () => {
+        // Too narrow for both words.
+        videoContainer.style.width = '90px';
+        const cues = [span('Wrapped wrapped')];
+        await expectSpace('before', 'horizontal-tb', cues, [SPACE, SPACE, 0]);
+        await expectSpace(
+            'both', 'horizontal-tb', cues, [SPACE, SPACE * 2, SPACE]);
+      });
+
+      it('does not change the text', async () => {
+        const paragraph = new shaka.text.Cue(0, 100, '');
+        paragraph.rubyReserve = 'both 0.5em';
+        // The second line starts with a character that is two units long.
+        paragraph.nestedCues =
+            [span('First'), lineBreak(), span('\ud842\udfb7Second')];
+        const element = await showParagraph(paragraph);
+        expect(element.textContent.replace(/\u200B/g, ''))
+            .toBe('First\ud842\udfb7Second');
+        const texts = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          texts.push(node.textContent);
+        }
+        expect(texts).toContain('\ud842\udfb7');
+      });
     });
   });
 
