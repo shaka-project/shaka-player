@@ -68,12 +68,16 @@ shaka.test.NativeTextLayoutHarness = class {
     this.container_.style.height = height + 'px';
     document.body.appendChild(this.container_);
 
-    // Karma looks for these colors.
+    // Karma looks for these colors.  The classes are two of those that Shaka
+    // passes named colors on as.
     this.cueStyle_ =
       /** @type {!HTMLStyleElement} */(document.createElement('style'));
-    this.cueStyle_.textContent =
-        '#' + NativeTextLayoutHarness.CONTAINER_ID_ + ' video::cue ' +
-        '{ color: white; background-color: black; }';
+    const cue = '#' + NativeTextLayoutHarness.CONTAINER_ID_ + ' video::cue';
+    this.cueStyle_.textContent = [
+      cue + ' { color: white; background-color: black; }',
+      cue + '(.yellow) { color: yellow; }',
+      cue + '(.bg_blue) { background-color: blue; }',
+    ].join('\n');
     document.head.appendChild(this.cueStyle_);
 
     const video = shaka.test.UiUtils.createVideoElement();
@@ -315,7 +319,12 @@ shaka.test.NativeTextLayoutHarness = class {
       lastEnd = Math.max(lastEnd, end(line));
     }
 
+    const {color, backgroundColor} =
+        measurement.boxes.find((box) => box.rows.length);
+
     return {
+      color,
+      backgroundColor,
       left,
       right,
       top,
@@ -336,6 +345,8 @@ shaka.test.NativeTextLayoutHarness = class {
  *   centerX: number,
  *   isTall: boolean,
  *   lineCount: number,
+ *   color: ?Array<number>,
+ *   backgroundColor: ?Array<number>,
  * }}
  *
  * @property {number} left
@@ -348,6 +359,10 @@ shaka.test.NativeTextLayoutHarness = class {
  * @property {boolean} isTall
  *   True if the text is taller than it is wide, like a line of vertical text.
  * @property {number} lineCount
+ * @property {?Array<number>} color
+ * @property {?Array<number>} backgroundColor
+ *   The red, green, and blue of the first box with text.  Karma only finds
+ *   text that is brighter than its background.
  */
 shaka.test.NativeTextLayoutHarness.Text;
 
@@ -371,6 +386,8 @@ shaka.test.NativeTextLayoutHarness.Bounds;
  * @typedef {{
  *   rows: !Array<shaka.test.NativeTextLayoutHarness.Bounds>,
  *   columns: !Array<shaka.test.NativeTextLayoutHarness.Bounds>,
+ *   color: ?Array<number>,
+ *   backgroundColor: ?Array<number>,
  * }}
  *
  * @property {!Array<shaka.test.NativeTextLayoutHarness.Bounds>} rows
@@ -378,6 +395,9 @@ shaka.test.NativeTextLayoutHarness.Bounds;
  *   The bounds of the text in each row and in each column of a background that
  *   was painted.  They are separated by gaps in the text that go all the way
  *   across it.
+ * @property {?Array<number>} color
+ * @property {?Array<number>} backgroundColor
+ *   The most common color of the text, and of the background, or null.
  */
 shaka.test.NativeTextLayoutHarness.Box;
 

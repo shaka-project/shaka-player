@@ -1173,6 +1173,8 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
         text: box.text ? toCss(box.text) : null,
         rows: box.rows.map(toCss),
         columns: box.columns.map(toCss),
+        color: box.color,
+        backgroundColor: box.backgroundColor,
       };
     });
 
@@ -1205,7 +1207,8 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
    *   (or null), and the bounds of the text in each of its rows and columns.
    *   Rows and columns are separated by a gap in the text all the way across
    *   the box.  Bounds are in pixels of the image, and exclude their right and
-   *   bottom.
+   *   bottom.  Also the most common color of its text, and of the rest of it,
+   *   as [r, g, b] (or null).
    */
   function findTextBoxes(image) {
     const {width, height, data} = image.bitmap;
@@ -1264,6 +1267,8 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
       stack[stackSize++] = start;
       const box = {left: width, top: height, right: 0, bottom: 0};
       const textPixels = [];
+      const textColors = new Map();
+      const boxColors = new Map();
       while (stackSize > 0) {
         const i = stack[--stackSize];
         const px = i % width;
@@ -1273,6 +1278,10 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
         if (pixels[i] == TEXT) {
           textPixels.push([px, py]);
         }
+        const colors = pixels[i] == TEXT ? textColors : boxColors;
+        const color = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) |
+            data[i * 4 + 2];
+        colors.set(color, (colors.get(color) || 0) + 1);
         for (let ny = Math.max(py - 1, 0);
           ny <= Math.min(py + 1, height - 1); ny++) {
           for (let nx = Math.max(px - 1, 0);
@@ -1298,9 +1307,29 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
         text: textPixels.length ? text : null,
         rows: groupTextPixels(textPixels, 1),
         columns: groupTextPixels(textPixels, 0),
+        color: mostCommonColor(textColors),
+        backgroundColor: mostCommonColor(boxColors),
       });
     }
     return boxes;
+  }
+
+  /**
+   * @param {!Map<number, number>} counts The number of pixels of each color.
+   * @return {?Array<number>} The red, green, and blue of the color with the
+   *   most pixels, or null if there are none.
+   */
+  function mostCommonColor(counts) {
+    let color = null;
+    let max = 0;
+    for (const [candidate, count] of counts) {
+      if (count > max) {
+        color = candidate;
+        max = count;
+      }
+    }
+    return color === null ? null :
+        [color >> 16, (color >> 8) & 0xff, color & 0xff];
   }
 
   /**
