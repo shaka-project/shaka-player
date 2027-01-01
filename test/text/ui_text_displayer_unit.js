@@ -498,6 +498,53 @@ describe('UITextDisplayer', () => {
       expect(getRubyPosition(rubyElement)).toMatch(/^(over|before)$/);
     });
 
+    // "before" is the side that lines start stacking from: the top for
+    // horizontal text, the right for vertical-rl, and the left for vertical-lr.
+    // See https://www.w3.org/TR/ttml2/#style-attribute-rubyPosition
+    //
+    // This measures the annotations, rather than reading their style, because
+    // older browsers have a prefixed property with other values.
+    for (const [writingMode, beforeSide, afterSide] of [
+      ['horizontal-tb', 'above', 'below'],
+      ['vertical-rl', 'right', 'left'],
+      ['vertical-lr', 'left', 'right'],
+    ]) {
+      it(`places annotations before and after lines in ${writingMode}`,
+          async () => {
+            const Cue = shaka.text.Cue;
+            /**
+             * @param {shaka.text.Cue.rubyPosition} rubyPosition
+             * @return {!Promise<string>} The side the annotation is on.
+             */
+            const getSide = async (rubyPosition) => {
+              const paragraph = new Cue(0, 100, '');
+              const rubyCue = ruby('Base', 'Text', rubyPosition);
+              paragraph.nestedCues = [rubyCue];
+              for (const cue of [paragraph, rubyCue, ...rubyCue.nestedCues]) {
+                cue.writingMode =
+                  /** @type {shaka.text.Cue.writingMode} */(writingMode);
+              }
+              const element = await showParagraph(paragraph);
+              const base = element.querySelector('ruby').firstElementChild
+                  .getBoundingClientRect();
+              const text =
+                  element.querySelector('rt').getBoundingClientRect();
+              // This keeps cues that end exactly at the end of the range.
+              textDisplayer.remove(0, 101);
+
+              if (writingMode == 'horizontal-tb') {
+                return text.top + text.bottom < base.top + base.bottom ?
+                    'above' : 'below';
+              }
+              return text.left + text.right < base.left + base.right ?
+                  'left' : 'right';
+            };
+
+            expect(await getSide(Cue.rubyPosition.BEFORE)).toBe(beforeSide);
+            expect(await getSide(Cue.rubyPosition.AFTER)).toBe(afterSide);
+          });
+    }
+
     it('places outside annotations after the lines but the first',
         async () => {
           const Cue = shaka.text.Cue;
