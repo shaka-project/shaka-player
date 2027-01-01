@@ -493,7 +493,8 @@ describe('UITextDisplayer', () => {
         rubyElement.querySelector('rt'));
       expect(rubyElement.style.display).toBe('');
       expect(annotation.style.display).toBe('');
-      // A text alignment would override the alignment of the ruby.
+      // A text alignment would override the alignment of the ruby.  Browsers
+      // without ruby-align do this one by default.
       expect(annotation.style.textAlign).toBe('');
       expect(getRubyPosition(rubyElement)).toMatch(/^(over|before)$/);
     });

@@ -973,17 +973,7 @@ describe('UITextDisplayer positioning', () => {
               .toBeNear(distance, TOLERANCE);
         }
 
-        // Chrome only supports ruby-align since version 128.  Older devices,
-        // like the Chromecast 3rd gen and Tizen 3, always put space around the
-        // characters of Japanese annotations.
-        const checkSupport = () => {
-          if (!CSS.supports('ruby-align', 'start')) {
-            pending('ruby-align is not supported.');
-          }
-        };
-
         it('centers annotations by default', async () => {
-          checkSupport();
           await expectDistance('', SIZE);
           const [, second, third] = harness.findCharacters(ANNOTATION);
           expect((second.left + third.right) / 2)
@@ -992,7 +982,6 @@ describe('UITextDisplayer positioning', () => {
         });
 
         it('puts annotations at the start of the base', async () => {
-          checkSupport();
           await displayInRegion('', japanese(ruby(BASE, ANNOTATION,
               'tts:rubyPosition="before" tts:rubyAlign="start"')));
           const [first, second] = harness.findCharacters(ANNOTATION);
@@ -1004,13 +993,17 @@ describe('UITextDisplayer positioning', () => {
         });
 
         it('puts space between the characters', async () => {
-          checkSupport();
+          // Chrome only supports ruby-align since version 128, and there is no
+          // replacement for this value on older devices, like the Chromecast
+          // 3rd gen and Tizen 3.
+          if (!CSS.supports('ruby-align', 'space-between')) {
+            pending('ruby-align is not supported.');
+          }
           await expectDistance(
               'tts:rubyAlign="spaceBetween"', SIZE + LEFT_OVER / 3);
         });
 
         it('puts space around the characters', async () => {
-          checkSupport();
           await expectDistance(
               'tts:rubyAlign="spaceAround"', SIZE + LEFT_OVER / 4);
         });
