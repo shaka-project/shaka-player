@@ -13,7 +13,6 @@ const fs = require('fs');
 const glob = require('glob');
 const Jimp = require('jimp');
 const rimraf = require('rimraf');
-const {ssim} = require('ssim.js');
 const util = require('karma/common/util');
 const which = require('which');
 const yaml = require('js-yaml');
@@ -953,116 +952,6 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
   }
 
   /**
-   * Take a screenshot, write it to disk, and diff it against the old one.
-   * Write the diff to disk, as well.
-   *
-   * @param {karma.Launcher.Browser} browser
-   * @param {!Object<string, string>} params
-   * @return {!Promise<number>} A similarity score between 0 and 1.
-   */
-  async function diffScreenshot(browser, params) {
-    const webDriverClient = getWebDriverClient(browser);
-    if (!webDriverClient) {
-      throw new Error('No screenshot support!');
-    }
-
-    /** @type {!Buffer} */
-    const fullPageScreenshotData =
-        await getScreenshot(browser.spec, webDriverClient);
-
-    // Crop the screenshot to the dimensions specified in the test.
-    // Jimp is picky about types, so convert these strings to numbers.
-    const x = parseFloat(params.x);
-    const y = parseFloat(params.y);
-    const width = parseFloat(params.width);
-    const height = parseFloat(params.height);
-    const bodyWidth = parseFloat(params.bodyWidth);
-    const bodyHeight = parseFloat(params.bodyHeight);
-
-    /** @type {!Jimp.image} */
-    const fullScreenshot = (await Jimp.read(fullPageScreenshotData));
-
-    // Because WebDriver may screenshot at a different resolution than we
-    // saw in JS, convert the crop region coordinates to the screenshot scale,
-    // then crop, then resize.  This order produces the most accurate cropped
-    // screenshot.
-
-    // Scaling by height breaks everything on Android, which has screenshots
-    // that are taller than expected based on the body size.  So use width only.
-    const scale = fullScreenshot.bitmap.width / bodyWidth;
-
-    /** @type {!Jimp.image} */
-    const newScreenshot = fullScreenshot.clone()
-        .crop(
-            // Sub-pixel rendering in browsers makes this much trickier than you
-            // might expect.  Offsets are not necessarily integers even before
-            // we scale them, but the image has been quantized into pixels at
-            // that scale.  Experimentation with different rounding methods has
-            // led to the conclusion that rounding up is the only way to get
-            // consistent results.
-            Math.ceil(x * scale),
-            Math.ceil(y * scale),
-            Math.ceil(width * scale),
-            Math.ceil(height * scale))
-        .resize(width, height, Jimp.RESIZE_BICUBIC);
-
-    // Get the WebDriver spec (including browser name, platform, etc)
-    const spec = browser.spec;
-    // Compute the folder for the screenshots for this platform.
-    const baseFolder = `${__dirname}/test/test/assets/screenshots`;
-    let folder = `${baseFolder}/${spec.browserName}`;
-    if (spec.platform) {
-      folder += `-${spec.platform}`;
-    }
-
-    const oldScreenshotPath = `${folder}/${params.name}.png`;
-    const fullScreenshotPath = `${folder}/${params.name}.png-full`;
-    const newScreenshotPath = `${folder}/${params.name}.png-new`;
-    const diffScreenshotPath = `${folder}/${params.name}.png-diff`;
-
-    // Write the full screenshot to disk.  This should be done early in case a
-    // later stage fails and we need to analyze what happened.
-    fs.mkdirSync(folder, {recursive: true});
-    fs.writeFileSync(
-        fullScreenshotPath, await fullScreenshot.getBufferAsync('image/png'));
-
-    // Write the cropped screenshot to disk next.  This is used in review
-    // changes and to update the "official" screenshot when needed.
-    fs.writeFileSync(
-        newScreenshotPath, await newScreenshot.getBufferAsync('image/png'));
-
-    /** @type {!Jimp.image} */
-    let oldScreenshot;
-    if (!fs.existsSync(oldScreenshotPath)) {
-      // If the "official" screenshot doesn't exist yet, create a blank image
-      // in memory.
-      oldScreenshot = new Jimp(width, height);
-    } else {
-      oldScreenshot = await Jimp.read(oldScreenshotPath);
-    }
-
-    // Compare the new screenshot to the old one and produce a diff image.
-    // Initially, the image data will be raw pixels, 4 bytes per pixel.
-    // The threshold parameter affects the sensitivity of individual pixel
-    // comparisons.  This diff is only used for visual review, not for
-    // automated similarity checks, so the threshold setting is not so critical
-    // as it used to be.
-    const threshold = 0.10;
-    const diff = Jimp.diff(oldScreenshot, newScreenshot, threshold);
-
-    // Write the diff to disk.  This is used to review when there are changes.
-    const fullSizeDiff =
-        diff.image.clone().resize(width, height, Jimp.RESIZE_BICUBIC);
-    fs.writeFileSync(
-        diffScreenshotPath, await fullSizeDiff.getBufferAsync('image/png'));
-
-    // Compare with a structural similarity algorithm.  This produces a
-    // similarity score that we will use to pass or fail the test.
-    const ssimResult = ssim(oldScreenshot.bitmap, newScreenshot.bitmap);
-    return ssimResult.mssim;  // A score between 0 and 1.
-  }
-
-  /**
    * Takes a screenshot of one element, with the W3C Take Element Screenshot
    * command.  This transfers and decodes less than a screenshot of the whole
    * viewport, and needs no cropping.
@@ -1406,47 +1295,6 @@ function WebDriverScreenshotMiddlewareFactory(launcher) {
 
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify(isSupported));
-    } else if (pathname == '/screenshot/diff') {
-      const params = getParams(request);
-      const browser = getBrowser(params.id);
-      if (!browser) {
-        response.writeHead(404);
-        response.end('No such browser!');
-        return;
-      }
-
-      // Check the URL parameters.
-      const requiredParams = [
-        'x', 'y', 'width', 'height', 'bodyWidth', 'bodyHeight', 'name',
-      ];
-      for (const k of requiredParams) {
-        if (!params[k]) {
-          response.writeHead(400);
-          response.end(`Screenshot param ${k} is missing!`);
-          return;
-        }
-      }
-
-      // To avoid creating an open HTTP endpoint where anyone can write to any
-      // path on the filesystem, only accept alphanumeric names (plus
-      // underscore and dash).  No colons, periods, forward slashes, or
-      // backslashes should ever be added to this regex, as any of those could
-      // be used on some platform to write outside of the screenshots folder.
-      if (!/^[a-zA-Z0-9_-]+$/.test(params.name)) {
-        response.writeHead(400);
-        response.end(`Screenshot name not valid: "${params.name}"`);
-        return;
-      }
-
-      try {
-        const pixelsChanged = await diffScreenshot(browser, params);
-        response.setHeader('Content-Type', 'application/json');
-        response.end(JSON.stringify(pixelsChanged));
-      } catch (error) {
-        console.error(error);
-        response.writeHead(500);
-        response.end('Screenshot error: ' + JSON.stringify(error));
-      }
     } else if (pathname == '/screenshot/maximize') {
       // Enlarges the browser window as much as the screen allows.  Larger
       // windows can fit larger elements, which give more stable screenshots.
