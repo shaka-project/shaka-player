@@ -18,8 +18,7 @@ on:
         description: "A list of browsers to run the tests.  If empty, all browsers will run."
         required: false
   workflow_call:
-    # Allows for reuse from other workflows, such as "Update All Screenshots"
-    # workflow.
+    # Allows for reuse from other workflows.
     inputs:
       pr:
         description: "A PR number to build and test in the lab.  Overridden by \"sha\" input.  If both are empty, will build and test from main."
@@ -37,10 +36,6 @@ on:
         description: "A list of browsers to run the tests.  If empty, all browsers will run."
         required: false
         type: string
-      ignore_test_status:
-        description: "If true, ignore test success or failure, and always upload screenshots."
-        required: false
-        type: boolean
       skip_commit_status:
         description: "If true, skip the commit status."
         required: false
@@ -326,10 +321,6 @@ jobs:
             extra_flags+=(--filter "${{ inputs.test_filter }}")
           fi
 
-          # Do not automatically fail when a command fails.  This allows us to
-          # implement the ignore_test_status input by capturing the exit code
-          # and examining it.
-          set +e
           # Run the tests with any extra flags.
           python3 build/test.py \
               --no-build \
@@ -342,17 +333,6 @@ jobs:
               --grid-address selenium-grid.lab.shaka:4444 \
               --browsers ${{ matrix.browser }} \
               "${extra_flags[@]}"
-          # Capture the test exit code immediately after running the tests.
-          # There cannot be any other command between test.py and here.
-          exit_code=$?
-
-          # If ignoring test status, treat this as an exit code of 0 (success).
-          if [[ "${{ inputs.ignore_test_status }}" == "true" ]]; then
-            exit_code=0
-          fi
-
-          # Report the captured (and possibly overridden) exit status.
-          exit $exit_code
 
       - name: Find coverage report (Edge only)
         id: coverage
@@ -393,17 +373,15 @@ jobs:
           # there.
           if-no-files-found: error
 
-      # Upload new screenshots and diffs on failure; ignore if missing
+      # Upload screenshots on failure; ignore if missing
       - name: Upload screenshots
         uses: actions/upload-artifact@v6
-        if: ${{ failure() || inputs.ignore_test_status }}
+        if: ${{ failure() }}
         with:
           # In this workflow, "browser" is the selenium node name, which can
           # contain both browser and OS, such as "ChromeLinux".
           name: screenshots-${{ matrix.browser }}
-          path: |
-            test/test/assets/screenshots/*/*.png-new
-            test/test/assets/screenshots/*/*.png-diff
+          path: test/test/assets/screenshots/*/*.png-new
           if-no-files-found: ignore
           retention-days: 5
 

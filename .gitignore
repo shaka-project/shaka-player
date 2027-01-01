@@ -4,6 +4,7 @@ node_modules
 dist/
 docs/api/
 coverage/
+test/test/assets/screenshots/
 .DS_Store
 .vscode
 .babel-cache

@@ -239,15 +239,13 @@ jobs:
           # an environment variable set, the file should definitely be there.
           if-no-files-found: error
 
-      # Upload new screenshots and diffs on failure; ignore if missing
+      # Upload screenshots on failure; ignore if missing
       - name: Upload screenshots
         uses: actions/upload-artifact@v6
         if: ${{ failure() }}
         with:
           name: screenshots-${{ matrix.browser }}-${{ matrix.os }}
-          path: |
-            test/test/assets/screenshots/*/*.png-new
-            test/test/assets/screenshots/*/*.png-diff
+          path: test/test/assets/screenshots/*/*.png-new
           if-no-files-found: ignore
           retention-days: 5
 

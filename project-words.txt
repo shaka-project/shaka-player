@@ -397,7 +397,6 @@ mpegts
 mpegurl
 mspr
 mspro
-mssim
 multicodec
 multidrm
 multivideo
@@ -453,7 +452,6 @@ soun
 squeezeback
 srcs
 ssai
-ssim
 sstr
 stbl
 stco
