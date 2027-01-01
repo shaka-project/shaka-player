@@ -254,6 +254,48 @@ describe('UITextDisplayer', () => {
     }
   });
 
+  // This measures the text, rather than reading its style, because older
+  // browsers only support this through a prefixed property.
+  it('combines characters into one in vertical text', async () => {
+    const Cue = shaka.text.Cue;
+
+    /**
+     * @param {string} textCombineUpright
+     * @return {!Promise<number>} The length of the text along its line.
+     */
+    const measureLength = async (textCombineUpright) => {
+      // The characters to combine are part of a longer line.
+      const cue = new Cue(0, 100, '');
+      cue.nestedCues = ['Before', '1234', 'After'].map((text) => {
+        return new Cue(0, 100, text);
+      });
+      cue.nestedCues[1].textCombineUpright = textCombineUpright;
+      for (const c of [cue, ...cue.nestedCues]) {
+        c.writingMode = Cue.writingMode.VERTICAL_RIGHT_TO_LEFT;
+      }
+
+      textDisplayer.setTextVisibility(true);
+      textDisplayer.append([cue]);
+      await updateCaptions();
+
+      // Measure the space between the texts around it.
+      const spans =
+          videoContainer.querySelectorAll('.shaka-text-wrapper > span');
+      expect(spans.length).toBe(3);
+      const length = spans[2].getBoundingClientRect().top -
+          spans[0].getBoundingClientRect().bottom;
+      // This keeps cues that end exactly at the end of the range.
+      textDisplayer.remove(0, 101);
+      return length;
+    };
+
+    const separate = await measureLength('');
+    const combined = await measureLength('all');
+    expect(combined).toBeGreaterThan(0);
+    // Four digits are about two characters long, and are combined into one.
+    expect(combined).toBeLessThan(separate * 0.75);
+  });
+
   // In vertical text, lines stack horizontally, so the width of the cue box is
   // the size of its lines.  From the WebVTT spec: "If the WebVTT cue writing
   // direction is horizontal, then let width be size vw and height be auto.
@@ -292,7 +334,8 @@ describe('UITextDisplayer', () => {
             expect(cueElement.style.height).withContext(writingMode)
                 .not.toBe('');
 
-            textDisplayer.remove(0, 100);
+            // This keeps cues that end exactly at the end of the range.
+            textDisplayer.remove(0, 101);
           }
         });
   }
