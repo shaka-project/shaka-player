@@ -29,6 +29,9 @@ shaka.test.TextLayoutHarness = class {
 
     /** @type {shaka.text.UITextDisplayer} */
     this.textDisplayer = null;
+
+    /** @private {FontFace} */
+    this.japaneseFont_ = null;
   }
 
   /** @return {!Promise} */
@@ -67,6 +70,20 @@ shaka.test.TextLayoutHarness = class {
     };
 
     await shaka.test.LayoutTests.waitForFont('Roboto');
+
+    // Not every system has a font with Japanese characters.  This one has some
+    // of them, from Noto Sans JP, so they are the same size on every system.
+    // To add characters, add them to noto-sans-jp-characters.txt, then run this
+    // in the same folder, and download the URL in the output:
+    //   curl -G "https://fonts.googleapis.com/css2?family=Noto+Sans+JP" \
+    //       --data-urlencode "text@noto-sans-jp-characters.txt" \
+    //       -A "Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko"
+    // The user agent is of IE 11, to get a WOFF file, which Tizen 3 can read.
+    this.japaneseFont_ = new FontFace(TextLayoutHarness.JAPANESE_FONT,
+        'url(/base/test/test/assets/text-positioning/' +
+        'noto-sans-jp-subset.woff)');
+    await this.japaneseFont_.load();
+    document.fonts.add(this.japaneseFont_);
   }
 
   /**
@@ -97,6 +114,8 @@ shaka.test.TextLayoutHarness = class {
   }
 
   afterAll() {
+    document.fonts.delete(/** @type {!FontFace} */(this.japaneseFont_));
+    this.japaneseFont_ = null;
     document.body.removeChild(this.videoContainer);
     this.videoContainer = null;
     document.head.removeChild(this.cssLink_);
@@ -242,6 +261,22 @@ shaka.test.TextLayoutHarness = class {
   }
 
   /**
+   * Returns the rect of each character of a piece of rendered text, failing if
+   * there is none.
+   *
+   * @param {string} text
+   * @return {!Array<shaka.test.TextLayoutMeasurement.Rect>}
+   */
+  findCharacters(text) {
+    const rects = shaka.test.TextLayoutMeasurement.findCharacters(
+        /** @type {!HTMLElement} */(this.videoContainer), text);
+    if (!rects.length) {
+      throw new Error('Text not rendered: ' + text);
+    }
+    return rects;
+  }
+
+  /**
    * Expects exactly one box, and returns it.
    *
    * @param {shaka.test.TextLayoutMeasurement.Layout} layout
@@ -265,6 +300,13 @@ shaka.test.TextLayoutHarness = class {
     return box.textRect;
   }
 };
+
+/**
+ * The name of a font for Japanese text.  It only has the characters in
+ * noto-sans-jp-characters.txt: all of the kana, and some common kanji.
+ * @const {string}
+ */
+shaka.test.TextLayoutHarness.JAPANESE_FONT = 'Shaka Test Japanese';
 
 /**
  * The width of the video container, in pixels.

@@ -86,6 +86,41 @@ shaka.test.TextLayoutMeasurement = class {
   }
 
   /**
+   * Measures where each character of a particular piece of text was laid out.
+   * This shows the order and the spacing of the characters, which the rect of
+   * the whole text doesn't.
+   *
+   * @param {!HTMLElement} videoContainer
+   * @param {string} text Text to look for, which must all be in one text node.
+   * @return {!Array<shaka.test.TextLayoutMeasurement.Rect>} The rect of each
+   *   character, in the order of the text, relative to the video container, or
+   *   an empty array if the text is not rendered.
+   */
+  static findCharacters(videoContainer, text) {
+    const TextLayoutMeasurement = shaka.test.TextLayoutMeasurement;
+
+    const origin = videoContainer.getBoundingClientRect();
+    const walker =
+        document.createTreeWalker(videoContainer, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.textContent.indexOf(text);
+      if (start < 0) {
+        continue;
+      }
+      const rects = [];
+      for (let i = start; i < start + text.length; i++) {
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        rects.push(TextLayoutMeasurement.relativeTo_(
+            range.getBoundingClientRect(), origin));
+      }
+      return rects;
+    }
+    return [];
+  }
+
+  /**
    * Waits for text to be laid out in a video container, and for that layout to
    * settle, then returns it.
    *

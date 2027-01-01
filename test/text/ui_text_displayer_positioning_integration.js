@@ -278,6 +278,23 @@ describe('UITextDisplayer positioning', () => {
       });
     });
 
+    // See https://www.w3.org/TR/css-writing-modes-4/#text-combine-upright
+    it('combines characters of vertical text into one', async () => {
+      await displayVtt([
+        'STYLE',
+        '::cue(.combined) {',
+        '  text-combine-upright: all;',
+        '}',
+        '',
+        '00:00:00.000 --> 00:00:05.000 vertical:rl',
+        'Before<c.combined>1234</c>After',
+      ]);
+      // The UI's font size is 20px.
+      expect(findText('After').top - findText('Before').bottom)
+          .withContext('length of the combined characters')
+          .toBeNear(20, TOLERANCE);
+    });
+
     describe('size clamping', () => {
       // size:50% position:10% align:end
       it('clamps the size of an end-aligned cue', async () => {
@@ -893,6 +910,194 @@ describe('UITextDisplayer positioning', () => {
       });
     });
 
+    describe('ruby', () => {
+      // "before" is the side that lines start stacking from, and "after" is the
+      // other one.
+      // See https://www.w3.org/TR/ttml2/#style-attribute-rubyPosition
+      for (const [writingMode, beforeSide, afterSide] of [
+        ['lrtb', 'above', 'below'],
+        ['tbrl', 'right', 'left'],
+        ['tblr', 'left', 'right'],
+      ]) {
+        for (const [position, side] of [
+          ['before', beforeSide],
+          ['after', afterSide],
+        ]) {
+          it(`puts annotations ${position} the base in ${writingMode}`,
+              async () => {
+                await displayInRegion(`tts:writingMode="${writingMode}"`,
+                    ruby('BASE', 'xy', `tts:rubyPosition="${position}"`));
+                const isVertical = writingMode != 'lrtb';
+                expect(getSide(findText('xy'), findText('BASE'), isVertical))
+                    .toBe(side);
+              });
+        }
+      }
+
+      // "outside" is before the first line, and after the others.
+      it('puts outside annotations on the outside of two lines', async () => {
+        const position = 'tts:rubyPosition="outside"';
+        await displayInRegion('', ruby('FIRST', 'xy', position) + '<br/>' +
+            ruby('SECOND', 'zw', position));
+        expect(getSide(findText('xy'), findText('FIRST'), false))
+            .toBe('above');
+        expect(getSide(findText('zw'), findText('SECOND'), false))
+            .toBe('below');
+      });
+
+      // See https://www.w3.org/TR/ttml2/#style-attribute-rubyAlign
+      describe('alignment', () => {
+        // The base is six characters long.  The annotation is four, at half of
+        // the size, so there is space left over for eight more.
+        const BASE = '\u65e5\u672c\u8a9e\u65e5\u672c\u8a9e';
+        const ANNOTATION = '\u3042\u3044\u3046\u3048';
+        // The default font size is a 15th of the height of the video.
+        const SIZE = HEIGHT / 15 / 2;
+        const LEFT_OVER = SIZE * 8;
+
+        /**
+         * Expects the two middle characters of the annotation to be at some
+         * distance from each other.  Browsers count the space that they add as
+         * part of the characters, either after them or on both sides, so the
+         * distance is the same everywhere, but the edges are not.
+         *
+         * @param {string} attributes
+         * @param {number} distance
+         */
+        async function expectDistance(attributes, distance) {
+          await displayInRegion('', japanese(ruby(
+              BASE, ANNOTATION, 'tts:rubyPosition="before" ' + attributes)));
+          const [, second, third] = harness.findCharacters(ANNOTATION);
+          expect(third.left - second.left)
+              .withContext('distance between characters')
+              .toBeNear(distance, TOLERANCE);
+        }
+
+        // Chrome only supports ruby-align since version 128.  Older devices,
+        // like the Chromecast 3rd gen and Tizen 3, always put space around the
+        // characters of Japanese annotations.
+        const checkSupport = () => {
+          if (!CSS.supports('ruby-align', 'start')) {
+            pending('ruby-align is not supported.');
+          }
+        };
+
+        it('centers annotations by default', async () => {
+          checkSupport();
+          await expectDistance('', SIZE);
+          const [, second, third] = harness.findCharacters(ANNOTATION);
+          expect((second.left + third.right) / 2)
+              .withContext('center of the annotation')
+              .toBeNear(centerOf(findText(BASE)), TOLERANCE);
+        });
+
+        it('puts annotations at the start of the base', async () => {
+          checkSupport();
+          await displayInRegion('', japanese(ruby(BASE, ANNOTATION,
+              'tts:rubyPosition="before" tts:rubyAlign="start"')));
+          const [first, second] = harness.findCharacters(ANNOTATION);
+          const base = findText(BASE);
+          expect(first.left).withContext('left edge of the first character')
+              .toBeNear(base.left, TOLERANCE);
+          expect(second.left).withContext('left edge of the second character')
+              .toBeNear(base.left + SIZE, TOLERANCE);
+        });
+
+        it('puts space between the characters', async () => {
+          checkSupport();
+          await expectDistance(
+              'tts:rubyAlign="spaceBetween"', SIZE + LEFT_OVER / 3);
+        });
+
+        it('puts space around the characters', async () => {
+          checkSupport();
+          await expectDistance(
+              'tts:rubyAlign="spaceAround"', SIZE + LEFT_OVER / 4);
+        });
+      });
+
+      // Japanese text can wrap between any two of these characters, so the
+      // space has to stay with the line it is for.
+      // See https://www.w3.org/TR/ttml2/#style-attribute-rubyReserve
+      it('reserves space on lines of Japanese text that wrap', async () => {
+        // Wide enough for three characters, but not for four.
+        const width = HEIGHT / 15 * 3.5;
+        const getDistance = async (attributes) => {
+          await displayTtml([
+            '<layout>',
+            '<region xml:id="r1" tts:origin="10% 10%" ' +
+                `tts:extent="${width / WIDTH * 100}% 80%"/>`,
+            '</layout>',
+          ], [
+            `<p begin="0s" end="10s" region="r1" ${attributes}>` +
+                japanese('\u65e5\u672c\u8a9e\u3042\u3044\u3046') + '</p>',
+          ]);
+          // These characters start the two lines.
+          return findCharacter('\u3042').top - findCharacter('\u65e5').top;
+        };
+
+        const size = HEIGHT / 30;
+        const reserved =
+            await getDistance(`tts:rubyReserve="before ${size}px"`);
+        harness.textDisplayer.remove(0, Infinity);
+        const without = await getDistance('');
+        expect(without).withContext('distance without space')
+            .toBeGreaterThan(0);
+        // The annotations need a little more than their font size.
+        expect(reserved - without).withContext('space between the lines')
+            .toBeNear(size * 1.2, TOLERANCE);
+      });
+    });
+
+    // Short runs of characters in vertical text, like numbers, can be combined
+    // into the space of one.
+    // See https://www.w3.org/TR/ttml2/#style-attribute-textCombine
+    describe('combined characters', () => {
+      it('take the space of one character', async () => {
+        await displayInRegion('tts:writingMode="tbrl"',
+            'Before<span tts:textCombine="all">1234</span>After');
+        // The default font size is a 15th of the height of the video.
+        expect(findText('After').top - findText('Before').bottom)
+            .withContext('length of the combined characters')
+            .toBeNear(HEIGHT / 15, TOLERANCE);
+      });
+
+      it('take their own space without tts:textCombine', async () => {
+        await displayInRegion('tts:writingMode="tbrl"',
+            'Before<span>1234</span>After');
+        expect(findText('After').top - findText('Before').bottom)
+            .withContext('length of the separate characters')
+            .toBeGreaterThan(HEIGHT / 15 * 1.5);
+      });
+    });
+
+    // These use two Hebrew letters.
+    // See https://www.w3.org/TR/ttml2/#style-attribute-unicodeBidi
+    describe('bidirectional text', () => {
+      // A number after right-to-left text is displayed as part of it, on its
+      // left.
+      it('puts a number on the left of right-to-left text', async () => {
+        await displayInRegion('', '<span>\u05d0\u05d1</span> - 3');
+        const number = harness.findCharacters(' - 3')[3];
+        expect(number.right).toBeLessThan(findText('\u05d0\u05d1').left);
+      });
+
+      it('isolates text with unicodeBidi isolate', async () => {
+        await displayInRegion('',
+            '<span tts:unicodeBidi="isolate">\u05d0\u05d1</span> - 3');
+        const number = harness.findCharacters(' - 3')[3];
+        expect(number.left).toBeGreaterThan(findText('\u05d0\u05d1').right);
+      });
+
+      it('reverses text with unicodeBidi bidiOverride', async () => {
+        await displayInRegion('', '<span tts:direction="rtl" ' +
+            'tts:unicodeBidi="bidiOverride">abc</span>');
+        const [a, b, c] = harness.findCharacters('abc').map(centerOf);
+        expect(c).toBeLessThan(b);
+        expect(b).toBeLessThan(a);
+      });
+    });
+
     describe('units', () => {
       // tts:cellResolution="20 10" tts:origin="2c 1c" tts:extent="16c 8c"
       it('maps cells to the cell grid', async () => {
@@ -999,6 +1204,67 @@ describe('UITextDisplayer positioning', () => {
    */
   function centerOf(rect) {
     return rect.left + (rect.width / 2);
+  }
+
+  /**
+   * Displays a TTML paragraph in a region with space around it.
+   *
+   * @param {string} attributes The attributes of the region.
+   * @param {string} content The content of the paragraph.
+   * @return {!Promise<shaka.test.TextLayoutMeasurement.Layout>}
+   */
+  function displayInRegion(attributes, content) {
+    return displayTtml([
+      '<layout>',
+      '<region xml:id="r1" tts:origin="10% 10%" tts:extent="80% 80%" ' +
+          attributes + '/>',
+      '</layout>',
+    ], [
+      '<p begin="0s" end="10s" region="r1">' + content + '</p>',
+    ]);
+  }
+
+  /**
+   * @param {string} base
+   * @param {string} annotation
+   * @param {string} attributes The attributes of the ruby.
+   * @return {string} TTML for the base, annotated.
+   */
+  function ruby(base, annotation, attributes) {
+    return `<span tts:ruby="container" ${attributes}>` +
+        `<span tts:ruby="base">${base}</span>` +
+        `<span tts:ruby="text" ${attributes}>${annotation}</span></span>`;
+  }
+
+  /**
+   * @param {string} content
+   * @return {string} TTML for the content, in the font for Japanese text.
+   */
+  function japanese(content) {
+    return `<span tts:fontFamily="${TextLayoutHarness.JAPANESE_FONT}">` +
+        content + '</span>';
+  }
+
+  /**
+   * @param {string} character
+   * @return {shaka.test.TextLayoutMeasurement.Rect}
+   */
+  function findCharacter(character) {
+    return harness.findCharacters(character)[0];
+  }
+
+  /**
+   * @param {shaka.test.TextLayoutMeasurement.Rect} rect
+   * @param {shaka.test.TextLayoutMeasurement.Rect} reference
+   * @param {boolean} isVertical
+   * @return {string} The side of the reference that the rect is on.
+   */
+  function getSide(rect, reference, isVertical) {
+    if (isVertical) {
+      return centerOf(rect) < centerOf(reference) ? 'left' : 'right';
+    }
+    return rect.top + rect.bottom < reference.top + reference.bottom ?
+        'above' : 'below';
   }
 
   /**
