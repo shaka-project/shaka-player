@@ -5590,6 +5590,40 @@ describe('Player', () => {
     }
   });
 
+  it('reports progress relative to the configured play range', async () => {
+    player.configure({playRangeStart: 10, playRangeEnd: 20});
+    video.currentTime = 10;
+    /** @type {!Array<{name: string, time: number}>} */
+    const progress = [];
+    const milestones = [
+      'started', 'firstquartile', 'midpoint', 'thirdquartile', 'complete',
+    ];
+    for (const name of milestones) {
+      player.addEventListener(name, () => {
+        progress.push({name, time: video.currentTime});
+      });
+    }
+
+    await player.load(fakeManifestUri, 10, fakeMimeType);
+    for (const time of [10, 12, 12.5, 14, 15, 17, 17.5, 19]) {
+      video.currentTime = time;
+      video.on['timeupdate']();
+    }
+    expect(video.pause).not.toHaveBeenCalled();
+
+    // A timeupdate can skip past the end without hitting it exactly.
+    video.currentTime = 20.1;
+    video.on['timeupdate']();
+    expect(video.pause).toHaveBeenCalledTimes(1);
+    expect(progress).toEqual([
+      {name: 'started', time: 10},
+      {name: 'firstquartile', time: 12.5},
+      {name: 'midpoint', time: 15},
+      {name: 'thirdquartile', time: 17.5},
+      {name: 'complete', time: 20.1},
+    ]);
+  });
+
   describe('complete event', () => {
     beforeEach(async () => {
       manifest = shaka.test.ManifestGenerator.generate((manifest) => {
@@ -5619,6 +5653,23 @@ describe('Player', () => {
       }
 
       expect(order).toEqual(['poll', 'complete']);
+    });
+
+    it('fires again when the same item repeats without a reload', () => {
+      spyOn(player, 'seekRange').and.returnValue({start: 0, end: 20});
+      /** @type {!Array<number>} */
+      const completions = [];
+      player.addEventListener('complete', () => {
+        completions.push(video.currentTime);
+      });
+
+      // QueueManager repeats by seeking back to the start.
+      for (const time of [0, 5, 10, 15, 20, 0, 19, 20.1]) {
+        video.currentTime = time;
+        video.on['timeupdate']();
+      }
+
+      expect(completions).toEqual([20, 20.1]);
     });
 
     /**
