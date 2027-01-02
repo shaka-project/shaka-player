@@ -182,6 +182,22 @@ describe('SsaTextParser', () => {
       expect(cues).toEqual([]);
     });
 
+    it('keeps the words around an inline drawing', () => {
+      const text = 'First{\\an7\\p1}m 0 0{\\c&H00FF00&}l 20 20' +
+          '{\\p0\\i1}\\NSecond';
+      expect(payloadOf(text)).toBe('First\nSecond');
+    });
+
+    it('tracks drawing mode across multiple switches', () => {
+      const text = '{\\p2}m 0 0 l 1 1{\\p0}A{\\p1\\p0}B{\\p1}m 0 0 l 2 2';
+      expect(payloadOf(text)).toBe('AB');
+    });
+
+    it('accepts a space before the scale and a bare drawing reset', () => {
+      const text = '{\\p 1}m 0 0{\\pbo0}l 20 20{\\p}Shown';
+      expect(payloadOf(text)).toBe('Shown');
+    });
+
     it('does not take a tag that only starts with p for a drawing', () => {
       expect(payloadOf('{\\pos(1,2)}Shown')).toBe('Shown');
     });
