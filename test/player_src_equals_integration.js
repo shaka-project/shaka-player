@@ -349,6 +349,31 @@ describe('Player Src Equals', () => {
     expect(stats.width).toBe(256);
   });
 
+  // The stall detector runs on this path, so normal playback must not look
+  // like a stall to it.
+  it('does not report a stall during normal playback', async () => {
+    /** @type {!jasmine.Spy} */
+    const stalldetected = jasmine.createSpy('stalldetected');
+    player.addEventListener(
+        'stalldetected', shaka.test.Util.spyFunc(stalldetected));
+
+    // The suite turns stall detection off for the other tests; this is the
+    // one that wants it.
+    player.configure('streaming.stallEnabled', true);
+
+    await loadWithSrcEquals(SMALL_MP4_CONTENT_URI, /* startTime= */ null);
+
+    await video.play();
+    // Play well past the one-second stall threshold and the poll interval, so
+    // that a detector that misfires on ordinary playback has had the chance
+    // to. Waiting only for the playhead to move would finish first.
+    await waiter.waitUntilPlayheadReachesOrFailOnTimeout(
+        video, /* timeGoal= */ 4, /* timeout= */ 20);
+
+    expect(stalldetected).not.toHaveBeenCalled();
+    expect(player.getStats().stallsDetected).toBe(0);
+  });
+
   it('plays with external text tracks', async () => {
     /** @type {!jasmine.Spy} */
     const textchanged = jasmine.createSpy('listener');

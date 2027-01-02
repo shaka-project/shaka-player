@@ -358,4 +358,40 @@ describe('StallDetector', () => {
     expect(onStall).toHaveBeenCalledTimes(
         1 + shaka.media.StallDetector.MAX_STALL_RETRIES);
   });
+
+  describe('create', () => {
+    /** @type {!HTMLVideoElement} */
+    let video;
+    /** @type {shaka.extern.StreamingConfiguration} */
+    let config;
+    /** @type {!jasmine.Spy} */
+    let onStallDetected;
+
+    beforeEach(() => {
+      video = shaka.test.UiUtils.createVideoElement();
+      config = shaka.util.PlayerConfiguration.createDefault().streaming;
+      onStallDetected = jasmine.createSpy('onStallDetected');
+    });
+
+    it('returns null when stall detection is disabled', () => {
+      config.stallEnabled = false;
+
+      expect(shaka.media.StallDetector.create(
+          video, config, () => 1, Util.spyFunc(onStallDetected))).toBeNull();
+    });
+
+    it('returns a detector when stall detection is enabled', () => {
+      config.stallEnabled = true;
+
+      const created = shaka.media.StallDetector.create(
+          video, config, () => 1, Util.spyFunc(onStallDetected));
+      expect(created).not.toBeNull();
+      goog.asserts.assert(created, 'Should have a detector');
+
+      expect(created.isReleased()).toBeFalsy();
+
+      created.release();
+      expect(created.isReleased()).toBeTruthy();
+    });
+  });
 });
