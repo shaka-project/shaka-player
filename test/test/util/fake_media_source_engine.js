@@ -128,6 +128,9 @@ shaka.test.FakeMediaSourceEngine = class {
     this.flush = jasmine.createSpy('flush').and.returnValue(Promise.resolve());
 
     /** @type {!jasmine.Spy} */
+    this.seekInPlace = jasmine.createSpy('seekInPlace').and.stub();
+
+    /** @type {!jasmine.Spy} */
     this.setSelectedClosedCaptionId =
         jasmine.createSpy('setSelectedClosedCaptionId');
 

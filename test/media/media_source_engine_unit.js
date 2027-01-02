@@ -2274,6 +2274,18 @@ describe('MediaSourceEngine', () => {
     });
   });
 
+  describe('seekInPlace', () => {
+    it('seeks to the current time', () => {
+      const setCurrentTime = jasmine.createSpy('setCurrentTime');
+      Object.defineProperty(mockVideo, 'currentTime', {
+        get: () => 12,
+        set: shaka.test.Util.spyFunc(setCurrentTime),
+      });
+      mediaSourceEngine.seekInPlace();
+      expect(setCurrentTime).toHaveBeenCalledOnceWith(12);
+    });
+  });
+
   describe('endOfStream', () => {
     beforeEach(async () => {
       captureEvents(audioSourceBuffer, ['updateend', 'error']);
