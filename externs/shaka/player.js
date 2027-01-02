@@ -2500,6 +2500,7 @@ shaka.extern.ModifyPreselectionSegmentCallback;
  *   codecSwitchingStrategy: shaka.config.CodecSwitchingStrategy,
  *   addExtraFeaturesToSourceBuffer: function(string): string,
  *   forceTransmux: boolean,
+ *   useTsVideoPts: boolean,
  *   insertFakeEncryptionInInit: boolean,
  *   correctEc3Enca: boolean,
  *   modifyCueCallback: shaka.extern.TextParser.ModifyCueCallback,
@@ -2531,6 +2532,15 @@ shaka.extern.ModifyPreselectionSegmentCallback;
  *   If this is <code>true</code>, we will transmux AAC and TS content even if
  *   not strictly necessary for the assets to be played.
  *   <br>
+ *   Defaults to <code>false</code>.
+ * @property {boolean} useTsVideoPts
+ *   Use the first video presentation timestamp instead of the earlier of
+ *   the decode and presentation timestamps when aligning MPEG-TS video to
+ *   HLS segment boundaries. This can avoid a gap at the start of a segment
+ *   with B-frames when seeking while paused.
+ *   <br>
+ *   Only applies in segments mode with
+ *   <code>ignoreManifestTimestampsInSegmentsMode</code> set to false.
  *   Defaults to <code>false</code>.
  * @property {boolean} insertFakeEncryptionInInit
  *   If true, will apply a work-around for non-encrypted init segments on
