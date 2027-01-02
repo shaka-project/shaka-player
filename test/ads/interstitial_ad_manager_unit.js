@@ -2656,6 +2656,216 @@ describe('Interstitial Ad manager', () => {
     });
   });
 
+  // The media playlist is parsed, and its date ranges are reported, before the
+  // Player has the manifest.  So these tests load a real live playlist.
+  describe('asset list of the ad break where a live stream is joined', () => {
+    /** @type {!shaka.test.FakeNetworkingEngine} */
+    let adNetworkingEngine;
+    /** @type {!shaka.test.FakeStreamingEngine} */
+    let streamingEngine;
+    /** @type {!shaka.test.FakePlayhead} */
+    let playhead;
+    /** @type {!jasmine.Spy} */
+    let adLoadSpy;
+    /** @type {boolean} */
+    let contentStartedBeforeAd;
+    /** @type {number} */
+    let joinPosition;
+
+    const assetList = JSON.stringify({
+      ASSETS: [{URI: 'test:/ad.m3u8', DURATION: 50}],
+    });
+
+    beforeEach(() => {
+      spyOn(window.MediaSource, 'isTypeSupported').and.returnValue(true);
+      spyOn(navigator.mediaCapabilities, 'decodingInfo').and.returnValue(
+          Promise.resolve(/** @type {?} */ ({supported: true})));
+      video.autoplay = true;
+
+      streamingEngine = new shaka.test.FakeStreamingEngine();
+      playhead = new shaka.test.FakePlayhead();
+      player.createDrmEngine = () =>
+        /** @type {?} */ (new shaka.test.FakeDrmEngine());
+      player.createStreamingEngine = () => /** @type {?} */ (streamingEngine);
+      player.createPlayhead = () => /** @type {?} */ (playhead);
+
+      adNetworkingEngine = new shaka.test.FakeNetworkingEngine();
+      adNetworkingEngine.setDefaultText(assetList);
+      spyOn(/** @type {?} */ (player.getAdManager()), 'onHLSMetadata')
+          .and.callFake(async (metadata) => {
+            const result = hlsParser.parse(metadata, player.isLive(),
+                adNetworkingEngine, /* insertion= */ true,
+                /* measurement= */ true);
+            for (const deferred of result.deferred) {
+              // eslint-disable-next-line no-await-in-loop
+              await interstitialAdManager.addDeferredInterstitial(deferred);
+            }
+          });
+
+      const adPlayer = interstitialAdManager.getPlayer();
+      spyOn(adPlayer, 'preload').and.returnValue(Promise.resolve(null));
+      adLoadSpy = spyOn(adPlayer, 'load').and.returnValue(Promise.resolve());
+      contentStartedBeforeAd = false;
+      streamingEngine.start.and.callFake(() => {
+        contentStartedBeforeAd = !adBreakStarted();
+        return Promise.resolve();
+      });
+
+      player.addEventListener('canupdatestarttime', () => {
+        joinPosition = player.seekRange().end;
+      });
+    });
+
+    /**
+     * Loads a live stream with a window of 60 s.
+     *
+     * @param {number} start The start of the ad break in the window.
+     * @param {string=} duration
+     * @param {?number=} startTime
+     * @return {!Promise}
+     */
+    async function load(start, duration = 'DURATION=50,', startTime = null) {
+      const date = (seconds) =>
+        new Date(Date.UTC(2000, 0, 1) + seconds * 1000).toISOString();
+      networkingEngine.setResponseText('test:/master', [
+        '#EXTM3U\n',
+        '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1.42c01e",',
+        'RESOLUTION=960x540,FRAME-RATE=60\n',
+        'video\n',
+      ].join(''));
+      const segments = [];
+      for (let i = 0; i < 12; i++) {
+        segments.push(`#EXTINF:5,\nmain${i}.mp4\n`);
+      }
+      networkingEngine.setResponseText('test:/video', [
+        '#EXTM3U\n',
+        '#EXT-X-TARGETDURATION:5\n',
+        '#EXT-X-MAP:URI="init.mp4"\n',
+        `#EXT-X-PROGRAM-DATE-TIME:${date(0)}\n`,
+        '#EXT-X-DATERANGE:ID="MID",CLASS="com.apple.hls.interstitial",',
+        `START-DATE="${date(start)}",${duration}X-RESTRICT="JUMP",`,
+        'X-ASSET-LIST="test:/list.json",X-PLAYOUT-LIMIT=50\n',
+        ...segments,
+      ].join(''));
+      await player.load('test:/master', startTime, 'application/x-mpegurl');
+      // The ad break has started, and the content is not at its end.
+      expect(joinPosition).toBeGreaterThan(start);
+      expect(joinPosition).toBeLessThan(60);
+    }
+
+    /** @return {!Array<string>} */
+    function getRequestedUris() {
+      return adNetworkingEngine.request.calls.allArgs().map(
+          ([type, request]) => request.uris[0]);
+    }
+
+    /** @return {boolean} */
+    function adBreakStarted() {
+      return onEventSpy.calls.allArgs().some(
+          (args) => args[0].type == 'ad-break-started');
+    }
+
+    // The look-ahead for asset lists is 10 s, so without the start position,
+    // the first one is requested right away, and the second one is not.
+    for (const start of [5, 20]) {
+      it(`is requested with its offset before the content (${start} s)`,
+          async () => {
+            const response = adNetworkingEngine.delayNextRequest();
+            await load(start);
+            await shaka.test.Util.shortDelay();
+
+            const uris = getRequestedUris();
+            expect(uris.length).toBe(1);
+            const offset = new URL(uris[0]).searchParams.get(
+                '_HLS_start_offset');
+            expect(Number(offset)).toBeCloseTo(joinPosition - start, 0);
+            // Nothing of the content is shown or heard while waiting.
+            expect(streamingEngine.start).not.toHaveBeenCalled();
+            expect(adBreakStarted()).toBe(false);
+
+            response.resolve();
+            await shaka.test.Util.delay(0.5);
+            expect(adBreakStarted()).toBe(true);
+            expect(adLoadSpy).toHaveBeenCalledTimes(1);
+            expect(adLoadSpy.calls.argsFor(0)[0]).toContain('test:/ad.m3u8');
+            expect(adLoadSpy.calls.argsFor(0)[1])
+                .toBeCloseTo(joinPosition - start, 0);
+            expect(contentStartedBeforeAd).toBe(false);
+          });
+    }
+
+    it('is waited for if the end of the ad break is not known', async () => {
+      const response = adNetworkingEngine.delayNextRequest();
+      await load(5, /* duration= */ '');
+      await shaka.test.Util.shortDelay();
+      expect(getRequestedUris()[0]).toContain('_HLS_start_offset=');
+      expect(streamingEngine.start).not.toHaveBeenCalled();
+
+      response.resolve();
+      await shaka.test.Util.delay(0.5);
+      expect(adBreakStarted()).toBe(true);
+    });
+
+    it('does not change where the content starts if it is empty', async () => {
+      adNetworkingEngine.setDefaultText('{"ASSETS": []}');
+      await load(5, 'DURATION=50,', /* startTime= */ 10);
+      await shaka.test.Util.delay(0.5);
+
+      expect(adBreakStarted()).toBe(false);
+      expect(streamingEngine.start).toHaveBeenCalledTimes(1);
+      expect(playhead.setStartTime).not.toHaveBeenCalled();
+    });
+
+    it('does not stop the content if it fails', async () => {
+      adNetworkingEngine.setDefaultText('invalid');
+      await load(5);
+      await shaka.test.Util.delay(0.5);
+
+      expect(adBreakStarted()).toBe(false);
+      expect(streamingEngine.start).toHaveBeenCalledTimes(1);
+      expect(playhead.setStartTime).not.toHaveBeenCalled();
+    });
+
+    it('is not waited for if the ad break has ended', async () => {
+      await load(5, 'DURATION=10,');
+      await shaka.test.Util.shortDelay();
+
+      expect(getRequestedUris()).toEqual([]);
+      expect(streamingEngine.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('is only waited for if the ads use the media element of the content',
+        async () => {
+          const config = shaka.util.PlayerConfiguration.createDefault().ads;
+          config.maxConcurrentMediaElements = 1;
+          interstitialAdManager.configure(config);
+          const response = adNetworkingEngine.delayNextRequest();
+          await load(5);
+          await shaka.test.Util.shortDelay();
+          expect(getRequestedUris()[0]).toContain('_HLS_start_offset=');
+          expect(streamingEngine.start).not.toHaveBeenCalled();
+
+          response.resolve();
+          await shaka.test.Util.delay(0.5);
+          expect(streamingEngine.start).toHaveBeenCalledTimes(1);
+          expect(playhead.setStartTime).not.toHaveBeenCalled();
+        });
+
+    it('does not start anything after an unload', async () => {
+      const response = adNetworkingEngine.delayNextRequest();
+      await load(5);
+      await shaka.test.Util.shortDelay();
+      spyOn(/** @type {?} */ (player.getAdManager()), 'onAssetUnload')
+          .and.callFake(() => interstitialAdManager.stop());
+      await player.unload();
+      response.resolve();
+      await shaka.test.Util.delay(0.5);
+
+      expect(adBreakStarted()).toBe(false);
+      expect(streamingEngine.start).not.toHaveBeenCalled();
+    });
+  });
+
   describe('custom', () => {
     it('basic interstitial support', async () => {
       /** @type {!shaka.ads.Interstitial} */
