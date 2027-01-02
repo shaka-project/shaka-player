@@ -228,6 +228,35 @@ describe('HlsParser live', () => {
     }));
   });
 
+  it('reports the real range of an interstitial that has already started',
+      async () => {
+        const onMetadata = jasmine.createSpy('onMetadata');
+        const onRegion = jasmine.createSpy('onTimelineRegionAdded');
+        playerInterface.onMetadata = shaka.test.Util.spyFunc(onMetadata);
+        playerInterface.onTimelineRegionAdded =
+            shaka.test.Util.spyFunc(onRegion);
+        // The first segment is 12 s into a 30 s ad break.
+        const manifest = await testInitialManifest(master, [
+          '#EXTM3U\n',
+          '#EXT-X-TARGETDURATION:5\n',
+          '#EXT-X-MAP:URI="init.mp4"\n',
+          '#EXT-X-MEDIA-SEQUENCE:0\n',
+          '#EXT-X-PROGRAM-DATE-TIME:2000-01-01T00:00:12Z\n',
+          '#EXT-X-DATERANGE:ID="ad",CLASS="com.apple.hls.interstitial",',
+          'START-DATE="2000-01-01T00:00:00Z",DURATION=30,',
+          'X-ASSET-LIST="ads.json",X-PLAYOUT-LIMIT=30\n',
+          '#EXTINF:5,\nmain0.mp4\n#EXTINF:5,\nmain.mp4\n',
+        ].join(''));
+        expect(manifest.presentationTimeline.isLive()).toBe(true);
+
+        expect(onMetadata).toHaveBeenCalledWith(
+            'com.apple.hls.interstitial', -12, 18, jasmine.any(Array));
+        // The regions that applications see start with the presentation.
+        expect(onRegion).toHaveBeenCalledWith(jasmine.objectContaining({
+          id: 'ad', startTime: 0, endTime: 18,
+        }));
+      });
+
   describe('playlist type EVENT', () => {
     const media = [
       '#EXTM3U\n',

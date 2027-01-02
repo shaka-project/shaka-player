@@ -1105,6 +1105,141 @@ describe('Interstitial Ad manager', () => {
         expect(interstitials.length).toBe(2);
       });
 
+      describe('for a break that started before the presentation', () => {
+        /** @type {!jasmine.Spy} */
+        let loadSpy;
+
+        /**
+         * Parses a live playlist whose first segment is 12 s into a 30 s ad
+         * break, and gives its metadata to the manager like the Player does.
+         * So the whole way from START-DATE to the playout is covered.
+         */
+        async function addBreakFromPlaylist() {
+          networkingEngine.setResponseText('test:/master', [
+            '#EXTM3U\n',
+            '#EXT-X-STREAM-INF:BANDWIDTH=200,CODECS="avc1",',
+            'RESOLUTION=960x540,FRAME-RATE=60\n',
+            'video\n',
+          ].join(''));
+          networkingEngine.setResponseText('test:/video', [
+            '#EXTM3U\n',
+            '#EXT-X-TARGETDURATION:10\n',
+            '#EXT-X-MAP:URI="init.mp4"\n',
+            '#EXT-X-PROGRAM-DATE-TIME:2000-01-01T00:00:12Z\n',
+            '#EXT-X-DATERANGE:ID="MID",CLASS="com.apple.hls.interstitial",',
+            'START-DATE="2000-01-01T00:00:00Z",DURATION=30,',
+            'X-ASSET-LIST="test:/test.json",X-PLAYOUT-LIMIT=30\n',
+            '#EXTINF:10,\nmain0.mp4\n',
+            '#EXTINF:10,\nmain1.mp4\n',
+          ].join(''));
+
+          const config = shaka.util.PlayerConfiguration.createDefault();
+          /** @type {!Array<shaka.extern.HLSMetadata>} */
+          const metadata = [];
+          /** @type {shaka.extern.ManifestParser.PlayerInterface} */
+          const playerInterface = {
+            filter: () => Promise.resolve(),
+            makeTextStreamsForClosedCaptions: (manifest) => {},
+            networkingEngine,
+            onError: fail,
+            onEvent: fail,
+            onTimelineRegionAdded: () => {},
+            onScte35Event: () => {},
+            isLowLatencyMode: () => false,
+            updateDuration: () => {},
+            newDrmInfo: (stream) => {},
+            onManifestUpdated: () => {},
+            getBandwidthEstimate: () => 1e6,
+            onMetadata: (type, startTime, endTime, values) => {
+              metadata.push({type, startTime, endTime, values});
+              return Promise.resolve();
+            },
+            disableStream: (stream) => {},
+            addFont: (name, url) => {},
+            getStreamingRetryParameters: () =>
+              config.streaming.retryParameters,
+            onSegmentReceived: (deltaTimeMs, numBytes) => {},
+          };
+          const parser = new shaka.hls.HlsParser();
+          parser.configure(config.manifest);
+          try {
+            const manifest =
+                await parser.start('test:/master', playerInterface);
+            await manifest.variants[0].video.createSegmentIndex();
+          } finally {
+            await parser.stop();
+          }
+          expect(metadata.length).toBe(1);
+          await addMetadata(metadata[0]);
+        }
+
+        beforeEach(async () => {
+          spyOn(window.crypto, 'randomUUID').and.returnValue('1');
+          spyOn(player, 'isLive').and.returnValue(true);
+          Object.defineProperty(video, 'paused', {
+            get: () => false,
+            configurable: true,
+          });
+          const adPlayer = interstitialAdManager.getPlayer();
+          spyOn(adPlayer, 'preload').and.returnValue(Promise.resolve(null));
+          const loaded = Promise.withResolvers();
+          loadSpy = spyOn(adPlayer, 'load').and.callFake(() => {
+            loaded.resolve();
+            return Promise.resolve();
+          });
+          const assetsList = JSON.stringify({
+            ASSETS: [{URI: 'ad.m3u8', DURATION: 30}],
+          });
+          // Answer to a wrong offset as well, so that each test fails only
+          // because of what it checks.
+          for (const offset of [12, 24]) {
+            networkingEngine.setResponseText(
+                `test:/test.json?_HLS_primary_id=1&_HLS_start_offset=${offset}`,
+                assetsList);
+          }
+
+          // Playback starts 24 s into the ad break: 6 s of it are left.
+          fakeCurrentTime = 12;
+          await addBreakFromPlaylist();
+          video.dispatchEvent(new Event('timeupdate'));
+          await Promise.race([loaded.promise, shaka.test.Util.delay(5)]);
+          expect(loadSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it('requests the asset list with the offset from START-DATE', () => {
+          networkingEngine.expectRequest(
+              'test:/test.json?_HLS_primary_id=1&_HLS_start_offset=24',
+              shaka.net.NetworkingEngine.RequestType.ADS);
+          expect(loadSpy.calls.argsFor(0)[1]).toBe(24);
+        });
+
+        it('plays only what is left of the playout limit', () => {
+          const start = loadSpy.calls.argsFor(0)[1] || 0;
+          const end = interstitialAdManager.getPlayer().getConfiguration()
+              .playRangeEnd;
+          expect(end - start).toBe(6);
+        });
+
+        it('returns to the content at the end of the break', async () => {
+          interstitialAdManager.getPlayer().dispatchEvent(
+              new shaka.util.FakeEvent('complete'));
+          await shaka.test.Util.shortDelay();
+          // The break ends 30 s after START-DATE, so 18 s into the content.
+          expect(fakeCurrentTime).toBe(18);
+        });
+
+        it('reports times within the presentation', () => {
+          expect(onEventSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+            type: 'ad-cue-points-changed',
+            cuepoints: [{start: 0, end: 18}],
+          }));
+          expect(onEventSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+            type: 'ad-break-started',
+            timeOffset: 0,
+          }));
+        });
+      });
+
       it('does not append _HLS_start_offset for VOD', async () => {
         spyOn(window.crypto, 'randomUUID').and.returnValue('1');
         spyOn(player, 'isLive').and.returnValue(false);
