@@ -1960,6 +1960,45 @@ describe('Player', () => {
       expect(seekRange2.end).toBe(10);
     });
 
+    describe('getRequestedStartPosition', () => {
+      beforeEach(() => {
+        const timeline = new shaka.media.PresentationTimeline(1000, 0);
+        timeline.setStatic(true);
+        timeline.setDuration(300);
+        manifest = shaka.test.ManifestGenerator.generate((manifest) => {
+          manifest.presentationTimeline = timeline;
+          manifest.addVariant(0, (variant) => {
+            variant.addVideo(1);
+          });
+        });
+      });
+
+      const cases = [
+        {name: 'the default', startTime: null, expected: null},
+        {name: 'a position', startTime: 4, expected: 4},
+        {name: 'the start', startTime: 0, expected: 0},
+        {name: 'an offset from the end', startTime: -10, expected: 290},
+        {name: 'a position past the end', startTime: 400, expected: 300},
+        {name: 'a date', startTime: new Date(1020 * 1000), expected: 20},
+      ];
+      for (const {name, startTime, expected} of cases) {
+        it(`resolves ${name}`, async () => {
+          let position;
+          player.addEventListener('canupdatestarttime', () => {
+            position = player.getRequestedStartPosition();
+          });
+          await player.load(fakeManifestUri, startTime, fakeMimeType);
+          expect(position).toBe(expected);
+        });
+      }
+
+      it('resolves the start time of the manifest', async () => {
+        manifest.startTime = 7;
+        await player.load(fakeManifestUri, null, fakeMimeType);
+        expect(player.getRequestedStartPosition()).toBe(7);
+      });
+    });
+
     it('does not switch for plain configuration changes', async () => {
       expect(onConfigurationChanged).not.toHaveBeenCalled();
 

@@ -37,6 +37,7 @@ describe('CastUtils', () => {
       // Used by the interstitials of the primary content, not by apps.
       'getUrlParamState',
       'holdStreamingStart',
+      'getRequestedStartPosition',
 
       // Test helper methods (not @export'd)
       'createDrmEngine',
