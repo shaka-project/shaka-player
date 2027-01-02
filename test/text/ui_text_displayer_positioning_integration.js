@@ -96,6 +96,23 @@ describe('UITextDisplayer positioning', () => {
         expectCenteredX(box.rect, 'cue box');
       });
 
+      it('centers the box on line:50%,center', async () => {
+        const layout = await displayVtt([
+          '00:00:00.000 --> 00:00:05.000 line:50%,center',
+          'This is a test',
+          'with two lines',
+        ]);
+        const box = onlyBox(layout);
+
+        // Two lines, so that the middle of the box is well below its top.
+        expect(box.rect.height).withContext('height of cue box')
+            .toBeGreaterThan(box.lineHeight * 1.5);
+        expect(box.rect.top + (box.rect.height / 2))
+            .withContext('line:50%,center anchors the middle of the cue box')
+            .toBeNear(HEIGHT / 2, TOLERANCE);
+        expectCenteredX(box.rect, 'cue box');
+      });
+
       it('places line:0% position:0% in the top-left corner', async () => {
         const layout = await displayAsset('webvtt-2-2-top-left-corner.vtt');
         const box = onlyBox(layout);
