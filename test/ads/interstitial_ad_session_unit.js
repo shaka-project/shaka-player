@@ -140,6 +140,22 @@ describe('InterstitialAdSession', () => {
         .toBe('https://example.com/?id=creative&p=00%3A00%3A00.000');
   });
 
+  it('rounds playhead macros before padding and carrying seconds', () => {
+    video.currentTime = 109.9996;
+    const encoded = encodeURIComponent('[CONTENTPLAYHEAD]');
+    expect(session.expandUri('[ADPLAYHEAD]/' + encoded))
+        .toBe('00%3A00%3A10.000/00%3A01%3A50.000');
+    video.currentTime = 3599.9996;
+    expect(session.expandUri('[ADPLAYHEAD]/[CONTENTPLAYHEAD]'))
+        .toBe('00%3A58%3A20.000/01%3A00%3A00.000');
+    video.currentTime = 159.9996;
+    expect(session.expandUri('[ADPLAYHEAD]')).toBe('00%3A01%3A00.000');
+    video.currentTime = 169.9996;
+    expect(session.expandUri('[ADPLAYHEAD]')).toBe('00%3A01%3A10.000');
+    video.currentTime = 109.9994;
+    expect(session.expandUri('[ADPLAYHEAD]')).toBe('00%3A00%3A09.999');
+  });
+
   it('tracks player expansion and collapse during an active slot', () => {
     goog.asserts.assert(interstitial.adCreativeSignaling, 'Need slot metadata');
     interstitial.adCreativeSignaling.tracking.push(
