@@ -9,6 +9,23 @@ describe('WebVttGenerator', () => {
     verifyHelper([], [], 'WEBVTT\n\n');
   });
 
+  it('preserves adjacent millisecond boundaries', () => {
+    verifyHelper(
+        [new shaka.text.Cue(1, 1.001, 'A'),
+          new shaka.text.Cue(1.001, 1.003, 'B')],
+        [],
+        'WEBVTT\n\n' +
+        '00:00:01.000 --> 00:00:01.001 align:middle\nA\n\n' +
+        '00:00:01.001 --> 00:00:01.003 align:middle\nB\n\n');
+  });
+
+  it('carries rounded times after an ad break', () => {
+    verifyHelper(
+        [new shaka.text.Cue(58.9999, 3598.9999, 'A')],
+        [{start: 10, end: 11}],
+        'WEBVTT\n\n00:01:00.000 --> 01:00:00.000 align:middle\nA\n\n');
+  });
+
   it('convert cues to WebVTT', () => {
     const shakaCue1 = new shaka.text.Cue(20, 40, 'Test');
     shakaCue1.textAlign = shaka.text.Cue.textAlign.LEFT;
