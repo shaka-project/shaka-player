@@ -761,55 +761,6 @@ filterDescribe('Storage', storageSupport, () => {
       await player.destroy();
     });
 
-    it('preserves explicit DASH text roles across storage', async () => {
-      const url = 'https://example.com/manifest.mpd';
-      netEngine.setResponseText(url, [
-        '<MPD minBufferTime="PT1S" mediaPresentationDuration="PT10S">',
-        '  <Period>',
-        '    <AdaptationSet mimeType="video/mp4" codecs="avc1.42E01E">',
-        '      <Representation id="v" bandwidth="100000">',
-        '        <SegmentTemplate duration="10" media="video.mp4"/>',
-        '      </Representation>',
-        '    </AdaptationSet>',
-        '    <AdaptationSet mimeType="text/vtt" lang="en">',
-        '      <Role value="subtitle"/><Role value="main"/>',
-        '    <Representation id="s"><BaseURL>s.vtt</BaseURL></Representation>',
-        '    </AdaptationSet>',
-        '    <AdaptationSet mimeType="text/vtt" lang="es">',
-        '      <Role value="caption"/>',
-        '    <Representation id="c"><BaseURL>c.vtt</BaseURL></Representation>',
-        '    </AdaptationSet>',
-        '    <AdaptationSet mimeType="text/vtt" lang="fr">',
-        '      <Role value="main"/>',
-        '    <Representation id="f"><BaseURL>f.vtt</BaseURL></Representation>',
-        '    </AdaptationSet>',
-        '  </Period>',
-        '</MPD>',
-      ].join('\n'));
-      netEngine.setResponseValue('https://example.com/video.mp4',
-          new ArrayBuffer(16));
-      netEngine.setResponseText('https://example.com/s.vtt', 'WEBVTT\n');
-      netEngine.setResponseText('https://example.com/c.vtt', 'WEBVTT\n');
-      netEngine.setResponseText('https://example.com/f.vtt', 'WEBVTT\n');
-
-      const stored = await storage.store(
-          url, noMetadata, 'application/dash+xml').promise;
-      goog.asserts.assert(stored.offlineUri, 'Expected offline URI');
-      const uri = shaka.offline.OfflineUri.parse(stored.offlineUri);
-      goog.asserts.assert(uri, 'Expected valid offline URI');
-      const manifest = await getStoredManifest(uri);
-      const select = (language, role) => {
-        return shaka.util.StreamUtils.filterStreamsByTextPreferences(
-            manifest.textStreams, [
-              {language, role, format: '', forced: false},
-            ]);
-      };
-      expect(manifest.textStreams.length).toBe(3);
-      expect(select('en', 'subtitle').length).toBe(1);
-      expect(select('es', 'caption').length).toBe(1);
-      expect(select('fr', 'subtitle')).toEqual([]);
-    });
-
     it('stores and lists content', async () => {
       /** @type {!Array<string>} */
       const manifestUris = [

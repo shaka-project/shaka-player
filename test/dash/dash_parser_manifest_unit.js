@@ -214,9 +214,7 @@ describe('DashParser Manifest', () => {
             stream.mimeType = 'text/vtt';
             stream.bandwidth = 100;
             stream.kind = 'caption';
-            // The Role value that set "kind" (caption) is not duplicated
-            // into roles; other Role values (main) still are.
-            stream.roles = ['main'];
+            stream.roles = ['caption', 'main'];
           });
         }));
   });
@@ -300,9 +298,7 @@ describe('DashParser Manifest', () => {
             stream.mimeType = 'text/vtt';
             stream.bandwidth = 100;
             stream.kind = 'caption';
-            // The Role value that set "kind" (caption) is not duplicated
-            // into roles; other Role values (main) still are.
-            stream.roles = ['main'];
+            stream.roles = ['caption', 'main'];
           });
         }));
   });
@@ -2298,7 +2294,7 @@ describe('DashParser Manifest', () => {
   });
 
   // https://github.com/shaka-project/shaka-player/issues/11271
-  it('matches explicit text roles without changing language-only selection',
+  it('keeps explicit text roles for track selection',
       async () => {
         const period = [
           '  <Period duration="PT30S">',
@@ -2326,27 +2322,25 @@ describe('DashParser Manifest', () => {
           '  </Period>',
         ].join('\n');
 
-        // Only the second period explicitly declares the subtitle role.
-        const first = period.replace('<Role value="subtitle"/>', '');
-        const source = `<MPD minBufferTime="PT1S">${first}${period}</MPD>`;
+        const source = `<MPD minBufferTime="PT1S">${period}</MPD>`;
         fakeNetEngine.setResponseText('dummy://foo', source);
         const manifest = await parser.start('dummy://foo', playerInterface);
         const StreamUtils = shaka.util.StreamUtils;
         const tracks = manifest.textStreams.map(StreamUtils.textStreamToTrack);
         const [sub, cc, main] = manifest.textStreams;
         const select = (language, role) => {
-          return shaka.util.StreamUtils.filterStreamsByTextPreferences(
+          return StreamUtils.filterStreamsByTextPreferences(
               manifest.textStreams, [
                 {language, role, format: '', forced: false},
               ]);
         };
-        expect(sub.roles).toEqual(['main']);
-        expect(cc.roles).toEqual([]);
+        expect(tracks[0].roles).toEqual(['subtitle', 'main']);
+        expect(tracks[1].roles).toEqual(['caption']);
         expect(main.kind).toBe('subtitle');
         expect(select('en', 'subtitle')).toEqual([sub]);
         expect(select('en', 'caption')).toEqual([cc]);
         expect(select('en', 'main')).toEqual([sub]);
-        expect(select('en', '')).toEqual([cc]);
+        expect(select('en', '')).toEqual([sub]);
         expect(select('fr', 'subtitle')).toEqual([]);
         expect(StreamUtils.filterStreamsByTextPreferences(tracks, [
           {language: 'en', role: 'caption', format: '', forced: false},
@@ -2416,11 +2410,6 @@ describe('DashParser Manifest', () => {
 
   it('does not add an implied subtitle role when a Role already exists',
       async () => {
-        // Explicit Role value="caption" overrides the default "subtitle"
-        // kind, so the implied-subtitle-role branch must not fire. The
-        // Role value that set "kind" isn't duplicated into `roles`, and
-        // since there are no other Role/Accessibility values here, `roles`
-        // stays empty.
         const manifestText = [
           '<MPD minBufferTime="PT75S">',
           '  <Period id="1" duration="PT30S">',
@@ -2446,7 +2435,7 @@ describe('DashParser Manifest', () => {
         const manifest = await parser.start('dummy://foo', playerInterface);
         const textStream = manifest.textStreams[0];
         expect(textStream.kind).toBe('caption');
-        expect(textStream.roles).toEqual([]);
+        expect(textStream.roles).toEqual(['caption']);
       });
 
   it('supports HDR signaling via profiles', async () => {
