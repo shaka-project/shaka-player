@@ -219,9 +219,15 @@ describe('SsaTextParser', () => {
       expect(unset.textDecoration).toEqual([]);
     });
 
-    it('reads the opacity', () => {
-      const cue = parseWithStyle('Style: S,Arial,28,&H0,&H0,0,0,0,0,2,0.5');
-      expect(cue.opacity).toBe(0.5);
+    it('ignores the alpha level', () => {
+      // SSA files have an AlphaLevel of 0 for normal, visible text.
+      for (const section of ['V4 Styles', 'V4+ Styles']) {
+        for (const alphaLevel of ['0', '128', '255']) {
+          const cue = parseWithStyle(
+              'Style: S,Arial,28,&H0,&H0,0,0,0,0,2,' + alphaLevel, section);
+          expect(cue.opacity).toBe(1);
+        }
+      }
     });
 
     it('uses the style that the event names', () => {
